@@ -34,3 +34,13 @@ def test_persona_does_not_claim_plasma6_wayland_on_x11(monkeypatch):
     monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
     monkeypatch.setattr(kde, "KWRITE", "kwriteconfig6")
     assert kde.session() == ("6", "wayland")
+
+
+def test_windows_welcome_stops_after_done_even_without_key(monkeypatch):
+    """У подруги на Windows знакомство открывалось на каждом запуске: она не вставила ключ (29 нояб.)."""
+    import copy
+
+    monkeypatch.setattr(config, "WINDOWS", True)
+    cfg = copy.deepcopy(config.DEFAULTS)
+    cfg["user"]["onboarded"] = True     # «Готово» в знакомстве
+    assert island.settings_snapshot(cfg)["onboarded"] is True

@@ -224,8 +224,9 @@ DEFAULTS: dict = {
     # assistant_name: how the assistant calls itself and what you call it (also a hint for speech recognition)
     "user": {"name": "", "address_as": "сэр", "assistant_name": "Джарвис", "assistant_aliases": ["JustDay"],
              "language": "ru",
-             # false ставит установщик на свежей установке: тогда остров сам открывает знакомство (WelcomeView)
-             "onboarded": True},  # ru | en — assistant replies, voice lines and the island
+             # false ставит установщик на свежей установке: тогда остров сам открывает знакомство (WelcomeView).
+             # На Windows установщика нет — там false с самого начала, а «Готово» в знакомстве пишет true.
+             "onboarded": not WINDOWS},  # ru | en — assistant replies, voice lines and the island
     "audio": {
         # П21: перебить ответ, сказав имя («Джарвис, стоп…»). «Hey Jarvis» перебивает и так. Выключено:
         # из колонок он слышит себя, и без эхоподавления обрывался сам (13 окт) — это для наушников.
