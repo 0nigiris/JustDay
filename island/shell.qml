@@ -476,7 +476,9 @@ ShellRoot {
 
             // Полоса остаётся полосой на всю ширину. Карточка живёт отдельным слоем под ней.
             readonly property bool barHang: JD.islandStyle === "bar" && (mode === "settings" || mode === "expanded" || mode === "tools")
-            readonly property bool menuBar: JD.islandStyle === "bar" && (mode === "peek" || mode === "hidden")
+            // «Слушаю», «Думаю», музыка и вспышки тоже остаются в полосе, по центру: раньше полоса на это
+            // время пропадала и посреди экрана висела капсула, как в режиме островка (29 нояб.).
+            readonly property bool menuBar: JD.islandStyle === "bar" && (mode === "peek" || mode === "hidden" || compact)
             readonly property bool barDock: menuBar || barHang
             // Пока маскот падает и здоровается, капсула ждёт под ним невидимой, того же размера
             // (шарик, потом пилюля «Привет!»): из него и вырастет знакомство, без стыка.
@@ -487,7 +489,7 @@ ShellRoot {
                  : Math.max(120, content.implicitWidth)
             height: introBall ? 44
                   : mode === "hidden" ? 0
-                  : barDock ? JD.barHeight
+                  : barDock ? Math.max(JD.barHeight, barHang || mode === "peek" || mode === "hidden" ? 0 : content.implicitHeight)
                   : content.implicitHeight
             // Скругление считается от живой высоты каждый кадр: пока карточка растёт, она остаётся пилюлей
             property real pill: compact ? 1 : 0
