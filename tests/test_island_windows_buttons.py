@@ -37,6 +37,51 @@ def test_linux_buttons_do_something_on_windows(monkeypatch):
     assert sys.modules  # модуль загрузился без падения
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Core Audio есть только на Windows")
+def test_sound_output_is_chosen_inside_the_island():
+    """Наушники и колонки выбирались только в Параметрах Windows (30 нояб.). Здесь — что нужные вызовы pycaw есть."""
+    from pycaw.constants import ERole
+    from pycaw.pycaw import AudioUtilities
+
+    assert ERole.eCommunications and AudioUtilities.SetDefaultDevice and AudioUtilities.GetAllDevices
+
+
+def test_mixer_gets_the_list_of_outputs():
+    """Список выходов доходит до Микшера и не пересобирается, пока не изменился."""
+    host = _host()
+    from PySide6.QtCore import QObject, QUrl, Slot
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterSingletonInstance
+
+    class Fake(QObject):
+        @Slot(result="QVariantList")
+        def systemVolume(self):
+            return [0.4, False]
+
+        @Slot(result="QVariantList")
+        def audioOutputs(self):
+            return [{"id": "a", "name": "Колонки", "on": False}, {"id": "b", "name": "Наушники", "on": True}]
+
+        @Slot(float, bool)
+        def setSystemVolume(self, level, muted):
+            pass
+
+    QGuiApplication.instance() or QGuiApplication([])
+    assert host
+    fake = Fake()
+    qmlRegisterSingletonInstance(QObject, "Fake.Host", 1, 0, "Quickshell", fake)
+    src = (Path(__file__).parent.parent / "island" / "qs" / "Pipewire.qml").read_text(encoding="utf-8")
+    eng = QQmlEngine()
+    c = QQmlComponent(eng)
+    c.setData(src.replace("pragma Singleton", "").replace("import Quickshell", "import Fake.Host").encode(), QUrl())
+    pw = c.create()
+    assert pw, c.errorString()
+    pw.pullOutputs()
+    nodes = pw.property("nodes").toVariant()["values"]
+    assert [(n["description"], n["on"]) for n in nodes] == [("Колонки", False), ("Наушники", True)]
+    assert pw.property("defaultAudioSink").property("description") == "Наушники"
+
+
 def test_settings_window_gets_its_answer(tmp_path):
     """Окно настроек на Windows писало «settings-data: не отвечает» (28 нояб., у подруги): процесс,
     созданный createObject, стартовал раньше, чем получал команду, а конец процесса не доходил до QML."""

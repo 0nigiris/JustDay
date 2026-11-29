@@ -18,6 +18,25 @@ def _endpoint():
     return AudioUtilities.GetSpeakers().EndpointVolume
 
 
+def outputs() -> list[dict]:
+    """Куда можно вывести звук: [{id, name, on}] — только подключённые устройства."""
+    from pycaw.pycaw import AudioUtilities
+
+    devs = AudioUtilities.GetAllDevices(0, 1)  # 0 = eRender (вывод), 1 = DEVICE_STATE_ACTIVE
+    if not devs:
+        return []
+    now = AudioUtilities.GetDeviceEnumerator().GetDefaultAudioEndpoint(0, 1).GetId()
+    return [{"id": d.id, "name": d.FriendlyName or "Выход", "on": d.id == now} for d in devs]
+
+
+def set_output(dev: str) -> None:
+    """Все три роли сразу: иначе музыка уходила бы в наушники, а звонок оставался в колонках."""
+    from pycaw.constants import ERole
+    from pycaw.pycaw import AudioUtilities
+
+    AudioUtilities.SetDefaultDevice(dev, [ERole.eConsole, ERole.eMultimedia, ERole.eCommunications])
+
+
 def volume_value(cur: float, arg: str) -> float:
     """`50%`, `10%+`, `10%-` (как у wpctl) → новая громкость 0..1."""
     if arg.endswith(("%+", "%-")):
@@ -52,6 +71,9 @@ def run(cmd: tuple[str, ...] | list[str]) -> bool:
             if "-l" in args:  # предел громкости и его значение: на Windows выше 100% и так нельзя
                 del args[args.index("-l"):args.index("-l") + 2]
             args = [a for a in args if not a.startswith("@")]
+            if args[0] == "set-default":
+                set_output(args[1])
+                return True
             ep = _endpoint()
             if args[0] == "set-volume":
                 ep.SetMasterVolumeLevelScalar(volume_value(ep.GetMasterVolumeLevelScalar(), args[-1]), None)

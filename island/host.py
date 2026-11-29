@@ -148,6 +148,16 @@ class Quickshell(QObject):
         except Exception:
             return []
 
+    @Slot(result="QVariantList")
+    def audioOutputs(self) -> list:
+        """[{id, name, on}] — динамики и наушники Windows для выбора в Микшере; [] — узнать нельзя."""
+        try:
+            from justday import winaudio
+
+            return winaudio.outputs()
+        except Exception:
+            return []
+
     @Slot(float, bool)
     def setSystemVolume(self, level: float, muted: bool) -> None:
         # Ползунок «Система» в меню двигал заглушку Pipewire.qml, и звук на Windows не менялся (28 нояб.).
@@ -705,6 +715,14 @@ def _on_windows(cmd: list[str]) -> bool:
         # Переключатель плитки: радио включается само, как в центре уведомлений, без Параметров.
         what = "wifi-power" if prog == "nmcli" else "bt-power"
         QProcess.startDetached(_which("justday") or "justday", ["radios", what, args[-1]])
+    elif prog == "wpctl" and args[:1] == ["set-default"]:
+        # Наушники или колонки — в Микшере островка, а не в Параметрах (30 нояб.).
+        try:
+            from justday import winaudio
+
+            winaudio.set_output(args[1])
+        except Exception:                             # устройство выдернули или Windows не дала — пусть выберет сам
+            os.startfile("ms-settings:sound")  # type: ignore[attr-defined]
     elif "systemsettings" in script or prog in _MS_SETTINGS:
         page = "ms-settings:network-wifi" if "kcm_networkmanagement" in cmd else "ms-settings:bluetooth" if "kcm_bluetooth" in cmd else ""
         os.startfile(page or _MS_SETTINGS.get(prog, "ms-settings:"))  # type: ignore[attr-defined]

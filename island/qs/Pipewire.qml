@@ -32,5 +32,16 @@ QtObject {
         if (a.muted !== got[1]) a.muted = got[1]
         syncing = false
     }
-    property Timer poll: Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: pw.pull() }
+    // Наушники и колонки для выбора в Микшере. Список меняем, только когда он правда другой: иначе
+    // кнопки пересоздавались бы под пальцем.
+    property string outs: ""
+    function pullOutputs() {
+        const got = host.audioOutputs(), key = JSON.stringify(got)
+        if (key === outs) return
+        outs = key
+        const now = got.find(o => o.on)
+        if (now) defaultAudioSink.description = now.name
+        nodes = { values: got.map(o => ({ id: o.id, on: o.on, name: o.name, description: o.name, isSink: true, isStream: false, audio: true, properties: {} })) }
+    }
+    property Timer poll: Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { pw.pull(); pw.pullOutputs() } }
 }

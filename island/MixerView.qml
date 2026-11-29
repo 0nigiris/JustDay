@@ -316,7 +316,8 @@ Item {
                 model: mx.outputs
                 delegate: Rectangle {
                     required property var modelData
-                    readonly property bool on: mx.sink && modelData.id === mx.sink.id
+                    // На Windows узел сам знает, он ли сейчас главный: QML не даёт объекту-заглушке свойство «id».
+                    readonly property bool on: modelData.on !== undefined ? modelData.on : mx.sink && modelData.id === mx.sink.id
                     readonly property string label: mx.deviceName(modelData, "Выход")
                     height: 26; width: chipText.implicitWidth + 20; radius: 13
                     color: on ? JD.accentBlue : Qt.rgba(1, 1, 1, 0.1)
