@@ -154,6 +154,35 @@ jobs:
               subprocess.run(["dist/JustDay/JustDay.exe", "taskbar-show"], check=True, timeout=60)
               assert u.IsWindowVisible(h), "taskbar-show не вернул панель задач"
           PY
+      - name: Музыка — свой плеер ставится и играет
+        # Без mpv ползунок «Музыка» на Windows ничего не двигал, а песни открывались в браузере (29 нояб.).
+        # Звука у робота нет: mpv играет в никуда (JUSTDAY_MPV_AO=null), но время песни идёт.
+        shell: bash
+        env:
+          JUSTDAY_MPV_AO: "null"
+          PYTHONIOENCODING: utf-8
+        run: |
+          taskkill //F //IM JustDay.exe || true
+          sleep 2
+          exe=./dist/JustDay/JustDay.exe
+          $exe daemon > music-daemon.log 2>&1 &
+          for i in $(seq 30); do sleep 2; $exe status > /dev/null 2>&1 && break; done
+          $exe parts add music
+          tools="$(cygpath -u "$LOCALAPPDATA")/JustDay/tools"
+          ls "$tools"
+          "$tools/ffmpeg.exe" -v error -f lavfi -i sine=d=60 -c:a aac "$PWD/tone.m4a"
+          $exe play "$(cygpath -w "$PWD/tone.m4a")" | tee play.txt
+          sleep 5
+          $exe player status | tee player.txt
+          $exe player volume 40
+          python - <<'PY'
+          import json
+          s = json.load(open("player.txt", encoding="utf-8"))
+          print(s)
+          st = s.get("music") or {}
+          assert st and float(st.get("pos") or 0) > 1, "песня не играет"
+          PY
+          $exe player stop || true
       - name: Установщик
         # Другу нужна установка, а не папка: ярлык в «Пуске», удаление из «Параметров», автозапуск по желанию.
         shell: bash

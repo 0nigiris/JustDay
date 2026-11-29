@@ -89,7 +89,11 @@ class MusicMixin:
         if not req:
             return False
         kind, query = req
-        if kind in ("music", "video", "video_random") and not media.can_play():
+        # Видео на Windows — пока в браузере: окна mpv и видео в островке там не проверены.
+        if kind in ("music", "video", "video_random") and (not media.can_play() or (config.WINDOWS and kind != "music")):
+            if config.WINDOWS and kind == "music":  # первая песня ставит свой плеер: следующая сыграет в островке
+                from . import modules
+                await asyncio.to_thread(modules.parts_in_background, ["music"])
             await asyncio.to_thread(media.open_in_browser, query)
             events.emit("fast", text=text, desc=t("открыл «{q}» на ютубе", q=query))
             self.brain.note(f"[Уже выполнено мгновенно, без тебя: «{text}» → открыто на YouTube в браузере. Не повторяй.]")
@@ -230,7 +234,7 @@ class MusicMixin:
         near: list[dict] = []
         try:
             await self.music.ensure()
-            if query.startswith(("/", "~", "./")) and path.exists():  # a file or a folder of music
+            if (query.startswith(("/", "~", "./")) or path.is_absolute()) and path.exists():  # файл или папка (C:\… тоже)
                 def scan() -> list[dict]:
                     files = sorted(p for p in (path.rglob("*") if path.is_dir() else [path])
                                    if p.suffix.lower() in (".mp3", ".m4a", ".opus", ".ogg", ".flac", ".wav", ".webm", ".aac"))

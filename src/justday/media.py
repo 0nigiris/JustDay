@@ -27,6 +27,8 @@ log = logging.getLogger("justday.media")
 SOCK = config.RUNTIME_DIR / "justday-player.sock"
 VIDEO_SOCK = config.RUNTIME_DIR / "justday-video.sock"
 UNIT = "justday-player"
+# На Windows у mpv вместо unix-сокета именованный канал, а службы systemd нет: mpv живёт отсоединённым процессом.
+PIPE = r"\\.\pipe\justday-player"
 INDEX = config.STATE_DIR / "media.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", config.HOME / ".cache")) / "justday"
 THUMBS = CACHE / "thumbs"
@@ -335,7 +337,8 @@ def search(query: str, n: int = 8) -> list[dict]:
 
 
 def can_play() -> bool:
-    """Свой плеер возможен: есть mpv и yt-dlp. В сборке Windows их нет — там музыка открывается в браузере."""
+    """Свой плеер возможен: есть mpv и yt-dlp. На Windows они приходят частью «music» (winparts), до неё —
+    музыка открывается в браузере."""
     return bool(shutil.which("mpv") and shutil.which("yt-dlp"))
 
 
@@ -966,7 +969,7 @@ class MusicPlayer:
 
     async def attach(self) -> bool:
         """Reconnect to an mpv that outlived a daemon restart (music keeps playing)."""
-        if SOCK.exists():
+        if config.WINDOWS or SOCK.exists():  # канал Windows не проверить exists(): stat занял бы его
             try:
                 await self._connect()
                 return True
@@ -979,25 +982,35 @@ class MusicPlayer:
             return
         if await self.attach():
             return
-        # Оба запуска — в потоке: до десяти секунд ожидания в цикле событий — это замёрзший демон (Р-33).
-        await asyncio.to_thread(subprocess.run, ["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=10)
-        SOCK.unlink(missing_ok=True)
-        args = ["mpv", "--idle=yes", "--no-video", "--no-terminal", "--audio-display=no", f"--input-ipc-server={SOCK}",
+        if config.WINDOWS and not can_play():  # кнопка «Включить» или ползунок раньше первой песни голосом
+            from . import modules
+            await asyncio.to_thread(modules.parts_in_background, ["music"])
+            raise RuntimeError("ставлю свой плеер, это минута-две")
+        if not config.WINDOWS:
+            # Оба запуска — в потоке: до десяти секунд ожидания в цикле событий — это замёрзший демон (Р-33).
+            await asyncio.to_thread(subprocess.run, ["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=10)
+            SOCK.unlink(missing_ok=True)
+        args = ["mpv", "--idle=yes", "--no-video", "--no-terminal", "--audio-display=no",
+                f"--input-ipc-server={PIPE if config.WINDOWS else SOCK}",
                 "--audio-client-name=JustDay", f"--volume={self.volume}", "--volume-max=200", "--gapless-audio=weak",
                 "--keep-open=no", "--prefetch-playlist=yes"]
         if config.load().get("media", {}).get("normalize"):  # тихие треки поднимаются без хрипа (Р2-48)
             args.append("--af=dynaudnorm=f=250:g=15")
         if os.environ.get("JUSTDAY_MPV_AO"):  # tests: JUSTDAY_MPV_AO=null plays silently
             args.append(f"--ao={os.environ['JUSTDAY_MPV_AO']}")
-        r = await asyncio.to_thread(
-            subprocess.run, ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
-                             "-p", "Description=JustDay music player", "--", *args],
-            capture_output=True, text=True, timeout=10)
-        if r.returncode:  # no systemd user session: a plain child process
-            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        if config.WINDOWS:  # отсоединённый: музыка переживает перезапуск демона, как служба на Linux
+            subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+        else:
+            r = await asyncio.to_thread(
+                subprocess.run, ["systemd-run", "--user", f"--unit={UNIT}", "--collect", "--quiet",
+                                 "-p", "Description=JustDay music player", "--", *args],
+                capture_output=True, text=True, timeout=10)
+            if r.returncode:  # no systemd user session: a plain child process
+                subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         for _ in range(50):
             await asyncio.sleep(0.1)
-            if SOCK.exists():
+            if config.WINDOWS or SOCK.exists():
                 try:
                     await self._connect()
                     return
@@ -1006,7 +1019,13 @@ class MusicPlayer:
         raise RuntimeError("mpv did not start")
 
     async def _connect(self) -> None:
-        self._reader, self._writer = await asyncio.open_unix_connection(str(SOCK), limit=1 << 22)
+        if config.WINDOWS:
+            loop = asyncio.get_running_loop()
+            reader = asyncio.StreamReader(limit=1 << 22, loop=loop)
+            tr, proto = await loop.create_pipe_connection(lambda: asyncio.StreamReaderProtocol(reader, loop=loop), PIPE)
+            self._reader, self._writer = reader, asyncio.StreamWriter(tr, proto, reader, loop)
+        else:
+            self._reader, self._writer = await asyncio.open_unix_connection(str(SOCK), limit=1 << 22)
         self._task = asyncio.create_task(self._read())
         for i, p in enumerate(self.PROPS, 1):
             await self._send(["observe_property", i, p], wait=False)

@@ -37,6 +37,7 @@ Item {
     // Студия и Филин — выбор в самом знакомстве (28 нояб.: «спросить про студию и доп. функции,
     // подключить сторожа»): раньше о них узнавали, только найдя в настройках.
     property bool studioAsked: false
+    property bool musicAsked: false
     property bool filinOn: false
     property bool partsFailed: false
     property bool partsChecked: false
@@ -430,7 +431,14 @@ Item {
                                : JD.tr("скачать в фоне") + " · " + wl.missingParts.map(p => p.size).join(" + ")
                            on: wl.partsStarted || wl.partsDone
                            onPicked: if (wl.partsStarted) wl.stopParts(); else if (!wl.partsDone) wl.startParts() }
-                    Card { visible: !wl.win; width: parent.width
+                    // На Windows mpv и yt-dlp не приходят с системой: без них песни открывались в браузере.
+                    Card { visible: wl.win; width: parent.width
+                           title: JD.tr("Свой плеер")
+                           hint: wl.musicAsked ? JD.tr("качается в фоне")
+                                               : JD.tr("музыка в островке и ползунок громкости · ~80 МБ")
+                           on: wl.musicAsked
+                           onPicked: if (!wl.musicAsked) { wl.musicAsked = true; JD.installParts(["music"]) } }
+                    Card { width: parent.width
                            title: JD.tr("Студия на видеокарте")
                            hint: wl.studioAsked ? JD.tr("поставится после голоса, в фоне")
                                                 : JD.tr("картинки, увеличение, видео · ~25 ГБ · можно потом из настроек")

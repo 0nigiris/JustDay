@@ -65,6 +65,9 @@ PARTS: dict[str, Part] = {
         script="setup-local-llm.sh",
     ),
 }
+if config.WINDOWS:  # на Linux mpv и yt-dlp ставит дистрибутив; в JustDay.exe их нет (winparts)
+    PARTS["music"] = Part("music", "", "~80 МБ", "свой плеер: музыка в островке, ползунок громкости, медиатека",
+                          "песни открываются на YouTube в браузере", script="winparts")
 
 
 def have(name: str) -> bool:
@@ -72,6 +75,9 @@ def have(name: str) -> bool:
     part = PARTS.get(name)
     if part is None:
         return False
+    if name == "music":
+        from . import winparts
+        return winparts.have_music()
     if name == "studio":
         from . import studio
         return studio.settings()["comfy"] is not None

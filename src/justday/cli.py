@@ -2024,6 +2024,13 @@ def _parts_cmd(action: str, names: list[str]) -> int:
         print(f"{', '.join(scripted)}: ставится скриптом, убирать руками (папка ~/.local/share/justday/)")
         return 2
     for n in scripted:   # студия и локальная модель — свои скрипты, uv тут ни при чём
+        if config.WINDOWS:
+            from . import winparts
+            if n not in winparts.INSTALL:
+                print(f"{n}: на Windows пока не ставится")
+                return 1
+            winparts.INSTALL[n]()
+            continue
         if subprocess.run([str(config.REPO_DIR / "scripts" / parts.PARTS[n].script)]).returncode:
             print(f"{n}: не получилось")
             return 1

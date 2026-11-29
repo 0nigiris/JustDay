@@ -1200,7 +1200,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                 log.warning("мозг не подключился: %s", e)
                 self.brain.client = None
                 self.notify(t("Войдите в модель: Настройки → Модель"), icon="dialog-information")
-        if linux and await self.music.attach():  # music that kept playing through a daemon restart
+        if await self.music.attach():  # music that kept playing through a daemon restart (mpv на Windows тоже отсоединён)
             log.info("music player reattached")
         self._reschedule()  # alarms survive a restart
         self._setup_wakeword()

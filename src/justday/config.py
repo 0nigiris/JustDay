@@ -39,6 +39,11 @@ if getattr(sys, "frozen", False):  # JustDay.exe: island/, data/, plugin/ леж
     REPO_DIR = Path(sys._MEIPASS)
 
 SECRETS_FILE = CONFIG_DIR / "secrets.env"
+# Windows: mpv, yt-dlp и ffmpeg, скачанные частью «music» (winparts). В PATH — чтобы shutil.which и сам mpv
+# (он зовёт yt-dlp для ссылок YouTube) находили их так же, как на Linux.
+TOOLS_DIR = DATA_DIR / "tools"
+if WINDOWS:
+    os.environ["PATH"] = f"{TOOLS_DIR}{os.pathsep}{os.environ.get('PATH', '')}"
 
 
 def secret(name: str) -> str:
