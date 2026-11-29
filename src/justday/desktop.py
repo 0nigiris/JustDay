@@ -663,6 +663,9 @@ def pointer(x: int, y: int, button: int = 1, double: bool = False) -> dict:
 
     Решает тип сеанса, а не рабочий стол: KDE бывает и на X11, и там backend() отвечает «kwin»
     (скрипты KWin работают и в иксах) — а вот щёлкать надо всё равно через xdotool."""
+    if WINDOWS:
+        from . import winwindows
+        return winwindows.click(x, y, button, double)
     from . import face
 
     if face.session() == "x11" and shutil.which("xdotool"):
@@ -683,6 +686,9 @@ def keys(combo: str) -> dict:
     """Нажать сочетание клавиш: «ctrl+s», «Return», «alt+Tab». X11 — xdotool, иначе нечем.
 
     Как и щелчок, решается типом сеанса: KDE на X11 — это иксы, чем бы ни управлялись окна."""
+    if WINDOWS:
+        from . import winwindows
+        return winwindows.keys(combo)
     from . import face
 
     if face.session() == "x11" and shutil.which("xdotool"):
@@ -835,6 +841,21 @@ def _get_thumb_lock():
         import threading
         _thumb_lock = threading.Lock()
     return _thumb_lock
+
+
+def type_text(text: str) -> dict:
+    """Набрать текст в окне, где стоит курсор. X11 — xdotool, Windows — SendInput."""
+    if WINDOWS:
+        from . import winwindows
+        return winwindows.type_text(text)
+    from . import face
+
+    if face.session() == "x11" and shutil.which("xdotool"):
+        p = subprocess.run(["xdotool", "type", "--clearmodifiers", "--", text], capture_output=True, text=True, timeout=60)
+        return {"ok": p.returncode == 0, "typed": len(text), "how": "xdotool", "error": (p.stderr or "").strip()[:200]}
+    if backend() == "kwin":
+        return {"ok": False, "error": "на Wayland набор идёт через kwin-mcp (инструмент act)"}
+    return {"ok": False, "error": "набирать нечем: нужен xdotool на X11 или KWin 6 на Wayland"}
 
 
 def capture_screen(png: str) -> None:

@@ -309,6 +309,9 @@ def screenshot(all_screens: bool = False, full: bool = False) -> dict:
     """Active window (default) or all monitors → small JPEG + the mapping back to screen coordinates."""
     from . import desktop
 
+    if config.WINDOWS:  # ни /tmp, ни ImageMagick, ни портала: снимает GDI
+        from . import winwindows
+        return winwindows.screenshot(all_screens, full)
     png, jpg = "/tmp/justday-screen.png", f"/tmp/justday-screen-{int(time.time() * 1000)}.jpg"
     _capture(png)
     crop, ox, oy, title, app, ww, wh = [], 0, 0, "all monitors", "", 0, 0
@@ -429,6 +432,9 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("games", help="list/launch installed games (Steam, Heroic)")
     sp.add_argument("action", choices=["list", "launch"])
     sp.add_argument("query", nargs="*")
+    sp = sub.add_parser("radios", help="Windows: Wi‑Fi и Bluetooth для листов островка — links | wifi | bt | "
+                                       "wifi-up SSID | wifi-power on|off | bt-power on|off")
+    sp.add_argument("args", nargs="*")
     sp = sub.add_parser("windows", help="list/focus/close/minimize windows (KWin, на Windows — user32)")
     sp.add_argument("action", choices=["list", "focus", "close", "close-active", "minimize", "wake"])
     sp.add_argument("query", nargs="*")
@@ -439,6 +445,8 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--double", action="store_true")
     sp = sub.add_parser("keys", help="нажать сочетание клавиш: justday keys ctrl+s (X11: xdotool)")
     sp.add_argument("combo")
+    sp = sub.add_parser("type", help="набрать текст там, где курсор: justday type \"привет\" (X11: xdotool; Windows)")
+    sp.add_argument("text")
     sp = sub.add_parser("screenshot", help="capture the screen as a small JPEG and print its path")
     sp.add_argument("--all", action="store_true", help="all monitors instead of the active window")
     sp.add_argument("--full", action="store_true", help="keep full resolution (small text)")
@@ -781,6 +789,12 @@ def main(argv: list[str] | None = None) -> None:
         r = desktop.keys(a.combo)
         _print(r)
         sys.exit(0 if r.get("ok") else 1)
+    elif a.cmd == "type":
+        from . import desktop
+
+        r = desktop.type_text(a.text)
+        _print(r)
+        sys.exit(0 if r.get("ok") else 1)
     elif a.cmd == "parts":
         sys.exit(_parts_cmd(a.action, a.names))
     elif a.cmd == "emoji":
@@ -922,6 +936,10 @@ def main(argv: list[str] | None = None) -> None:
         from . import desktop
 
         _print(desktop.list_games() if a.action == "list" else desktop.launch_game(" ".join(a.query)))
+    elif a.cmd == "radios":
+        from . import winradios
+
+        print(json.dumps(winradios.main(a.args), ensure_ascii=False))
     elif a.cmd == "windows":
         from . import desktop
 

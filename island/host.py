@@ -300,6 +300,12 @@ class Process(QObject):
             self._p.terminate()
 
     def _start(self) -> None:
+        if sys.platform == "win32" and self._cmd[:1] == ["python3"] and len(self._cmd) > 1:
+            # Листы сетей и Bluetooth и значки полосы спрашивают linux-скрипты; на Windows ответ тот же
+            # JSON даёт `justday radios` (winradios.py) — иначе вместо меню открывались Параметры.
+            script = self._cmd[1].rsplit("/", 1)[-1]
+            if script in ("radios.py", "links.py"):
+                self._cmd = ["justday", "radios", *(["links"] if script == "links.py" else self._cmd[2:])]
         if not self._cmd or not _which(self._cmd[0]):
             # Команды из Linux (nmcli, pactl…) на Windows нет: тихо «завершилась с ошибкой».
             # Потоки тоже закрываем: кто ждёт и выход, и конец вывода, иначе ждал бы вечно.
@@ -695,8 +701,13 @@ def _on_windows(cmd: list[str]) -> bool:
         QProcess.startDetached("explorer.exe", ["/select,", str(Path(args[3]))])
     elif "xdg-user-dir MUSIC" in script:
         os.startfile(str(Path.home() / "Music"))  # type: ignore[attr-defined]
+    elif (prog == "nmcli" and args[:2] == ["radio", "wifi"]) or (prog == "bluetoothctl" and args[:1] == ["power"]):
+        # Переключатель плитки: радио включается само, как в центре уведомлений, без Параметров.
+        what = "wifi-power" if prog == "nmcli" else "bt-power"
+        QProcess.startDetached(_which("justday") or "justday", ["radios", what, args[-1]])
     elif "systemsettings" in script or prog in _MS_SETTINGS:
-        os.startfile(_MS_SETTINGS.get(prog, "ms-settings:"))  # type: ignore[attr-defined]
+        page = "ms-settings:network-wifi" if "kcm_networkmanagement" in cmd else "ms-settings:bluetooth" if "kcm_bluetooth" in cmd else ""
+        os.startfile(page or _MS_SETTINGS.get(prog, "ms-settings:"))  # type: ignore[attr-defined]
     elif prog == "spectacle":
         os.startfile("ms-screenclip:")  # type: ignore[attr-defined]
     elif prog in ("sh", "systemctl", "python3", "notify-send", "kwriteconfig6", "qdbus6"):

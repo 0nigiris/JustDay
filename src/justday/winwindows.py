@@ -170,3 +170,137 @@ def taskbar_windows(hide: bool) -> None:
             if bool(user32.IsWindowVisible(h)) == hide:
                 user32.ShowWindow(h, 0 if hide else 5)  # SW_HIDE / SW_SHOW
             h = user32.FindWindowExW(None, h, cls, None)
+
+
+# ───────────── руки и глаза: щелчок, клавиши, снимок ─────────────
+# Координаты везде в настоящих пикселях: без этого на экране с масштабом 125 % окна и снимок
+# считались бы в «логических» точках, а SetCursorPos — в своих, и щелчок уходил бы мимо кнопки.
+try:
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # per-monitor v2; если уже задано — молча нет
+except AttributeError:  # Windows 8.1 и старше
+    pass
+gdi32 = ctypes.windll.gdi32
+for _f in ("GetDC", "CreateCompatibleDC", "CreateCompatibleBitmap", "SelectObject"):
+    getattr(user32 if _f == "GetDC" else gdi32, _f).restype = wintypes.HANDLE  # 64 бита: иначе ручка обрежется
+gdi32.CreateCompatibleDC.argtypes = [wintypes.HANDLE]
+gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_int]
+gdi32.SelectObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+gdi32.BitBlt.argtypes = [wintypes.HANDLE, *[ctypes.c_int] * 4, wintypes.HANDLE, ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+gdi32.GetDIBits.argtypes = [wintypes.HANDLE, wintypes.HANDLE, wintypes.UINT, wintypes.UINT, ctypes.c_void_p,
+                            ctypes.c_void_p, wintypes.UINT]
+gdi32.DeleteObject.argtypes = gdi32.DeleteDC.argtypes = [wintypes.HANDLE]
+user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HANDLE]
+
+MOUSE = {1: (0x2, 0x4), 2: (0x20, 0x40), 3: (0x8, 0x10)}  # кнопка → (нажата, отпущена) для mouse_event
+VK = {"ctrl": 0x11, "control": 0x11, "shift": 0x10, "alt": 0x12, "win": 0x5B, "super": 0x5B, "meta": 0x5B,
+      "return": 0x0D, "enter": 0x0D, "tab": 0x09, "escape": 0x1B, "esc": 0x1B, "space": 0x20, "backspace": 0x08,
+      "delete": 0x2E, "home": 0x24, "end": 0x23, "pageup": 0x21, "page_up": 0x21, "pagedown": 0x22, "page_down": 0x22,
+      "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "insert": 0x2D, "print": 0x2C,
+      **{f"f{i}": 0x6F + i for i in range(1, 13)}}
+
+
+def click(x: int, y: int, button: int = 1, double: bool = False) -> dict:
+    if button not in MOUSE:
+        return {"ok": False, "error": "кнопка 1, 2 или 3"}
+    user32.SetCursorPos(int(x), int(y))
+    down, up = MOUSE[button]
+    for _ in range(2 if double else 1):
+        user32.mouse_event(down, 0, 0, 0, 0)
+        user32.mouse_event(up, 0, 0, 0, 0)
+    return {"ok": True, "x": int(x), "y": int(y), "button": button, "double": double, "how": "user32"}
+
+
+def keys(combo: str) -> dict:
+    """«ctrl+s», «alt+Tab», «Return» — те же имена, что у xdotool, чтобы мозгу не учить второй словарь."""
+    codes = []
+    for k in combo.lower().split("+"):
+        if k in VK:
+            codes.append(VK[k])
+        elif len(k) == 1:
+            codes.append(user32.VkKeyScanW(ord(k)) & 0xFF)
+        else:
+            return {"ok": False, "error": f"не знаю клавишу {k}"}
+    for c in codes:
+        user32.keybd_event(c, 0, 0, 0)
+    for c in reversed(codes):
+        user32.keybd_event(c, 0, KEYEVENTF_KEYUP, 0)
+    return {"ok": True, "keys": combo, "how": "user32"}
+
+
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _INPUT(ctypes.Structure):  # union урезан до клавиатуры, но размер — как у самого большого (мышь)
+    _fields_ = [("type", wintypes.DWORD), ("ki", _KEYBDINPUT), ("_pad", ctypes.c_byte * 8)]
+
+
+def type_text(text: str) -> dict:
+    """Набрать текст как есть, любой раскладкой: буквы идут юникодом, а не клавишами, поэтому
+    русский текст не превращается в «ghbdtn» на английской раскладке."""
+    seq = []
+    for unit in text.encode("utf-16-le").hex(" ", 2).split():  # суррогатные пары — двумя событиями, как ждёт Windows
+        cu = int.from_bytes(bytes.fromhex(unit), "little")
+        for up in (0, KEYEVENTF_KEYUP):
+            seq.append(_INPUT(type=1, ki=_KEYBDINPUT(wScan=cu, dwFlags=0x4 | up)))  # KEYEVENTF_UNICODE
+    arr = (_INPUT * len(seq))(*seq)
+    sent = user32.SendInput(len(seq), arr, ctypes.sizeof(_INPUT))
+    return {"ok": sent == len(seq), "typed": len(text), "how": "user32"}
+
+
+class _BMI(ctypes.Structure):
+    _fields_ = [("biSize", wintypes.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
+                ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+                ("rest", wintypes.DWORD * 5), ("colors", wintypes.DWORD * 3)]
+
+
+def grab(x: int, y: int, w: int, h: int) -> bytes:
+    """Кусок экрана как BGRA сверху вниз. GDI, а не Qt: Qt считает в логических точках."""
+    screen = user32.GetDC(None)
+    mem = gdi32.CreateCompatibleDC(screen)
+    bmp = gdi32.CreateCompatibleBitmap(screen, w, h)
+    old = gdi32.SelectObject(mem, bmp)
+    try:
+        gdi32.BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020 | 0x40000000)  # SRCCOPY | CAPTUREBLT (меню, подсказки)
+        bmi = _BMI(biSize=40, biWidth=w, biHeight=-h, biPlanes=1, biBitCount=32)
+        buf = ctypes.create_string_buffer(w * h * 4)
+        if gdi32.GetDIBits(mem, bmp, 0, h, buf, ctypes.byref(bmi), 0) != h:
+            raise RuntimeError("экран не снялся")
+        return buf.raw
+    finally:
+        gdi32.SelectObject(mem, old)
+        gdi32.DeleteObject(bmp)
+        gdi32.DeleteDC(mem)
+        user32.ReleaseDC(None, screen)
+
+
+def screenshot(all_screens: bool = False, full: bool = False) -> dict:
+    """То же, что cli.screenshot на Linux: активное окно (или все мониторы) в JPEG и пересчёт в экран."""
+    import time
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
+
+    win = [] if all_screens else windows("active")
+    if win and win[0]["w"] > 0 and not win[0]["minimized"]:
+        w = win[0]
+        x, y, ww, wh, title, app = w["x"], w["y"], w["w"], w["h"], f"{w['app']}: {w['title']}", w["app"]
+    else:  # весь виртуальный экран: все мониторы, левый может уходить в минус
+        x, y, ww, wh = (user32.GetSystemMetrics(i) for i in (76, 77, 78, 79))
+        title, app = "all monitors", ""
+    img = QImage(grab(x, y, ww, wh), ww, wh, ww * 4, QImage.Format.Format_RGB32)
+    limit = 10000 if full else (1600 if win else 1800)
+    scale = min(1.0, limit / ww)
+    if scale < 1:
+        img = img.scaledToWidth(int(ww * scale), Qt.TransformationMode.SmoothTransformation)
+    out = config.STATE_DIR / "screen"
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.jpg"):  # хранить один, а не копить снимки чужого экрана
+        old.unlink(missing_ok=True)
+    jpg = out / f"screen-{int(time.time() * 1000)}.jpg"
+    if not img.save(str(jpg), "JPG", 85):
+        raise RuntimeError("снимок не сохранился")
+    return {"path": str(jpg), "window": title, "app": app, "width": ww, "height": wh,
+            "origin_x": x, "origin_y": y, "scale": round(scale, 4),
+            "to_screen": "screen_x = origin_x + image_x / scale; screen_y = origin_y + image_y / scale"}

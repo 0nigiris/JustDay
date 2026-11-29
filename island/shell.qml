@@ -1076,6 +1076,33 @@ ShellRoot {
                     font.pixelSize: 13
                     text: JD.vpnOn ? "VPN · " + JD.vpnName : JD.tr("VPN не подключён")
                 }
+                // Свой лист сетей и устройств, а не системные настройки: он просил меню внутри островка (30 нояб.).
+                Rectangle {
+                    width: parent.width
+                    implicitHeight: 32
+                    radius: 10
+                    color: listHit.containsMouse ? JD.fill2 : JD.fill1
+                    Text {
+                        anchors.centerIn: parent
+                        text: barStatus.page === "bt" ? JD.tr("Устройства…") : JD.tr("Сети Wi‑Fi…")
+                        color: JD.text1
+                        font.family: JD.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
+                    MouseArea {
+                        id: listHit
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const k = barStatus.page === "bt" ? "bt" : "wifi"
+                            barStatus.page = ""
+                            JD.expanded = true
+                            JD.radioWanted = k
+                        }
+                    }
+                }
                 Rectangle {
                     width: parent.width
                     implicitHeight: 32
@@ -1083,7 +1110,7 @@ ShellRoot {
                     color: setHit.containsMouse ? JD.fill2 : JD.fill1
                     Text {
                         anchors.centerIn: parent
-                        text: JD.tr("Открыть настройки KDE")
+                        text: Qt.platform.os === "windows" ? JD.tr("Параметры Windows") : JD.tr("Открыть настройки KDE")
                         color: JD.accentBlue
                         font.family: JD.fontFamily
                         font.pixelSize: 13

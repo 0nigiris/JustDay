@@ -43,6 +43,10 @@ WINDOWS_NOTE = """
 Это Windows, не Linux: wpctl, playerctl, qdbus, kwin, systemctl и notify-send здесь нет. Окна,
 громкость, программы, поиск, уведомления — через `justday …` (это JustDay.exe, команды те же);
 остальное — PowerShell. Окна: `justday windows list|focus|minimize|close ЗАПРОС`.
+Экран и руки: `justday screenshot` (активное окно; `--all` — все мониторы) даёт JPEG и пересчёт в
+координаты экрана, потом `justday click X Y`, `justday keys ctrl+s`, `justday type "текст"`.
+Открыть программу, файл или сайт — `justday launch ИМЯ` или `start "" "ПУТЬ_ИЛИ_ССЫЛКА"`.
+Настройки системы — PowerShell (Set-ItemProperty, Get-NetAdapter, …) или `start ms-settings:РАЗДЕЛ`.
 """
 
 log = logging.getLogger("justday.brain")

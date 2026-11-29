@@ -24,9 +24,14 @@ def test_linux_buttons_do_something_on_windows(monkeypatch):
     monkeypatch.setattr(os, "startfile", opened.append, raising=False)
     assert host._on_windows(["xdg-open", "https://example.org"])
     assert host._on_windows(["xdg-open", "trash:///"])
+    started = []
+    monkeypatch.setattr(host.QProcess, "startDetached", lambda prog, args: started.append(args), raising=False)
+    # Плитка Wi‑Fi выключает радио сама, а не открывает Параметры (30 нояб.: «меню внутри островка»).
     assert host._on_windows(["nmcli", "radio", "wifi", "off"])
+    assert host._on_windows(["bluetoothctl", "power", "on"])
+    assert started == [["radios", "wifi-power", "off"], ["radios", "bt-power", "on"]]
     assert host._on_windows(["spectacle", "-r"])
-    assert opened == ["https://example.org", "shell:RecycleBinFolder", "ms-settings:network-wifi", "ms-screenclip:"]
+    assert opened == ["https://example.org", "shell:RecycleBinFolder", "ms-screenclip:"]
     # Неизвестная программа — не наша забота: пусть ищется как обычно.
     assert not host._on_windows(["notepad.exe"])
     assert sys.modules  # модуль загрузился без падения

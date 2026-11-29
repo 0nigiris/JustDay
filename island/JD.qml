@@ -278,6 +278,8 @@ Singleton {
 
     // ───────────── UI state ─────────────
     property bool expanded: false
+    // Карточка сети или Bluetooth на полосе просит открыть свой лист: пульт ловит это и показывает его.
+    property string radioWanted: ""
     property bool menuEditing: false   // правка главного меню (порядок и видимость блоков)
     onExpandedChanged: { if (!expanded) menuEditing = false; gateWelcome(expanded) }
     // the text field (Meta+K, click, or the talk key in keyboard mode)

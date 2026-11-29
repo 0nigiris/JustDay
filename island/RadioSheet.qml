@@ -41,7 +41,9 @@ Item {
                 let r = {}
                 try { r = JSON.parse(text) } catch (e) {}
                 // Пароль от новой сети вводит человек в настройках KDE — мы его не видим и не храним.
-                if (r.need_password) { JD.systemSettings("kcm_networkmanagement"); rs.note = JD.tr("Сеть закрыта — пароль вводится в настройках системы") }
+                // На Windows сопряжённое устройство подключают Параметры: открытого способа у системы нет.
+                if (r.need_settings) { JD.systemSettings("kcm_bluetooth"); rs.note = JD.tr("Подключение — в параметрах Windows") }
+                else if (r.need_password) { JD.systemSettings("kcm_networkmanagement"); rs.note = JD.tr("Сеть закрыта — пароль вводится в настройках системы") }
                 else if (!r.ok) rs.note = JD.tr("Не получилось")
                 rs.busyId = ""
                 rs.refresh()

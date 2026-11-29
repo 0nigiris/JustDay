@@ -1589,5 +1589,9 @@ View {
         anchors.fill: parent
         z: 50
         Connections { target: ev; function onVisibleChanged() { if (!ev.visible) radioSheet.close() } }
+        Connections {
+            target: JD
+            function onRadioWantedChanged() { if (JD.radioWanted) { radioSheet.show(JD.radioWanted); JD.radioWanted = "" } }
+        }
     }
 }

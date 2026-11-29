@@ -154,6 +154,38 @@ jobs:
               subprocess.run(["dist/JustDay/JustDay.exe", "taskbar-show"], check=True, timeout=60)
               assert u.IsWindowVisible(h), "taskbar-show не вернул панель задач"
           PY
+      - name: Руки и глаза — снимок, набор текста, клавиши
+        # Джарвис на Windows не мог ни посмотреть на экран, ни нажать кнопку (30 нояб.).
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $exe = ".\dist\JustDay\JustDay.exe"
+          $shot = & $exe screenshot --all | ConvertFrom-Json
+          if (-not (Test-Path $shot.path) -or (Get-Item $shot.path).Length -lt 1000) { throw "снимок пустой: $($shot | ConvertTo-Json)" }
+          $np = Start-Process notepad -PassThru
+          Start-Sleep 3
+          & $exe windows focus notepad | Out-Null
+          Start-Sleep 1
+          & $exe type "Привет, JustDay"
+          & $exe keys ctrl+a
+          & $exe keys ctrl+c
+          Start-Sleep 1
+          $got = Get-Clipboard
+          Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
+          Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($got -ne "Привет, JustDay") { throw "набралось не то: '$got'" }
+      - name: Сеть и Bluetooth — свои листы островка
+        shell: pwsh
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $exe = ".\dist\JustDay\JustDay.exe"
+          $l = & $exe radios links | ConvertFrom-Json
+          $l | ConvertTo-Json
+          if (-not $l.net) { throw "radios links не увидел сеть, а она у робота есть" }
+          & $exe radios wifi
+          & $exe radios bt
       - name: Музыка — свой плеер ставится и играет
         # Без mpv ползунок «Музыка» на Windows ничего не двигал, а песни открывались в браузере (29 нояб.).
         # Звука у робота нет: mpv играет в никуда (JUSTDAY_MPV_AO=null), но время песни идёт.

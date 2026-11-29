@@ -1200,5 +1200,9 @@
   "Значки программ справа. Выключите, если они не нужны": "App icons on the right. Turn them off if you don't need them",
   "Свой плеер": "Built-in player",
   "качается в фоне": "downloading in the background",
-  "музыка в островке и ползунок громкости · ~80 МБ": "music in the island and a volume slider · ~80 MB"
+  "музыка в островке и ползунок громкости · ~80 МБ": "music in the island and a volume slider · ~80 MB",
+  "Подключение — в параметрах Windows": "Connecting happens in Windows Settings",
+  "Устройства…": "Devices…",
+  "Сети Wi‑Fi…": "Wi‑Fi networks…",
+  "Параметры Windows": "Windows Settings"
 }
