@@ -217,7 +217,7 @@ View {
         }
         return saved
     }
-    Connections { target: JD; function onIslandChanged() { ev.forced = null; ev.forcedSizes = null } }
+    Connections { target: JD; function onIslandChanged() { if (!ev.dragId) ev.forced = null; ev.forcedSizes = null } }
     // Режим сервера гасит экраны — случайное нажатие слишком дорого, поэтому плитка по умолчанию спрятана.
     function isShown(id) { const v = JD.island["menu_" + id]; return optIn.includes(id) ? v === true : v !== false }
     function flagKey(id) { return id === "notifs" ? "island.show_notifications" : "island.menu_" + id }
@@ -268,10 +268,17 @@ View {
         for (const id of optIn) if (isShown(id)) hide(id)
     }
 
-    // Перетаскивание: пока блок тянут, он едет за пальцем (dragDy), порядок меняется при отпускании.
+    // Перетаскивание: блок едет за пальцем, а остальные расступаются сразу, как на iPhone и Mac
+    // (30 нояб.: было не видно, куда он встанет, пока не отпустишь). Под пальцем его клетка тоже
+    // переезжает, поэтому сдвиг считается от точки, где его взяли, а не от нынешней клетки.
     property string dragId: ""
-    property real dragDx: 0
-    property real dragDy: 0
+    property point dragFrom
+    property real dragRawX: 0
+    property real dragRawY: 0
+    readonly property real dragDx: dragId ? dragFrom.x + dragRawX - blocks[dragId].x : 0
+    readonly property real dragDy: dragId ? dragFrom.y + dragRawY - blocks[dragId].y : 0
+    property var dragOrder: []      // порядок до переноса: бросили туда же — в конфиг не пишем
+    property string dragHit: ""     // с этим блоком уже поменялись: пока палец не вышел из него, обратно не прыгаем
     property real wig: 0
     SequentialAnimation on wig {
         running: ev.editing && JD.animOn
@@ -304,7 +311,8 @@ View {
     }
     function geo() {
         const out = {}
-        for (const id of blockIds) { const b = blocks[id]; if (b && b.visible) out[id] = [b.x, b.y, b.width, b.height] }
+        // С недолетевшим сдвигом: блок, который ещё расступается, едет дальше оттуда, где он виден.
+        for (const id of blockIds) { const b = blocks[id]; if (b && b.visible) { const f = fl(id); out[id] = [b.x + f.x, b.y + f.y, b.width, b.height] } }
         return out
     }
     onGridChanged: {
@@ -314,8 +322,10 @@ View {
         if (d && was[d.id]) { was[d.id][0] += d.dx; was[d.id][1] += d.dy }
         Qt.callLater(() => {
             col.ensurePolished()   // раскладка — сейчас, а не в следующем кадре: иначе кадр мелькнул бы без сдвига
+            flipAnim.stop(); flipT = 0
             const now = geo(), from = {}
             for (const id in now) {
+                if (id === dragId) continue   // он под пальцем, а не в клетке
                 const a = was[id], b = now[id]
                 if (!a || b[2] <= 0 || b[3] <= 0) continue
                 if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3]) < 1) continue
@@ -326,7 +336,6 @@ View {
             ids.sort((p, q) => (now[p][1] - now[q][1]) || (now[p][0] - now[q][0]))
             ids.forEach((id, i) => { from[id].i = i; from[id].n = ids.length - 1 })
             flipAnim.duration = JD.durSlow + flipStep * (ids.length - 1)
-            flipAnim.stop()
             flipFrom = from
             flipT = 1
             flipAnim.start()
@@ -337,34 +346,65 @@ View {
         target: ev; property: "flipT"; to: 0
         // линейно: перелёт и задержку каждому блоку считает fl()
     }
-    function drop() {
-        const id = dragId
-        if (!id) return
-        const b = blocks[id], cx = b.x + b.width / 2 + dragDx, cy = b.y + b.height / 2 + dragDy
-        let hit = ""
-        for (const o of order) {
-            const t = blocks[o]
-            if (o !== id && t.visible && cx >= t.x && cx <= t.x + t.width && cy >= t.y && cy <= t.y + t.height) { hit = o; break }
-        }
-        const moved = { id: id, dx: dragDx, dy: dragDy }
-        dragId = ""; dragDx = 0; dragDy = 0
+    function grab(id) {
+        dragRawX = 0; dragRawY = 0; dragHit = ""
+        dragOrder = order
+        dragFrom = Qt.point(blocks[id].x, blocks[id].y)
+        dragId = id
+    }
+    // Порядок, который получится, если отпустить прямо сейчас.
+    function target() {
+        const id = dragId, b = blocks[id], cx = b.x + b.width / 2 + dragDx, cy = b.y + b.height / 2 + dragDy
+        const inside = t => cx >= t.x && cx <= t.x + t.width && cy >= t.y && cy <= t.y + t.height
+        const hit = inside(b) ? id : order.find(o => o !== id && blocks[o].visible && inside(blocks[o])) || ""
+        if (hit !== dragHit) dragHit = ""
+        if (hit === id || (hit && hit === dragHit)) return { hit: hit, order: order }
         const next = order.filter(x => x !== id)
         if (hit) {
-            // Брошенный встаёт на место того, в кого попал: тянули вперёд — за ним, назад — перед ним.
+            // Встаёт на место того, в кого попал: тянули вперёд — за ним, назад — перед ним.
             const fwd = order.indexOf(hit) > order.indexOf(id)
             next.splice(next.indexOf(hit) + (fwd ? 1 : 0), 0, id)
         } else {
-            // Брошен в пустое место (16 нояб.: «пытаюсь перенести — не получается»: Микшер в дыру
-            // после Bluetooth возвращался назад). Встаёт перед первым блоком, который по порядку
-            // чтения идёт после точки броска, а если такого нет — в конец.
+            // Пустое место (16 нояб.: «пытаюсь перенести — не получается»: Микшер в дыру после
+            // Bluetooth возвращался назад). Встаёт перед первым блоком, который по порядку чтения
+            // идёт после точки, а если такого нет — в конец.
             const after = next.find(o => { const t = blocks[o]
                 return t && t.visible && (cy < t.y || (cy <= t.y + t.height && cx < t.x + t.width / 2)) })
             next.splice(after ? next.indexOf(after) : next.length, 0, id)
-            if (next.join() === order.join()) return
         }
-        dropAt = moved
-        forced = next
-        JD.setConfig("island.menu_order", next)
+        return { hit: hit, order: next }
+    }
+    // Не на каждое движение мыши, а раз в 120 мс: иначе блоки дрожали бы под проносимым.
+    Timer {
+        id: previewTimer
+        interval: 120
+        onTriggered: {
+            if (!ev.dragId) return
+            const t = ev.target()
+            if (t.order.join() === ev.order.join()) return
+            ev.dragHit = t.hit
+            ev.forced = t.order
+        }
+    }
+    function drop() {
+        const id = dragId
+        if (!id) return
+        previewTimer.stop()
+        const next = target().order, moved = { id: id, dx: dragDx, dy: dragDy }
+        dragId = ""
+        if (next.join() !== order.join()) { dropAt = moved; forced = next }
+        else if (JD.animOn) {
+            // Все уже расступились — остаётся доехать до своей клетки самому, не обрывая остальных.
+            flipAnim.stop()
+            const left = {}
+            for (const o in flipFrom) { const f = fl(o); if (f.x || f.y) left[o] = { dx: f.x, dy: f.y, sw: f.sx, sh: f.sy, i: 0, n: 0 } }
+            left[id] = { dx: moved.dx, dy: moved.dy, sw: 1, sh: 1, i: 0, n: 0 }
+            flipAnim.duration = JD.durSlow
+            flipFrom = left
+            flipT = 1
+            flipAnim.start()
+        }
+        if (next.join() !== dragOrder.join()) JD.setConfig("island.menu_order", next)
     }
     Shortcut { sequence: "Escape"; enabled: JD.menuEditing; onActivated: JD.menuEditing = false }
     // Долгое нажатие на пустое место меню: тот же вход, что и карандаш.
@@ -1328,7 +1368,7 @@ View {
                                     w0 = slot.width; h0 = slot.height
                                     rowH = (slot.height - (corner.span - 1) * col.rowSpacing) / corner.span
                                     ev.resizeW = w0; ev.resizeH = h0; ev.resizeId = slot.modelData
-                                } else { ev.dragId = slot.modelData; ev.dragDx = 0; ev.dragDy = 0 }
+                                } else ev.grab(slot.modelData)
                             } else if (sizing) {
                                 ev.setSize(slot.modelData, ev.sizeOf(slot.modelData), true)
                                 ev.resizeId = ""
@@ -1342,7 +1382,7 @@ View {
                             if (sizing) {
                                 ev.resizeW = w0 + dx; ev.resizeH = h0 + dy
                                 ev.resizeTo(slot.modelData, ev.resizeW, ev.resizeH, rowH)
-                            } else { ev.dragDx = dx; ev.dragDy = dy }
+                            } else { ev.dragRawX = dx; ev.dragRawY = dy; if (!previewTimer.running) previewTimer.start() }
                         }
                     }
                     TapHandler {
