@@ -475,7 +475,10 @@ ShellRoot {
             readonly property bool compact: ["listening", "flash", "transcribing", "thinking", "peek", "hidden", "music", "videopill"].includes(mode) && !JD.detailOpen && !peekView.trayOn
 
             // Полоса остаётся полосой на всю ширину. Карточка живёт отдельным слоем под ней.
-            readonly property bool barHang: JD.islandStyle === "bar" && (mode === "settings" || mode === "expanded" || mode === "tools")
+            // Ответ, уведомление, «разрешить?» и прочие карточки тоже свисают из-под полосы: раньше полоса на
+            // их время пропадала и посреди экрана висела капсула (29 нояб.).
+            readonly property var hangs: ["settings", "expanded", "tools", "answer", "notification", "approval", "card", "alarm", "compose"]
+            readonly property bool barHang: JD.islandStyle === "bar" && hangs.includes(mode)
             // «Слушаю», «Думаю», музыка и вспышки тоже остаются в полосе, по центру: раньше полоса на это
             // время пропадала и посреди экрана висела капсула, как в режиме островка (29 нояб.).
             readonly property bool menuBar: JD.islandStyle === "bar" && (mode === "peek" || mode === "hidden" || compact)
@@ -709,11 +712,11 @@ ShellRoot {
                 ListeningView { id: listeningView; shown: island.mode === "listening" }
                 ThinkingView { id: thinkingView; shown: island.mode === "thinking" || island.mode === "transcribing" }
                 FlashView { id: flashView; shown: island.mode === "flash" }
-                NotificationView { id: notificationView; shown: island.mode === "notification" }
-                AlarmView { id: alarmView; shown: island.mode === "alarm" }
-                AnswerView { id: answerView; shown: island.mode === "answer" }
-                ApprovalView { id: approvalView; shown: island.mode === "approval" }
-                CardView { id: cardView; shown: island.mode === "card" }
+                NotificationView { id: notificationView; shown: JD.islandStyle === "bar" ? dropCard.has("notification") : island.mode === "notification"; parent: JD.islandStyle === "bar" ? dropCard : stage }
+                AlarmView { id: alarmView; shown: JD.islandStyle === "bar" ? dropCard.has("alarm") : island.mode === "alarm"; parent: JD.islandStyle === "bar" ? dropCard : stage }
+                AnswerView { id: answerView; shown: JD.islandStyle === "bar" ? dropCard.has("answer") : island.mode === "answer"; parent: JD.islandStyle === "bar" ? dropCard : stage }
+                ApprovalView { id: approvalView; shown: JD.islandStyle === "bar" ? dropCard.has("approval") : island.mode === "approval"; parent: JD.islandStyle === "bar" ? dropCard : stage }
+                CardView { id: cardView; shown: JD.islandStyle === "bar" ? dropCard.has("card") : island.mode === "card"; parent: JD.islandStyle === "bar" ? dropCard : stage }
                 ExpandedView {
                     id: expandedView
                     // На полосе карточка — постоянный родитель. Возвращать содержимое в полосу
@@ -723,7 +726,7 @@ ShellRoot {
                            : (island.mode === "expanded" || dropCard.held === "expanded")
                     parent: JD.islandStyle === "bar" ? dropCard : stage
                 }
-                ComposeView { id: composeView; shown: island.mode === "compose" }
+                ComposeView { id: composeView; shown: JD.islandStyle === "bar" ? dropCard.has("compose") : island.mode === "compose"; parent: JD.islandStyle === "bar" ? dropCard : stage }
                 View {
                     id: settingsHolder
                     shown: JD.islandStyle === "bar"
@@ -1104,12 +1107,12 @@ ShellRoot {
         Rectangle {
             id: dropCard
             objectName: "dropCard"
-            property string want: JD.islandStyle === "bar" && island.mode === "settings" ? "settings"
-                                 : JD.islandStyle === "bar" && island.mode === "expanded" ? "expanded"
-                                 : JD.islandStyle === "bar" && island.mode === "tools" ? "tools"
-                                 : ""
+            property string want: island.barHang ? island.mode : ""
             property string held: ""
             onWantChanged: if (want !== "") held = want
+            function has(m) { return want === m || held === m }
+            readonly property Item item: ({ settings: settingsHolder, tools: toolsHolder, expanded: expandedView, answer: answerView,
+                notification: notificationView, approval: approvalView, card: cardView, alarm: alarmView, compose: composeView })[want || held] || null
             z: 2
             // Нельзя гасить visible: пока элемент скрыт, DropAnim на высоте перескакивает в конец.
             visible: JD.islandStyle === "bar"
@@ -1128,15 +1131,9 @@ ShellRoot {
                         : parent.height - win.barBleed - JD.barHeight + 3 - height
             readonly property real growTo: {
                 if (!island.barHang) return 0
-                const item = (want === "settings" || held === "settings") ? settingsHolder
-                           : (want === "tools" || held === "tools") ? toolsHolder
-                           : (want === "expanded" || held === "expanded") ? expandedView : null
                 return Math.max(1, item ? item.implicitHeight : 1)
             }
             readonly property real wideTo: {
-                const item = (want === "settings" || held === "settings") ? settingsHolder
-                           : (want === "tools" || held === "tools") ? toolsHolder
-                           : (want === "expanded" || held === "expanded") ? expandedView : null
                 return Math.max(120, item ? item.implicitWidth : 120)
             }
             // Пишем в grow/wide, не в height: у height Qt обходит Behavior, и карточка вспыхивает целиком.
