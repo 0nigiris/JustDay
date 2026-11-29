@@ -142,15 +142,25 @@ jobs:
           u = ctypes.windll.user32
           h = u.FindWindowW("Shell_TrayWnd", None)
           if h:  # у робота без рабочего стола панели может не быть
+              import time
+              from justday import winwindows
+              def hidden():
+                  # Проводник, применяя автоскрытие, на миг возвращает панель; в островке её прячет
+                  # снова присмотр раз в 2 с (host._taskbar), здесь цикла событий нет — повторяем сами.
+                  for _ in range(6):
+                      time.sleep(0.5)
+                      if not u.IsWindowVisible(h):
+                          return True
+                      winwindows.taskbar_windows(True)
+                  return not u.IsWindowVisible(h)
               host._taskbar(True)
-              assert not u.IsWindowVisible(h), "панель задач не спряталась"
+              assert hidden(), "панель задач не спряталась"
               host._taskbar(False)
               assert u.IsWindowVisible(h), "панель задач не вернулась"
               # Островок упал, не вернув панель: её должна вернуть команда, которую зовёт удаление.
-              from justday import winwindows
               import subprocess
               winwindows.taskbar(True)
-              assert not u.IsWindowVisible(h)
+              assert hidden()
               subprocess.run(["dist/JustDay/JustDay.exe", "taskbar-show"], check=True, timeout=60)
               assert u.IsWindowVisible(h), "taskbar-show не вернул панель задач"
           PY
