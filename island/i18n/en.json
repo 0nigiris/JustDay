@@ -1195,5 +1195,7 @@
   "Студия на видеокарте": "Studio on the graphics card",
   "поставится после голоса, в фоне": "installs after the voice, in the background",
   "картинки, увеличение, видео · ~25 ГБ · можно потом из настроек": "images, upscaling, video · ~25 GB · or later from settings",
-  "если без вас тронут компьютер — фото с вебкамеры и замок экрана": "if someone touches the computer while you're away: webcam photo and screen lock"
+  "если без вас тронут компьютер — фото с вебкамеры и замок экрана": "if someone touches the computer while you're away: webcam photo and screen lock",
+  "Трей на полосе": "Tray on the bar",
+  "Значки программ справа. Выключите, если они не нужны": "App icons on the right. Turn them off if you don't need them"
 }

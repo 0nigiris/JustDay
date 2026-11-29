@@ -769,8 +769,8 @@ ShellRoot {
                 // значки при каждом событии (barTray.js). Лишние прячутся через visible.
                 readonly property int trayMax: Math.max(2, Math.min(16, (JD.island.bar_tray_max || 8)))
                 function trayShown(it) { return JD.trayShows(it) && it.status !== Status.Passive }
-                function inBar(it) { return BarTray.inBar(SystemTray.items.values, it, trayShown, trayMax) }
-                readonly property int trayHiddenCount: BarTray.overflow(SystemTray.items.values, trayShown, trayMax)
+                function inBar(it) { return JD.barTray && BarTray.inBar(SystemTray.items.values, it, trayShown, trayMax) }
+                readonly property int trayHiddenCount: !JD.barTray ? 0 : BarTray.overflow(SystemTray.items.values, trayShown, trayMax)
                 readonly property int trayCount: SystemTray.items.values.filter(i => !!i && inBar(i)).length
                 visible: island.barDock && (showLang || showBt || showNet || trayCount > 0 || trayHiddenCount > 0)
                 z: 4

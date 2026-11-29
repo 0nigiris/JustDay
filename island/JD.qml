@@ -743,6 +743,8 @@ Singleton {
     readonly property bool barNet: (settings.island || ({})).bar_net !== false
     readonly property bool barBt: (settings.island || ({})).bar_bt !== false
     readonly property bool barLang: (settings.island || ({})).bar_lang !== false
+    // Значки программ на полосе нужны не всем (29 нояб.): выключенные не видны и под стрелкой.
+    readonly property bool barTray: (settings.island || ({})).bar_tray !== false
     function askLinks() { if (!linkProbe.running) linkProbe.running = true }
     // Спрашиваем, только когда есть кому показывать. Это три внешние программы на каждый опрос,
     // и каждые пять секунд круглые сутки — это пятьдесят тысяч запусков в день ради значка,

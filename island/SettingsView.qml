@@ -1534,12 +1534,18 @@ Item {
                 }
                 Row {
                     visible: win.get("island.style") === "bar"
+                    title: JD.tr("Трей на полосе")
+                    subtitle: JD.tr("Значки программ справа. Выключите, если они не нужны")
+                    Toggle { checked: win.get("island.bar_tray") !== false; onToggled: v => win.set("island.bar_tray", v) }
+                }
+                Row {
+                    visible: win.get("island.style") === "bar" && win.get("island.bar_tray") !== false
                     title: JD.tr("Размер значков трея")
                     subtitle: JD.tr("Значки программ на правой стороне полосы")
                     SSlider { key: "island.bar_tray_size"; from: 14; to: 32; step: 1; decimals: 0; unit: JD.tr(" точек"); fallback: 22 }
                 }
                 Row {
-                    visible: win.get("island.style") === "bar"
+                    visible: win.get("island.style") === "bar" && win.get("island.bar_tray") !== false
                     title: JD.tr("Значков трея на полосе")
                     subtitle: JD.tr("Остальные, скрытые и неактивные уходят под стрелку рядом с ними")
                     SSlider { key: "island.bar_tray_max"; from: 2; to: 16; step: 1; decimals: 0; unit: ""; fallback: 8 }
