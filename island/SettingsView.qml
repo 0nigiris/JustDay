@@ -1496,7 +1496,6 @@ Item {
             PageTitle { title: JD.tr("Верхняя панель"); subtitle: JD.tr("Островок у верхнего края экрана") }
             GroupTitle { text: JD.tr("Верхняя панель") }
             Group {
-                Row { title: JD.tr("Островок"); subtitle: JD.tr("Время и виджеты у верхнего края. Выключите, если он не нужен"); Toggle { checked: win.get("island.enabled") !== false; onToggled: v => win.set("island.enabled", v) } }
                 Row { title: JD.tr("Поверх всех окон"); subtitle: JD.tr("Полоса остаётся над обычными окнами. Выключите — полноэкранные окна её закрывают"); Toggle { checked: win.get("island.above") !== false; onToggled: v => win.set("island.above", v) } }
                 Row { title: JD.tr("Кошка на островке"); subtitle: JD.tr("Бегущая кошка слева от времени. Не зависит от кошки в доке"); Toggle { checked: win.get("island.cat") === true; onToggled: v => win.set("island.cat", v) } }
                 Row {

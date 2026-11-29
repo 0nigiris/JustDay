@@ -238,8 +238,7 @@ ShellRoot {
 
     PanelWindow {
         id: barFence
-        readonly property bool live: JD.island.enabled !== false
-            && JD.islandStyle === "bar"
+        readonly property bool live: JD.islandStyle === "bar"
             && island.mode !== "hidden"
             && !JD.barFullscreen
         screen: Quickshell.screens.find(s => s.name === (JD.island.screen || Quickshell.env("JUSTDAY_ISLAND_SCREEN")))
@@ -274,7 +273,6 @@ ShellRoot {
         exclusionMode: ExclusionMode.Ignore
         // Ноль явно: иначе слой высотой в карточку сам занимает верх экрана.
         exclusiveZone: 0
-        visible: JD.island.enabled !== false
         WlrLayershell.layer: JD.island.above === false ? WlrLayer.Top : WlrLayer.Overlay
         WlrLayershell.namespace: "justday-island"
         readonly property bool big: ["expanded", "settings", "compose", "player", "tools"].includes(island.mode)
