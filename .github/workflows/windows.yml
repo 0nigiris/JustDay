@@ -167,9 +167,10 @@ jobs:
           Start-Sleep 3
           & $exe windows focus notepad | Out-Null
           Start-Sleep 1
-          & $exe type "Привет, JustDay"
-          & $exe keys ctrl+a
-          & $exe keys ctrl+c
+          # JustDay.exe оконный: без конвейера PowerShell его не ждёт, и ctrl+a обгонял набор текста.
+          & $exe type "Привет, JustDay" | Out-Host
+          & $exe keys ctrl+a | Out-Host
+          & $exe keys ctrl+c | Out-Host
           Start-Sleep 1
           $got = Get-Clipboard
           Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
@@ -184,8 +185,8 @@ jobs:
           $l = & $exe radios links | ConvertFrom-Json
           $l | ConvertTo-Json
           if (-not $l.net) { throw "radios links не увидел сеть, а она у робота есть" }
-          & $exe radios wifi
-          & $exe radios bt
+          & $exe radios wifi | Out-Host
+          & $exe radios bt | Out-Host
       - name: Музыка — свой плеер ставится и играет
         # Без mpv ползунок «Музыка» на Windows ничего не двигал, а песни открывались в браузере (29 нояб.).
         # Звука у робота нет: mpv играет в никуда (JUSTDAY_MPV_AO=null), но время песни идёт.
