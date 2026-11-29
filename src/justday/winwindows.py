@@ -91,7 +91,13 @@ def _focus(hwnd) -> None:
         user32.ShowWindow(hwnd, SW_RESTORE)
     # Windows отдаёт фокус только тому, кто сам последним получил ввод. Демон в фоне его не получал,
     # и без отпущенного Alt окно лишь мигало на панели задач вместо того, чтобы выйти вперёд.
+    # Внутри Alt — ничья клавиша 0xE8: голый Alt открывал у окна строку меню, и она съедала первую
+    # букву набранного следом текста («ривет» вместо «Привет»).
+    if user32.GetForegroundWindow() == hwnd:
+        return
     user32.keybd_event(VK_MENU, 0, 0, 0)
+    for flag in (0, KEYEVENTF_KEYUP):
+        user32.keybd_event(0xE8, 0, flag, 0)
     user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
     user32.SetForegroundWindow(hwnd)
 
