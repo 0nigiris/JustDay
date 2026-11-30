@@ -38,9 +38,71 @@ Variants {
         function wheelWalk(a, b, n) { return dockWin.wheelWalk(a, b, n) }
         function geom() { return dockWin.geom() }
 
+        // ── размытие: только полоса под карточкой, никогда не полноэкранный слой ──
+        // Если повесить BackgroundEffect на полноэкранное окно рисования, KWin размоет
+        // всю поверхность. Поэтому это отдельная узкая полоса, и её размер НЕ едет за пружиной:
+        // именно изменение размера layer-shell каждый кадр дёргало док.
+        // blurRegion уже внутри полосы повторяет живую карточку.
+        // Со стеклом KWin полоса лежит над окнами, но под доком: поэтому док ждёт её появления, а она не
+        // исчезает, гаснет только blurRegion. Высота ровно по карточке — эффект гнёт картинку у края окна.
+        PanelWindow {
+            id: dockBlur
+            // Появилась по-настоящему — когда отдан первый кадр: KWin ставит поверхность в стопку только тогда.
+            property bool mapped: false
+            onBackingWindowVisibleChanged: if (!backingWindowVisible) mapped = false
+            Item { id: dockBlurProbe }
+            Connections {
+                target: dockBlurProbe.Window.window
+                function onFrameSwapped() { dockBlur.mapped = true }
+            }
+            screen: modelData
+            anchors {
+                top: dockHost.atTop
+                bottom: !dockHost.atTop
+            }
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            WlrLayershell.layer: JD.kwinGlass ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.namespace: "justday-dock-blur"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            readonly property real screenW: screen ? screen.width : JD.screenWidth
+            readonly property real screenH: screen ? screen.height : JD.screenHeight
+            readonly property real cardX: dock.x + dock.blurItem.x
+            readonly property real cardY: dock.y + dock.blurItem.y
+            readonly property real cardW: Math.max(1, dock.blurItem.width)
+            readonly property real cardH: Math.max(1, dock.blurItem.height)
+            readonly property real capW: Math.min(Math.max(160, screenW - 32), Math.max(160, Math.round(dock.restLength + dock.magExtra * 2 + 48)))
+            readonly property real bandH: Math.max(1, Math.round(dock.cardHeight + (JD.kwinGlass ? 0 : dockHost.edgeMargin)))
+            readonly property real bandGap: JD.kwinGlass ? dockHost.edgeMargin : 0
+            readonly property real winLeft: Math.max(0, Math.round((screenW - capW) / 2))
+            readonly property real winTop: dockHost.atTop ? bandGap : Math.max(0, screenH - bandH - bandGap)
+            readonly property bool onScreen: cardX + cardW > 1 && cardX < screenW - 1 && cardY + cardH > 1 && cardY < screenH - 1
+            readonly property bool live: dockWin.shown && onScreen && (JD.barBlur || dockWin.overlapRaw)
+            visible: JD.kwinGlass || (JD.dockOn && JD.barBlur && live)
+            implicitWidth: capW
+            implicitHeight: bandH
+            margins.left: winLeft
+            margins.top: dockHost.atTop ? bandGap : 0
+            margins.bottom: dockHost.atTop ? 0 : bandGap
+            mask: Region {}
+            BackgroundEffect.blurRegion: live ? dockBlurRegion : null
+            Region {
+                id: dockBlurRegion
+                x: Math.round(dockBlur.cardX - dockBlur.winLeft)
+                y: Math.round(dockBlur.cardY - dockBlur.winTop)
+                width: Math.round(dockBlur.cardW)
+                height: Math.round(dockBlur.cardH)
+                radius: Math.round(dock.blurItem.radius)
+            }
+        }
+
         // ── paint layer: full-screen, no magnet ──
         PanelWindow {
             id: dockWin
+            // Порядок поверхностей KWin берёт по времени появления: док раньше подложки — и стекло размыло
+            // бы его значки.
+            visible: !JD.kwinGlass || dockBlur.mapped
             screen: modelData
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
@@ -229,51 +291,6 @@ Variants {
             mask: Region {}
             // Invisible; only exists so KWin magnet / exclusive match the real card, not paint headroom.
             visible: JD.dockOn
-        }
-
-        // ── размытие: только полоса под карточкой, никогда не полноэкранный слой ──
-        // Если повесить BackgroundEffect на полноэкранное окно рисования, KWin размоет
-        // всю поверхность. Поэтому это отдельная узкая полоса, и её размер НЕ едет за пружиной:
-        // именно изменение размера layer-shell каждый кадр дёргало док.
-        // blurRegion уже внутри полосы повторяет живую карточку.
-        PanelWindow {
-            id: dockBlur
-            screen: modelData
-            anchors {
-                top: dockHost.atTop
-                bottom: !dockHost.atTop
-            }
-            exclusionMode: ExclusionMode.Ignore
-            exclusiveZone: 0
-            WlrLayershell.layer: WlrLayer.Bottom
-            WlrLayershell.namespace: "justday-dock-blur"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            color: "transparent"
-            readonly property real screenW: screen ? screen.width : JD.screenWidth
-            readonly property real screenH: screen ? screen.height : JD.screenHeight
-            readonly property real cardX: dock.x + dock.blurItem.x
-            readonly property real cardY: dock.y + dock.blurItem.y
-            readonly property real cardW: Math.max(1, dock.blurItem.width)
-            readonly property real cardH: Math.max(1, dock.blurItem.height)
-            readonly property real capW: Math.min(Math.max(160, screenW - 32), Math.max(160, Math.round(dock.restLength + dock.magExtra * 2 + 48)))
-            readonly property real bandH: Math.max(1, Math.round(dock.cardHeight + dockHost.edgeMargin))
-            readonly property real winLeft: Math.max(0, Math.round((screenW - capW) / 2))
-            readonly property real winTop: dockHost.atTop ? 0 : Math.max(0, screenH - bandH)
-            readonly property bool onScreen: cardX + cardW > 1 && cardX < screenW - 1 && cardY + cardH > 1 && cardY < screenH - 1
-            visible: JD.dockOn && JD.barBlur && dockWin.shown && onScreen
-            implicitWidth: capW
-            implicitHeight: bandH
-            margins.left: winLeft
-            margins.top: 0
-            margins.bottom: 0
-            mask: Region {}
-            BackgroundEffect.blurRegion: Region {
-                x: Math.round(dockBlur.cardX - dockBlur.winLeft)
-                y: Math.round(dockBlur.cardY - dockBlur.winTop)
-                width: Math.round(dockBlur.cardW)
-                height: Math.round(dockBlur.cardH)
-                radius: Math.round(dock.blurItem.radius)
-            }
         }
     }
 }

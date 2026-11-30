@@ -33,6 +33,63 @@ Loader {
             return Math.max(0, Math.round((screenH - stripH) / 2))
         }
 
+        // ── blur layer: strip ONLY (never on full-screen paint) ──
+        // Размер окна — это огибающая увеличения, а не живая пружина. Когда поверхность
+        // layer-shell меняли каждый кадр, матовое пятно то обгоняло карточку, то отставало.
+        // blurRegion — тот же прямоугольник, что и полоса, вместе с уездом при скрытии.
+        PanelWindow {
+            id: trayBlur
+            // Появилась по-настоящему — когда отдан первый кадр: KWin ставит поверхность в стопку только тогда.
+            property bool mapped: false
+            onBackingWindowVisibleChanged: if (!backingWindowVisible) mapped = false
+            Item { id: trayBlurProbe }
+            Connections {
+                target: trayBlurProbe.Window.window
+                function onFrameSwapped() { trayBlur.mapped = true }
+            }
+            screen: trayLoader.primaryScreen
+            readonly property real screenW: screen ? screen.width : JD.screenWidth
+            readonly property real screenH: screen ? screen.height : JD.screenHeight
+            readonly property real stripX: tray.x + tray.blurItem.x
+            readonly property real stripY: tray.y + tray.blurItem.y
+            readonly property real stripW: Math.max(1, tray.blurItem.width)
+            readonly property real stripH: Math.max(1, tray.blurItem.height)
+            readonly property real capH: Math.min(screenH - 32, Math.max(tray.restLength, Math.round(tray.restLength + tray.magExtra * 2 + 8)))
+            readonly property real winW: Math.max(1, Math.round(tray.restWidth + (JD.kwinGlass ? 0 : trayHost.edgeMargin + 4)))
+            readonly property real edgeGap: JD.kwinGlass ? trayHost.edgeMargin : 0
+            readonly property real restTop: trayHost.stripTop(tray.restLength, screenH)
+            readonly property real winTop: Math.max(0, Math.min(Math.max(0, screenH - capH), Math.round(restTop - (capH - tray.restLength) / 2)))
+            readonly property real winLeft: trayHost.atRight ? screenW - winW - edgeGap : edgeGap
+            readonly property bool onScreen: stripX + stripW > 1 && stripX < screenW - 1 && stripY + stripH > 1 && stripY < screenH - 1
+            readonly property bool live: trayWin.shown && onScreen
+            visible: JD.trayOn && !tray.empty && (JD.kwinGlass || (JD.barBlur && live))
+            anchors {
+                left: !trayHost.atRight
+                right: trayHost.atRight
+            }
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            WlrLayershell.layer: JD.kwinGlass ? WlrLayer.Top : WlrLayer.Bottom
+            WlrLayershell.namespace: "justday-tray-blur"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            implicitWidth: winW
+            implicitHeight: Math.max(1, Math.round(capH))
+            margins.top: winTop
+            margins.left: trayHost.atRight ? 0 : edgeGap
+            margins.right: trayHost.atRight ? edgeGap : 0
+            mask: Region {}
+            BackgroundEffect.blurRegion: live ? trayBlurRegion : null
+            Region {
+                id: trayBlurRegion
+                x: Math.round(trayBlur.stripX - trayBlur.winLeft)
+                y: Math.round(trayBlur.stripY - trayBlur.winTop)
+                width: Math.round(trayBlur.stripW)
+                height: Math.round(trayBlur.stripH)
+                radius: Math.round(tray.blurItem.radius)
+            }
+        }
+
         // ── paint layer: full-screen, no magnet ──
         PanelWindow {
             id: trayWin
@@ -52,7 +109,8 @@ Loader {
             screen: trayLoader.primaryScreen
             readonly property bool atRight: trayHost.atRight
             readonly property string align: trayHost.align
-            visible: !tray.empty
+            // Лоток после подложки, иначе стекло размоет его значки (порядок у KWin по времени появления).
+            visible: !tray.empty && (!JD.kwinGlass || trayBlur.mapped)
             anchors { top: true; bottom: true; left: true; right: true }
             readonly property bool reserveLive: JD.trayCfg.reserve === true && !JD.trayAutohide && !tray.empty
             exclusionMode: ExclusionMode.Ignore
@@ -173,51 +231,6 @@ Loader {
             }
             // Click-through — paint layer owns input.
             mask: Region {}
-        }
-
-        // ── blur layer: strip ONLY (never on full-screen paint) ──
-        // Размер окна — это огибающая увеличения, а не живая пружина. Когда поверхность
-        // layer-shell меняли каждый кадр, матовое пятно то обгоняло карточку, то отставало.
-        // blurRegion — тот же прямоугольник, что и полоса, вместе с уездом при скрытии.
-        PanelWindow {
-            id: trayBlur
-            screen: trayLoader.primaryScreen
-            readonly property real screenW: screen ? screen.width : JD.screenWidth
-            readonly property real screenH: screen ? screen.height : JD.screenHeight
-            readonly property real stripX: tray.x + tray.blurItem.x
-            readonly property real stripY: tray.y + tray.blurItem.y
-            readonly property real stripW: Math.max(1, tray.blurItem.width)
-            readonly property real stripH: Math.max(1, tray.blurItem.height)
-            readonly property real capH: Math.min(screenH - 32, Math.max(tray.restLength, Math.round(tray.restLength + tray.magExtra * 2 + 8)))
-            readonly property real winW: Math.max(1, Math.round(tray.restWidth + trayHost.edgeMargin + 4))
-            readonly property real restTop: trayHost.stripTop(tray.restLength, screenH)
-            readonly property real winTop: Math.max(0, Math.min(Math.max(0, screenH - capH), Math.round(restTop - (capH - tray.restLength) / 2)))
-            readonly property real winLeft: trayHost.atRight ? screenW - winW : 0
-            readonly property bool onScreen: stripX + stripW > 1 && stripX < screenW - 1 && stripY + stripH > 1 && stripY < screenH - 1
-            visible: JD.trayOn && JD.barBlur && !tray.empty && trayWin.shown && onScreen
-            anchors {
-                left: !trayHost.atRight
-                right: trayHost.atRight
-            }
-            exclusionMode: ExclusionMode.Ignore
-            exclusiveZone: 0
-            WlrLayershell.layer: WlrLayer.Bottom
-            WlrLayershell.namespace: "justday-tray-blur"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            color: "transparent"
-            implicitWidth: winW
-            implicitHeight: Math.max(1, Math.round(capH))
-            margins.top: winTop
-            margins.left: 0
-            margins.right: 0
-            mask: Region {}
-            BackgroundEffect.blurRegion: Region {
-                x: Math.round(trayBlur.stripX - trayBlur.winLeft)
-                y: Math.round(trayBlur.stripY - trayBlur.winTop)
-                width: Math.round(trayBlur.stripW)
-                height: Math.round(trayBlur.stripH)
-                radius: Math.round(tray.blurItem.radius)
-            }
         }
     }
 }

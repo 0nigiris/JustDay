@@ -1416,6 +1416,11 @@ Singleton {
     // главный признак Aero. Там значки, а не текст, — фон можно оставить чётким, как у прозрачного
     // варианта Liquid Glass. Меню с текстом размытие сохраняют: без него строки тонут в обоях.
     readonly property bool barBlur: blurOn && !glassOn
+    // Настоящее стекло: эффект KWin «glass» преломляет и окна под панелью, чего наша линза не умеет.
+    // Демон держит пару ключей в согласии (ensure_blur_effect). Читаем один раз: подложка обязана лечь
+    // на экран раньше самой панели, а сменив слой на ходу, она размыла бы значки.
+    FileView { id: kwinrc; path: Quickshell.env("HOME") + "/.config/kwinrc"; blockLoading: true; printErrors: false }
+    readonly property bool kwinGlass: glassOn && /^glassEnabled=true$/m.test(kwinrc.text()) && /^blurEnabled=false$/m.test(kwinrc.text())
     readonly property string place: island.position || "top-center"
     readonly property bool atTop: !place.startsWith("bottom")
     readonly property string side: place.split("-")[1] || "center"

@@ -110,3 +110,32 @@ Item {
     root.gotChanged.connect(app.quit)
     app.exec()
     assert root.property("got") == "0:ok"
+
+
+def test_dock_and_tray_windows_load_on_windows():
+    """Подложка стекла спросила у окна свойство, которое есть только у Quickshell: на Windows замена
+    PanelWindow его не знала, и островок не загрузился бы целиком."""
+    import subprocess
+
+    island = Path(__file__).parent.parent / "island"
+    code = f"""
+import os, sys
+sys.path.insert(0, {str(island)!r})
+import host
+from PySide6.QtCore import QUrl
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+host._register_qml()
+e = QQmlEngine()
+e.addImportPath({str(island)!r})
+bad = []
+for n in ("DockWindows", "TrayWindows"):
+    c = QQmlComponent(e, QUrl.fromLocalFile({str(island)!r} + "/" + n + ".qml"))
+    bad += [x.toString() for x in c.errors()]
+print("ОШИБКИ", bad, flush=True)
+os._exit(1 if bad else 0)
+"""
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+                       env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONIOENCODING": "utf-8"})
+    assert r.returncode == 0, r.stdout + r.stderr

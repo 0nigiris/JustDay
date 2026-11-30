@@ -1106,9 +1106,21 @@ def ensure_blur_effect() -> dict:
         listed = ""
         if backend() == "kwin" and qdbus_bin():
             listed = _kwin("/Effects", "org.kde.kwin.Effects.listOfEffects") or ""
-            # Эффект glass размывает сам: второе размытие поверх него убило бы преломление.
-            if "glass" in (_kwin("/Effects", "org.kde.kwin.Effects.loadedEffects") or "").replace(",", " ").split():
-                return {"ok": True, "effect": "glass"}
+            # Эффект glass размывает сам: второе размытие поверх него убило бы преломление. После
+            # обновления KWin glass может не загрузиться (собран под прежнюю) — тогда обычное размытие.
+            rc = subprocess.run(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "glassEnabled"],
+                                timeout=5, check=False, capture_output=True, text=True).stdout.strip()
+            if rc == "true" and "glass" in listed.split():
+                def loaded() -> bool:
+                    return "glass" in (_kwin("/Effects", "org.kde.kwin.Effects.loadedEffects") or "").split()
+                if not loaded():
+                    _kwin("/Effects", "org.kde.kwin.Effects.loadEffect", "glass")
+                if loaded():
+                    for key, name in (("blurEnabled", stock), ("better_blur_dxEnabled", prefer)):
+                        subprocess.run([kw, "--file", "kwinrc", "--group", "Plugins", "--key", key, "false"],
+                                       timeout=5, check=False, capture_output=True)
+                        _kwin("/Effects", "org.kde.kwin.Effects.unloadEffect", name)
+                    return {"ok": True, "effect": "glass"}
         has_better = prefer in listed.replace(",", " ").split() if listed else True
         # If list failed, still try better first then stock.
         for name, enable_key, disable_other in (

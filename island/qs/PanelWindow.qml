@@ -23,6 +23,7 @@ QtObject {
     readonly property real height: w.height
     readonly property alias contentItem: w.contentItem
     readonly property Window window: w
+    readonly property bool backingWindowVisible: w.visible
     default property alias data: w.data
 
     // При выходе экраны разбираются раньше окон: без запасного значения каждое окно сыпало TypeError.
