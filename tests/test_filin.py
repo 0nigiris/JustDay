@@ -23,3 +23,12 @@ def test_touch_while_away_is_told_once(tmp_path, monkeypatch):
                 "2026-11-27_23-10-00  в телеграм не ушло: нет сети\n")
     assert [ln.split("  ")[1] for ln in filin.news()] == ["тронули: Keychron; экран заперт; фото …"]
     assert filin.news() == []
+
+
+def test_he_throws_the_photos_away_and_still_hears_of_the_next_touch(tmp_path, monkeypatch):
+    """Он сам удаляет папку со снимками: журнал начинался заново, и весть молчала до старой длины."""
+    log = _setup(tmp_path, monkeypatch)
+    log.write_text("старое  тронули: a\n" * 5, encoding="utf-8")
+    assert filin.news() == []
+    log.write_text("новое  тронули: Logitech\n", encoding="utf-8")
+    assert filin.news() == ["новое  тронули: Logitech"]

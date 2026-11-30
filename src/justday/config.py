@@ -283,7 +283,7 @@ DEFAULTS: dict = {
         "compute_type": "int8_float16",
         "language": "ru",
         "beam_size": 5,  # 1 = быстрее, но хуже на именах и редких словах
-        "initial_prompt": "Джарвис, JustDay, Claude Code, YouTube, Discord, Steam, Proton, GitHub, KDE, Helium, VS Code.",
+        "initial_prompt": "Джарвис, Филин, JustDay, Claude Code, YouTube, Discord, Steam, Proton, GitHub, KDE, Helium, VS Code.",
     },
     "tts": {
         "engine": "silero",  # qwen (neural, justday-voice service) | chatterbox | elevenlabs | fish | silero | espeak | none

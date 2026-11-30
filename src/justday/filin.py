@@ -99,6 +99,8 @@ def news() -> list[str]:
         seen = int(SEEN.read_text())
     except (OSError, ValueError):
         seen = -1
+    if seen > len(lines):  # он выбросил папку со снимками: журнал начался заново, а весть молчала бы до старой длины
+        seen = 0
     SEEN.parent.mkdir(parents=True, exist_ok=True)
     SEEN.write_text(str(len(lines)))
     if seen < 0:  # первый запуск: старые срабатывания уже видел в папке, не вываливать их разом

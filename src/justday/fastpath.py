@@ -169,6 +169,35 @@ def voice_switch(text: str) -> bool | None:
     return True if VOICE_ON.match(t) else None
 
 
+# «Включи филина» уходило в мозг, а он про Филина знал только внутри навыка desktop: видел «включи» и
+# запускал песни про сов и сторожей (30 нояб.). Сторожем он зовёт того же Филина. Фраза должна
+# состоять только из этих слов: «включи песню про сторожа» и «филин включён?» — не сюда.
+_OWL = re.compile(r"(филин|сторож)(а|у|ом|ем|ей|ах)?")
+_OWL_ON = {"включи", "включай", "включить", "запусти", "запускай", "активируй", "вруби", "врубай", "поставь", "ставь"}
+_OWL_OFF = {"выключи", "выключай", "выключить", "отключи", "отключай", "сними", "снимай", "убери", "останови", "выруби"}
+_OWL_FILLER = {"а", "ну", "о", "и", "да", "же", "нет", "не", "короче", "братишка", "братан", "брат", "бро",
+               "пожалуйста", "джарвис", "мне", "нашего", "моего", "опять", "снова", "обратно", "сейчас", "теперь",
+               "типа", "то", "есть", "я", "имел", "ввиду", "в", "виду", "ты", "понял", "режим", "инструмент",
+               "блять", "блядь"}
+_OWL_WATCH = {"посторожи", "сторожи", "покарауль"}
+
+
+def owl_switch(text: str) -> bool | None:
+    """True — включить Филина, False — снять, None — фраза не о нём."""
+    words = _clean(text).split()
+    if words and _OWL_WATCH & set(words) and len(words) <= 5 and "не" not in words:
+        return True
+    rest = [w for w in words if not _OWL.fullmatch(w)]
+    if len(rest) == len(words) or not set(rest) <= _OWL_ON | _OWL_OFF | _OWL_FILLER:
+        return None
+    on, off = set(rest) & _OWL_ON, set(rest) & _OWL_OFF
+    if (on and off) or (off and "не" in rest):  # «не выключай сторожа» не должно его снять
+        return None
+    if off or (on and "не" in rest):
+        return False
+    return True if on or "нет" in rest else None
+
+
 last_icon = ""  # freedesktop icon of the last handled command (shown by the Dynamic Island)
 
 # «Который час» уходил в облако: ход мозга с историей разговора — секунды ожидания и десятки тысяч

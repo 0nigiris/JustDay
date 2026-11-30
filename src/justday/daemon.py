@@ -462,6 +462,27 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         await self.say(said)
         return said
 
+    async def owl(self, on: bool, text: str) -> str:
+        """Филин по слову. Отвечает вслух тем, что вышло на деле: человек уходит и проверить не сможет."""
+        from . import filin
+
+        try:
+            r = await asyncio.to_thread(filin.control, "on" if on else "off")
+        except (OSError, TypeError, subprocess.SubprocessError) as e:
+            log.warning("филин: %s", e)
+            r = {"available": True, "on": not on}
+        if not r["available"]:
+            said = t("Филин не установлен.")
+        elif r["on"] != on:
+            said = t("С Филином не получилось, проверьте в настройках.")
+        else:
+            said = (t("Филин включён. Через пятнадцать секунд первое касание запрёт экран и снимет лицо.") if on
+                    else t("Филин снят."))
+        events.emit("fast", text=text, desc=said)
+        self.brain.note(f"[Уже выполнено мгновенно, без тебя: «{text}» → {said} Не повторяй это действие.]")
+        await self.say(said)
+        return said
+
     async def handle_local(self, text: str, source: str = "voice") -> str | None:
         """Everything JustDay can do without the cloud, in the order it tries them: the morning briefing,
         the voice switch, the player, timers, instant desktop commands, the calendar, the mail.
@@ -473,6 +494,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         if (on := fastpath.voice_switch(text)) is not None:
             await self.set_voice(on)
             return t("голос включён") if on else t("голос выключен")
+        if (on := fastpath.owl_switch(text)) is not None:
+            return await self.owl(on, text)
         if fastpath.wants_fresh_session(text):
             await self.brain.new_session()
             return t("Начинаю заново.")

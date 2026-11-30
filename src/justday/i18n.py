@@ -82,6 +82,11 @@ EN = {
     # instant commands
     "пауза": "paused", "воспроизведение": "playing", "следующий трек": "next track", "предыдущий трек": "previous track",
     "громкость +10%": "volume +10%", "громкость −10%": "volume −10%", "звук выключен": "muted", "звук включён": "unmuted",
+    "Филин не установлен.": "Filin is not installed.",
+    "С Филином не получилось, проверьте в настройках.": "Filin did not switch, please check the settings.",
+    "Филин включён. Через пятнадцать секунд первое касание запрёт экран и снимет лицо.":
+        "Filin is on. In fifteen seconds the first touch locks the screen and takes a photo.",
+    "Филин снят.": "Filin is off.",
     "голос выключен": "voice off — answers stay on the island", "голос включён": "voice on",
     "экран заблокирован": "screen locked", "громкость {n}%": "volume {n}%", "открыл {what}": "opened {what}",
     "запустил {what}": "launched {what}", "закрыл {what}": "closed {what}", "свернул {what}": "minimized {what}",
