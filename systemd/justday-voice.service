@@ -6,6 +6,7 @@ Requires=justday-voice.socket
 After=justday-voice.socket
 
 [Service]
+OOMScoreAdjust=500
 Type=simple
 ExecStart=%h/.local/share/justday/voice/.venv/bin/python @REPO@/voice/server.py
 Environment=PYTHONUNBUFFERED=1

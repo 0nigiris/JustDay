@@ -4,7 +4,28 @@ from __future__ import annotations
 import json
 import urllib.request
 
-from . import config
+from . import config, sysload
+
+# 30 ноября в тесной памяти (свободно 1 ГБ, подкачка пуста) мы велели Ollama грузить модель на 5,3 ГБ,
+# и компьютер встал намертво до кнопки питания. Своё удобство дешевле его перезагрузки.
+MIN_FREE_MB = 2500
+
+
+class NoMemory(RuntimeError):
+    """Модель не загружена, а места под неё в оперативной памяти нет."""
+
+
+def _check_memory(url: str, model: str) -> None:
+    mem = sysload.memory()
+    if not mem["total"] or mem["avail"] >= MIN_FREE_MB:  # total 0 — не Linux: там файла подкачки хватает
+        return
+    try:
+        with urllib.request.urlopen(url + "/api/ps", timeout=2) as r:
+            if any(m["name"].removesuffix(":latest") == model.removesuffix(":latest") for m in json.load(r)["models"]):
+                return  # уже в памяти: ответ ничего не добавит
+    except (OSError, ValueError, KeyError):
+        pass
+    raise NoMemory(f"мало памяти для местной модели: свободно {mem['avail']} МБ")
 
 
 def chat(system: str, user: str, *, json_mode: bool = False, max_tokens: int = 400, timeout: float = 120,
@@ -27,7 +48,9 @@ def chat(system: str, user: str, *, json_mode: bool = False, max_tokens: int = 4
     }
     if json_mode:
         body["format"] = "json"
-    req = urllib.request.Request(cfg["url"].rstrip("/") + "/api/chat", data=json.dumps(body).encode(),
+    url = cfg["url"].rstrip("/")
+    _check_memory(url, body["model"])
+    req = urllib.request.Request(url + "/api/chat", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)["message"]["content"].strip()

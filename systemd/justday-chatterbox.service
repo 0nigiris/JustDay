@@ -6,6 +6,7 @@ Requires=justday-chatterbox.socket
 After=justday-chatterbox.socket
 
 [Service]
+OOMScoreAdjust=500
 Type=simple
 ExecStart=%h/.local/share/justday/chatterbox/.venv/bin/python @REPO@/voice/chatterbox_server.py
 Environment=PYTHONUNBUFFERED=1

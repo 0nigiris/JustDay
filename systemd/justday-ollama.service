@@ -9,6 +9,9 @@ Environment=OLLAMA_KEEP_ALIVE=1m
 Environment=OLLAMA_CONTEXT_LENGTH=65536
 Environment=OLLAMA_FLASH_ATTENTION=1
 Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+# Модели не место в подкачке: веса не сжимаются и выедали её целиком, а за ней вставал весь экран.
+MemorySwapMax=512M
+OOMScoreAdjust=700
 Restart=on-failure
 
 [Install]
