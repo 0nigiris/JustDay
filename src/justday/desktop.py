@@ -1106,6 +1106,9 @@ def ensure_blur_effect() -> dict:
         listed = ""
         if backend() == "kwin" and qdbus_bin():
             listed = _kwin("/Effects", "org.kde.kwin.Effects.listOfEffects") or ""
+            # Эффект glass размывает сам: второе размытие поверх него убило бы преломление.
+            if "glass" in (_kwin("/Effects", "org.kde.kwin.Effects.loadedEffects") or "").replace(",", " ").split():
+                return {"ok": True, "effect": "glass"}
         has_better = prefer in listed.replace(",", " ").split() if listed else True
         # If list failed, still try better first then stock.
         for name, enable_key, disable_other in (
