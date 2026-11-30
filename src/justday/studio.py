@@ -24,6 +24,7 @@ from . import config
 HOME = Path.home()
 JOBS_DIR = config.STATE_DIR / "studio"
 LOG = config.STATE_DIR / "comfyui.log"
+PID = config.STATE_DIR / "comfyui.pid"  # Windows: служб systemd нет, останавливаем по номеру процесса
 
 # what each capability needs on disk (ComfyUI models/<folder>/<file>)
 NEEDS = {
@@ -161,7 +162,10 @@ def engine() -> str:
                        check=True, capture_output=True, timeout=15)
     else:
         with LOG.open("ab") as log:
-            subprocess.Popen(cmd, cwd=s["comfy"], stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+            # На Windows без флага движок открыл бы чёрное окно консоли и умер бы вместе с ним.
+            p = subprocess.Popen(cmd, cwd=s["comfy"], stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                                 start_new_session=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            PID.write_text(str(p.pid))
     for _ in range(240):
         time.sleep(1)
         if _alive(s["url"]):
@@ -172,6 +176,15 @@ def engine() -> str:
 
 def stop_engine() -> bool:
     """Stop the engine JustDay started (frees its GPU and RAM)."""
+    if os.name == "nt":
+        # Номер процесса мог достаться другой программе: без живого движка на порту никого не трогаем.
+        if not PID.exists() or not _alive(settings()["url"]):
+            PID.unlink(missing_ok=True)
+            return False
+        p = subprocess.run(["taskkill", "/T", "/F", "/PID", PID.read_text().strip(), "/FI", "IMAGENAME eq python.exe"],
+                           capture_output=True, timeout=30)
+        PID.unlink(missing_ok=True)
+        return p.returncode == 0
     p = subprocess.run(["systemctl", "--user", "stop", "justday-studio.service"], capture_output=True, timeout=30)
     return p.returncode == 0
 
