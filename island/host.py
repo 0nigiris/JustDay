@@ -485,7 +485,9 @@ class Socket(QObject):
         # По TCP связь приходит позже, и ни одна кнопка островка на Windows не доходила до Джарвиса.
         s.connected.connect(lambda: self._on_up())
         s.disconnected.connect(lambda: self._gone())
-        s.errorOccurred.connect(lambda *_: (self.error.emit(), self._gone()))
+        # Демон, ответив, закрывает связь, и Qt зовёт это ошибкой: журнал на Windows был забит ложным
+        # «команда не дошла». Ошибка — только когда связь так и не установилась.
+        s.errorOccurred.connect(lambda *_: (None if self._up else self.error.emit(), self._gone()))
         dec = _utf8()
         s.readyRead.connect(lambda: self._parser and self._parser.feed(dec(bytes(s.readAll()))))
         # Подключаться после подписки на сигналы: локальный сокет соединяется прямо внутри вызова,

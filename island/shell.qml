@@ -323,7 +323,9 @@ ShellRoot {
             id: backdrop
             anchors.fill: parent
             enabled: win.modal
-            onClicked: JD.closeAll()
+            // Знакомство щелчком мимо не закрываем: человек попал мышью мимо карточки, и она пропадала,
+            // а островок без рывка к краю уже не позвать. Из него выходят «Пропустить» или Escape.
+            onClicked: if (JD.toolsPage !== "welcome") JD.closeAll()
         }
 
         // Одна и та же зона: спрятанный вырез — полоска у края, открытый — сам вырез.
