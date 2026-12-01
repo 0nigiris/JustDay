@@ -35,7 +35,7 @@ from pathlib import Path
 
 from . import config
 
-STATE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "justday-server-mode.json"
+STATE = config.RUNTIME_DIR / "justday-server-mode.json"
 # Сторож: отдельная служба-таймер, которая сама выключит режим. Нужна на случай, когда выключить
 # его стало некому: работа оборвалась, окно закрыли, человек забыл. Без неё забытый режим значит
 # машину, которая не спит неделю.
@@ -43,12 +43,16 @@ OFF_UNIT = "justday-server-off"
 # Сидит ли человек за машиной. Пишет островок (`island/JD.qml`, IdleMonitor): у KWin нет
 # `GetSessionIdleTime` («not supported on this platform»), а `loginctl IdleHint` Plasma не ставит,
 # и простой ввода по Wayland знает только тот, у кого есть окно, — то есть островок.
-PRESENCE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "justday-presence.json"
+PRESENCE = config.RUNTIME_DIR / "justday-presence.json"
 # Островок переписывает файл раз в 30 с. Старше — значит островок умер, и его слову верить нельзя.
 PRESENCE_STALE = 90
 
 
 def _run(*cmd: str, timeout: float = 10) -> bool:
+    if config.WINDOWS:  # звук и замок там те же команды, только переведённые
+        from . import winaudio
+
+        return winaudio.run(cmd)
     if not shutil.which(cmd[0]):
         return False
     try:
@@ -78,6 +82,12 @@ def _opts() -> dict:
 
 def _screens(on: bool) -> bool:
     """Погасить или зажечь экраны. Это DPMS, а не выключение: мышь будит их сама."""
+    if config.WINDOWS:
+        import ctypes
+
+        # Всем окнам: «монитор спать/проснуться» (WM_SYSCOMMAND, SC_MONITORPOWER). Post, а не Send:
+        # зависшее чужое окно не отвечает, и ждать его пришлось бы вместе со всем режимом.
+        return bool(ctypes.windll.user32.PostMessageW(0xFFFF, 0x0112, 0xF170, -1 if on else 2))
     return _run("kscreen-doctor", f"--dpms={'on' if on else 'off'}")
 
 
@@ -277,6 +287,26 @@ def coffee(on: bool) -> None:
             _run("systemd-run", "--user", "--collect", f"--unit={unit}", "--description=JustDay: кофе", *cmd)
 
 
+def unlocked() -> bool | None:
+    """Сеанс отперт? None — система не сказала."""
+    if config.WINDOWS:
+        import ctypes
+
+        # Рабочий стол замка чужой: обычному процессу открыть его не дают.
+        user32 = ctypes.windll.user32
+        user32.OpenInputDesktop.restype = ctypes.c_void_p
+        desk = user32.OpenInputDesktop(0, False, 0x0100)  # DESKTOP_SWITCHDESKTOP
+        if desk:
+            user32.CloseDesktop(ctypes.c_void_p(desk))
+        return bool(desk)
+    try:
+        done = subprocess.run(["loginctl", "show-session", os.environ.get("XDG_SESSION_ID", "auto"),
+                               "-p", "LockedHint"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return "LockedHint=no" in done.stdout
+
+
 def _watchdog_on(hours: float) -> bool:
     """Завести сторожа, который сам выключит режим через `hours` часов.
 
@@ -405,6 +435,14 @@ def tick() -> bool:
     Зовётся демоном раз в несколько секунд; пока режим не ждёт, стоит одно чтение файла.
     """
     was = state()
+    if was.get("on") and config.WINDOWS:
+        # Службы systemd там нет, поэтому и бодрость, и срок держит сам демон своим тиком.
+        import ctypes
+
+        if time.time() > float(was.get("since") or 0) + float(was.get("hours") or 10) * 3600:
+            off(resume=False)
+            return False
+        ctypes.windll.kernel32.SetThreadExecutionState(0x1)  # ES_SYSTEM_REQUIRED: отсчёт до сна заново
     if not was.get("on") or not was.get("waiting") or here() is not False:
         return False
     _dark(was, _opts())
@@ -458,7 +496,7 @@ def status() -> dict:
         left = max(0.0, float(was["since"]) + float(was["hours"]) * 3600 - time.time())
     return {"ok": True, "on": bool(was.get("on")), "why": was.get("why", ""),
             "waiting": bool(was.get("waiting")), "here": here(),
-            "guard_alive": bool(pid) and Path(f"/proc/{pid}").exists(),
+            "guard_alive": bool(was.get("on")) if config.WINDOWS else bool(pid) and Path(f"/proc/{pid}").exists(),
             "paused": was.get("paused", []),
             "hours_left": round(left / 3600, 2),
             "config": _opts() or None}

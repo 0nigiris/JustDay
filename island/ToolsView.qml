@@ -405,7 +405,7 @@ Item {
                             Layout.preferredWidth: 20
                             maximumLineCount: 1
                             elide: Text.ElideRight
-                            text: row.modelData.preview
+                            text: row.modelData.preview || ""
                         }
                         Label2 {
                             color: JD.text3

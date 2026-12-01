@@ -21,7 +21,8 @@ from urllib.parse import unquote
 
 # Собранный JustDay.exe — это и островок, и Джарвис, и команды: `JustDay.exe daemon`, `JustDay.exe status`.
 # Другу не надо ставить Python и pip: всё, что кнопки островка зовут как `justday …`, идёт сюда же.
-if getattr(sys, "frozen", False) and len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
+if getattr(sys, "frozen", False) and len(sys.argv) > 1 and (
+        not sys.argv[1].startswith("-") or sys.argv[1] in ("-h", "--help")):
     # Exe собран оконным (--windowed), и у него sys.stdout = None: `JustDay.exe status` молчал бы,
     # а островок не получил бы ответа команды. Берём то, что дал родитель: трубу, файл или консоль.
     for _fd, _name in ((1, "stdout"), (2, "stderr")):

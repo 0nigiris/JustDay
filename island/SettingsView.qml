@@ -1002,7 +1002,7 @@ Item {
             rail: "#48484a"
             onMoved: v => { win.set(ss.key, Number(v.toFixed(ss.decimals))); win.notify(JD.tr("Сохранено")) }
         }
-        Text { text: sl.shown.toFixed(ss.decimals) + ss.unit; color: win.t2; font.family: win.font; font.pixelSize: 12; Layout.preferredWidth: 52 }
+        Text { text: sl.shown.toFixed(ss.decimals) + ss.unit; color: win.t2; font.family: win.font; font.pixelSize: 12; Layout.minimumWidth: 52 }
     }
 
     component Segmented: Rectangle {

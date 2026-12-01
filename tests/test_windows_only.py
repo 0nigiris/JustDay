@@ -81,3 +81,19 @@ def test_a_copied_picture_survives_the_windows_clipboard(tmp_path):
         raw = dib(winclip.CF_DIB)
     assert QImage.fromData(winclip._dib_to_png(raw)).pixelColor(3, 2) == QColor("#336699")
     assert winclip.text() is None
+
+
+def test_server_mode_on_windows_reported_success_and_did_nothing(tmp_path, monkeypatch):
+    """Состояние писалось в /tmp, которого нет, а экран, звук и замок звали программы Linux."""
+    from justday import server
+
+    monkeypatch.setattr(server, "here", lambda: True)  # человек рядом: гасить и запирать на CI нечего
+    assert server.on("проверка")["ok"] and server.state()["waiting"]
+    assert server.status()["guard_alive"]
+    assert server.tick() is False
+    was = server.state()
+    was["since"] = 0  # срок вышел — машину возвращает сам демон, systemd-таймера тут нет
+    server._save(was)
+    server.tick()
+    assert not server.state().get("on")
+    assert server.unlocked() in (True, False)

@@ -99,7 +99,7 @@ Item {
         update: { icon: "download", note: "Проверить обновление", act: () => { JD.closeMenu(); JD.checkUpdate() } },
         settings: { icon: "settings", note: "Настройки", act: () => { JD.closeMenu(); JD.openSettings("general") } },
         // Плазма под оболочкой осталась: за обоями, экранами и клавишами человек идёт туда.
-        kde: { icon: "sliders-horizontal", note: "Настройки системы (KDE)", act: () => { JD.closeMenu(); JD.systemSettings("") } }
+        kde: { icon: "sliders-horizontal", note: Qt.platform.os === "windows" ? "Параметры Windows" : "Настройки системы (KDE)", act: () => { JD.closeMenu(); JD.systemSettings("") } }
     })
     readonly property var toolDefault: ["mixer", "emoji", "clip", "load", "|", "server", "update", "settings", "kde"]
         .concat(JD.sessionActions.map(a => "s:" + a.id))

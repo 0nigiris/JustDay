@@ -52,6 +52,13 @@ def volume_value(cur: float, arg: str) -> float:
 def run(cmd: tuple[str, ...] | list[str]) -> bool:
     """Выполнить `wpctl`/`playerctl`/`xdg-open`/`loginctl lock-session` по-виндовски. False — не вышло или такой команды нет."""
     try:
+        if cmd[0] == "wpctl":  # COM живёт по потокам, а демон зовёт нас и из исполнителя
+            import contextlib
+
+            import comtypes
+
+            with contextlib.suppress(OSError):
+                comtypes.CoInitialize()
         if cmd[0] == "xdg-open":  # «открой ютуб» из быстрого пути
             import os
 

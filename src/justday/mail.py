@@ -86,7 +86,7 @@ def _settings() -> tuple[dict, str]:
         raise RuntimeError("почта не настроена: justday mail setup")
     pw = providers.secret_get("mail")
     if not pw:
-        raise RuntimeError("нет пароля приложения в связке ключей: justday mail setup")
+        raise RuntimeError(f"нет пароля приложения в {'«Диспетчере учётных данных»' if config.WINDOWS else 'связке ключей'}: justday mail setup")
     return m, pw
 
 

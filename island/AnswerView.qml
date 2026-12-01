@@ -1,7 +1,7 @@
 // Вынесено из shell.qml (Р-80).
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 
 View {
     implicitWidth: 600

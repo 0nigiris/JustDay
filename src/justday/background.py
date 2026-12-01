@@ -51,11 +51,14 @@ class BackgroundMixin:
 
     async def _play_from_clipboard(self) -> str:
         """«Включи из буфера»: читаем буфер только по этой просьбе и берём из него одну ссылку YouTube — остальное не трогаем."""
-        cmd = (["powershell", "-NoProfile", "-Command", "Get-Clipboard"] if config.WINDOWS  # wl-paste там нет
-               else ["wl-paste", "--no-newline", "--type", "text"])
-        got = await asyncio.to_thread(subprocess.run, cmd,
-                                      capture_output=True, text=True, errors="replace", timeout=10)
-        link = (got.stdout or "").strip()[:500] if got.returncode == 0 else ""
+        if config.WINDOWS:  # wl-paste там нет
+            from . import glyphs
+
+            link = (await asyncio.to_thread(glyphs._clipboard_text) or "").strip()[:500]
+        else:
+            got = await asyncio.to_thread(subprocess.run, ["wl-paste", "--no-newline", "--type", "text"],
+                                          capture_output=True, text=True, errors="replace", timeout=10)
+            link = (got.stdout or "").strip()[:500] if got.returncode == 0 else ""
         if not media.parse_youtube(link):
             return t("В буфере нет ссылки на YouTube.")
         spawn(self.play_music(link))

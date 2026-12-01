@@ -154,11 +154,13 @@ Item {
             PauseAnimation { id: enterWait; duration: 0 }
             NumberAnimation { target: sl; property: "enter"; to: 1; duration: JD.dur(760) }
         }
+        // createQmlObject с «import QtQuick» в Windows-сборке падает: «Cannot install element into protected module».
+        Component { id: shift; Translate {} }
         onEnterChanged: {
             const lines = children.length ? children[0].children : []
             for (let i = 0; i < lines.length; i++) {
                 const ch = lines[i]
-                if (!ch.transform.length) ch.transform = [Qt.createQmlObject("import QtQuick; Translate {}", ch)]
+                if (!ch.transform.length) ch.transform = [shift.createObject(ch)]
                 const t = Math.max(0, Math.min(1, (enter - i * 0.09) / 0.55))
                 const e = 1 - Math.pow(1 - t, 3)
                 ch.opacity = e
