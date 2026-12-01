@@ -585,7 +585,9 @@ def test_foreign_player_never_showed_its_cover() -> None:
     expr = re.search(r"id: artImg.+?\n\s*source: (.+?)\n", art, re.S).group(1)
     cases = {"file:///tmp/cover.png": "file:///tmp/cover.png", "/home/oni/a.jpg": "file:///home/oni/a.jpg",
              "https://i.ytimg.com/x.jpg": "https://i.ytimg.com/x.jpg", "": ""}
-    js = f"console.log(JSON.stringify({json.dumps(list(cases))}.map(src => {{ const art = {{ src }}; return {expr} }})))"
+    jd = pathlib.Path("island/JD.qml").read_text(encoding="utf-8")
+    fn = re.search(r"(function fileUrl\(path\) \{.+?\n    \})", jd, re.S).group(1)
+    js = fn + f"; const JD = {{ fileUrl }}; console.log(JSON.stringify({json.dumps(list(cases))}.map(src => {{ const art = {{ src }}; return {expr} }})))"
     got = json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout)
     assert dict(zip(cases, got)) == cases
 

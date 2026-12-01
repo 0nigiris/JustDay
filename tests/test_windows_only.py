@@ -109,3 +109,24 @@ def test_the_mixer_lists_programs_on_windows():
         pytest.skip(f"звуковой карты нет: {e}")  # раннер GitHub бывает без звука
     assert all(0 <= s["volume"] <= 1 and s["pid"] and s["name"] for s in got)
     assert winaudio.set_session(999_999_999, level=0.5) is False
+
+
+def test_background_jobs_called_bash_on_windows(tmp_path, monkeypatch):
+    """Фоновое дело на Windows падало: звали bash, а «остановить» — os.killpg, которых там нет."""
+    import asyncio
+
+    from justday import jobs
+
+    monkeypatch.setattr(jobs, "DIR", tmp_path)
+
+    async def go():
+        done = asyncio.Queue()
+        j = jobs.Jobs(lambda: None, done.put_nowait)
+        first = await j.start("привет", "Write-Output hello")
+        end = await asyncio.wait_for(done.get(), 60)
+        assert end["state"] == "done" and "hello" in j.tail(first["id"])
+        second = await j.start("долго", "Start-Sleep 120")
+        assert j.stop(second["id"])
+        assert (await asyncio.wait_for(done.get(), 30))["state"] == "stopped"
+
+    asyncio.run(go())

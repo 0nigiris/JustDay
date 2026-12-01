@@ -558,6 +558,23 @@ def _attached_prop(name, typ):
                     lambda self, v: (self._v.__setitem__(name, v), self.changed.emit()), notify=_changed)
 
 
+def _take_keyboard(win) -> None:
+    """Windows не отдаёт клавиатуру программе, с которой только что не работали: поиск, открытый вторым
+    щелчком по ярлыку или фразой, рисовал курсор, а буквы уходили в прежнее окно (1 дек.)."""
+    import ctypes
+
+    user, kernel = ctypes.windll.user32, ctypes.windll.kernel32
+    front = user.GetForegroundWindow()
+    hwnd = ctypes.c_void_p(int(win.winId()))
+    if not front or front == hwnd.value:
+        return
+    other, mine = user.GetWindowThreadProcessId(ctypes.c_void_p(front), None), kernel.GetCurrentThreadId()
+    joined = other != mine and user.AttachThreadInput(mine, other, True)
+    user.SetForegroundWindow(hwnd)
+    if joined:
+        user.AttachThreadInput(mine, other, False)
+
+
 class LayerAttached(QObject):
     changed = _changed
 
@@ -575,6 +592,8 @@ class LayerAttached(QObject):
         # нему не щёлкнут: поиск по Alt+Space открывался, а набранные буквы уходили в прежнее окно.
         if v and hasattr(self.parent(), "requestActivate"):
             self.parent().requestActivate()
+            if sys.platform == "win32":
+                _take_keyboard(self.parent())
 
     keyboardFocus = Property(int, lambda self: self._v["keyboardFocus"], _set_focus, notify=_changed)
     blurRegion = _attached_prop("blurRegion", QObject)

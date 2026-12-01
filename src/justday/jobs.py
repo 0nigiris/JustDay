@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+import subprocess
 import time
 import uuid
 from collections.abc import Callable
@@ -40,8 +41,10 @@ class Jobs:
         jid = uuid.uuid4().hex[:6]
         log_path = DIR / f"{jid}.log"
         log = open(log_path, "wb")  # noqa: SIM115 — handed to the child, closed when it ends
+        # На Windows bash нет (а если и есть, то это WSL с другими путями).
+        shell = ["powershell", "-NoProfile", "-Command"] if config.WINDOWS else ["bash", "-c"]
         proc = await asyncio.create_subprocess_exec(
-            "bash", "-c", command, cwd=cwd or os.path.expanduser("~"), stdin=asyncio.subprocess.DEVNULL,
+            *shell, command, cwd=cwd or os.path.expanduser("~"), stdin=asyncio.subprocess.DEVNULL,
             stdout=log, stderr=asyncio.subprocess.STDOUT, start_new_session=True)
         job = {"id": jid, "title": title.strip() or command[:60], "command": command, "cwd": cwd,
                "state": "running", "started": time.time(), "log": str(log_path), "pid": proc.pid}
@@ -67,6 +70,8 @@ class Jobs:
         if not proc or proc.returncode is not None:
             return False
         self.items[jid]["state"] = "stopped"
+        if config.WINDOWS:  # групп процессов нет: /T гасит всё дерево
+            return subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True).returncode == 0
         try:
             os.killpg(proc.pid, signal.SIGTERM)
         except ProcessLookupError:

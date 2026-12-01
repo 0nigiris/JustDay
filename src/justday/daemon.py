@@ -1325,7 +1325,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         # и задумано, а свой claude — нет: кто не вышел за 5 с, тот уже не выйдет.
         for pid in cli:
             with contextlib.suppress(OSError):
-                os.kill(pid, signal.SIGKILL)
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))  # на Windows SIGKILL нет
         events.emit("daemon_stopped")
         logging.shutdown()
         os._exit(0)  # executor threads (STT/TTS/mail calls) must not keep a restart waiting

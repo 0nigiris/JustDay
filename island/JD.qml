@@ -478,7 +478,8 @@ Singleton {
     property int toolsSerial: 0           // растёт на каждое открытие: поле ввода снова берёт фокус
 
     function openTools(page) {
-        if (mustOnboard) { page = "welcome"; closeMenu() }
+        if (mustOnboard) page = "welcome"
+        closeMenu()   // иначе инструменты, открытые клавишей или фразой, ложились поверх поиска
         toolsPage = page || "emoji"
         toolsQuery = ""
         toolsPick = 0
