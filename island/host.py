@@ -627,17 +627,25 @@ def _taskbar(hide: bool) -> None:
 
 
 class ThemeIcons(QQuickImageProvider):
-    """`image://icon/имя` — значок из темы системы, как у Quickshell. На Windows темы нет: пусто,
-    и островок рисует свой значок из `icons/`."""
+    """`image://icon/имя` — значок из темы системы, как у Quickshell. На Windows темы нет: там значок
+    рисует Проводник, и только в фоне. В главном потоке сотня значков Spotlight замораживала островок
+    на полминуты: ни набрать, ни закрыть."""
 
     def __init__(self):
-        super().__init__(QQuickImageProvider.Pixmap)
+        if sys.platform == "win32":
+            super().__init__(QQuickImageProvider.ImageType.Image, QQuickImageProvider.Flag.ForceAsynchronousImageLoading)
+        else:
+            super().__init__(QQuickImageProvider.ImageType.Pixmap)  # QIcon.fromTheme вне главного потока падает
+
+    def requestImage(self, ident, size, requested):
+        img = _win_icon(unquote(ident[4:]), max(requested.width(), requested.height(), 64)) if ident.startswith("win:") else None
+        if img is None:
+            img = QImage(1, 1, QImage.Format_ARGB32_Premultiplied)
+            img.fill(0)
+        return img
 
     def requestPixmap(self, ident, size, requested):
         n = max(requested.width(), requested.height(), 64)
-        if ident.startswith("win:") and sys.platform == "win32":
-            img = _win_icon(unquote(ident[4:]), n)
-            return QPixmap.fromImage(img) if img is not None else QPixmap(1, 1)
         pm = QIcon.fromTheme(ident.split("?")[0]).pixmap(n, n)
         return pm if not pm.isNull() else QPixmap(1, 1)
 
