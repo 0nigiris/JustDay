@@ -280,7 +280,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                 sock.connect(str(self.tts.SOCKET))
                 sock.sendall(b'{"cmd": "ping"}\n')
                 return jsonlib.loads(sock.makefile().readline() or "{}")
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, AttributeError) as e:
             return {"ok": False, "error": str(e)}
 
     def _warm_models(self, value: str) -> None:
@@ -949,7 +949,10 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         action, query = got["action"], got["query"]
         if action == "music":
             r = await self.play_library(query, shuffle=not query)
-            said = r.get("done") or t("Из скачанного пока ничего нет.")
+            if not r.get("ok") and query and got.get("cloud"):  # сеть есть — ищем там же, где ищет обычный мозг
+                r = await self.play_music(query)
+            said = r.get("done") or (t("Не нашёл «{q}»", q=query) if query and got.get("cloud")
+                                     else t("Из скачанного пока ничего нет."))
         elif action == "app":
             hits = await loop.run_in_executor(None, desktop.find_apps, query, 1)
             if hits:
@@ -958,7 +961,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             else:
                 said = t("Не нашёл «{q}»", q=query)
         elif action == "volume":
-            step = {"+": "10%+", "-": "10%-"}.get(query) or f"{max(0, min(100, int(query or 50)))}%"
+            step = offline.volume_step(query)
             await loop.run_in_executor(None, fastpath._run, "wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", step)
             said = t("готово")
         elif action == "close":

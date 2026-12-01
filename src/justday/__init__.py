@@ -23,7 +23,21 @@ def _hide_consoles(subprocess) -> None:
     subprocess.Popen.__init__ = quiet
 
 
+def _trust_roots() -> None:
+    """Windows подгружает корневые сертификаты по одному, когда их спросит браузер, а Python видит только
+    уже подгруженные. На чистой системе (1 дек.) не открывались ни OpenRouter, ни GitHub, ни обложки:
+    верный ключ выглядел негодным. Набор certifi добавляется к системному, а не вместо него."""
+    import os
+
+    try:
+        import certifi
+    except ImportError:
+        return
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+
 if sys.platform == "win32":
     import subprocess
 
     _hide_consoles(subprocess)
+    _trust_roots()

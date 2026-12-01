@@ -50,7 +50,7 @@ def voice_request(req: dict, timeout: float = 600) -> dict:
             s.connect(str(path))
             s.sendall((json.dumps(req, ensure_ascii=False) + "\n").encode())
             return json.loads(s.makefile().readline() or "{}")
-    except OSError as e:
+    except (OSError, AttributeError) as e:
         return {"ok": False, "error": f"голосовой сервис недоступен ({e}); scripts/setup-voice.sh"}
 
 

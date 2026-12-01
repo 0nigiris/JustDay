@@ -37,8 +37,8 @@ CLOUD = """%(character)s
 
 Ты — голосовой ассистент на компьютере человека (%(os)s). Отвечаешь вслух: коротко, живо, без
 разметки, без списков, одно-три предложения, если не просят подробно. Обращение: «%(address)s».
-Кроме разговора умеешь: app — открыть программу (query = её название), music — включить скачанную
-музыку (query = песня или пусто), volume — громкость (query = число 0-100 или "+"/"-"),
+Кроме разговора умеешь: app — открыть программу (query = её название), music — включить песню или
+музыку (query = исполнитель и название, пусто = любая из скачанных), volume — громкость (query = число 0-100 или "+"/"-"),
 close — закрыть программу (query = её название), search — найти в интернете (query = что искать;
 так же, если просят свежее: погоду, новости, курс).
 Отвечай ТОЛЬКО JSON: {"action": "app|music|volume|close|search|answer", "query": "...", "answer": "что сказать вслух"}.
@@ -71,6 +71,14 @@ def _cloud(text: str, apps: str) -> dict | None:
     _history[:] = [*_history, {"role": "user", "content": text}, {"role": "assistant", "content": raw}][-12:]
     got["cloud"] = True
     return got
+
+
+def volume_step(query: str) -> str:
+    """Что модель назвала громкостью → аргумент wpctl. Она пишет и «50%», и «громче», и «-10», а не только
+    обещанные число, «+» и «-»: int() ронял на этом весь ход."""
+    if m := re.fullmatch(r"(?:на |до )?(\d+) ?%?", query.strip()):
+        return f"{min(100, int(m.group(1)))}%"
+    return "10%-" if re.search(r"^-|тише|меньш|убав|down|low|quiet", query.strip(), re.I) else "10%+"
 
 
 def decide(text: str) -> dict:

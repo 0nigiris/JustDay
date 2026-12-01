@@ -598,6 +598,8 @@ def album_art(path: str | Path, title: str, artist: str) -> None:
     import urllib.request
 
     path = Path(path)
+    if not path.name:  # обложка не скачалась: у пустого пути with_suffix бросает ValueError, и песня не играла
+        return
     mark = path.with_suffix(".art")
     if not path.exists() or mark.exists() or not title:
         return

@@ -717,6 +717,7 @@ name = "justday"
 version = "0.9.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi", marker = "sys_platform == 'win32'" },
     { name = "claude-agent-sdk" },
     { name = "filin" },
     { name = "icalendar" },
@@ -755,6 +756,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", marker = "sys_platform == 'win32'" },
     { name = "claude-agent-sdk", specifier = ">=0.2.150" },
     { name = "faster-whisper", marker = "extra == 'speech'", specifier = ">=1.2.1" },
     { name = "filin", git = "https://github.com/0nigiris/Filin" },

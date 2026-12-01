@@ -252,7 +252,7 @@ class TTS:
                 sock.connect(str(self.SOCKET if extra.get("engine") == "silero" else self.neural_socket()))
                 sock.sendall((json.dumps({"cmd": cmd, **extra}) + "\n").encode())
             return True
-        except OSError:
+        except (OSError, AttributeError):  # AttributeError: на Windows нет AF_UNIX, службы голоса тоже
             return False
 
     def silero_remote(self, sentence: str) -> np.ndarray:
@@ -291,6 +291,8 @@ class TTS:
         import json
         import struct
 
+        if config.WINDOWS:  # AF_UNIX в Python для Windows нет: вместо OSError был бы AttributeError и тишина
+            raise OSError("no voice service on Windows")
         reader, writer = await asyncio.open_unix_connection(str(self.neural_socket()))
         try:
             req = {"cmd": "say", "text": sentence, "voice": self.cfg.get("voice", "butler"),

@@ -151,7 +151,9 @@ def normalize(value: str) -> str:
 
 def _ask(prompt: str, model: str, web: bool, timeout: float) -> str:
     cfg = config.load()
-    cli = shutil.which(cfg["brain"]["claude_cli"]) or "claude"
+    cli = shutil.which(cfg["brain"]["claude_cli"])
+    if not cli:
+        raise RuntimeError("no Claude Code")
     args = [cli, "-p", prompt, "--model", model, "--output-format", "json", "--no-session-persistence",
             "--strict-mcp-config", "--system-prompt", SYSTEM]
     args += ["--allowed-tools", "WebSearch", "WebFetch"] if web else ["--disallowed-tools", "WebSearch", "WebFetch",
