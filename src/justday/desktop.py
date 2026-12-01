@@ -52,7 +52,8 @@ def list_apps() -> list[dict]:
     now = time.monotonic()
     if _apps_cache is None:
         return _scan_apps()
-    if now - _apps_cache[0] >= 30 and _apps_lock.acquire(blocking=False):
+    # На Windows обход — это отдельный PowerShell на несколько секунд, раз в полминуты он грел бы процессор зря.
+    if now - _apps_cache[0] >= (300 if WINDOWS else 30) and _apps_lock.acquire(blocking=False):
         def refresh() -> None:
             try:
                 _scan_apps()
@@ -82,13 +83,17 @@ def win_icon(target: str) -> str:
 def _scan_windows_apps() -> list[dict]:
     """Всё из меню «Пуск» с именами на языке системы: и ярлыки, и программы из Store (Блокнот и
     Калькулятор в Windows 11 — уже не .lnk, по ярлыкам их не найти). Запуск — по AppID."""
-    out = subprocess.run(["powershell", "-NoProfile", "-Command", _WIN_APPS_PS],
-                         capture_output=True, text=True, encoding="utf-8", timeout=30,
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    # Сразу после входа в Windows, на медленном диске, список собирается дольше полуминуты: он падал по времени,
+    # и ни док, ни поиск программ не знали. Не вышло — остаёмся с прошлым списком, а не с пустым.
     try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", _WIN_APPS_PS],
+                             capture_output=True, text=True, encoding="utf-8", timeout=180,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         got = json.loads(out or "[]")
-    except json.JSONDecodeError:
-        return []
+    except (subprocess.TimeoutExpired, OSError, json.JSONDecodeError):
+        if _apps_cache is None:  # пустой каталог нельзя выдавать за настоящий: док сохранится без закреплённых
+            raise
+        return _apps_cache[1]
     rows = []
     for a in [got] if isinstance(got, dict) else got:
         if not a.get("AppID"):

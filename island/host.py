@@ -63,6 +63,7 @@ from PySide6.QtGui import QGuiApplication, QIcon, QImage, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalSocket, QTcpSocket
 from PySide6.QtQml import QJSValue, QmlAttached, QmlElement, QmlSingleton, QQmlApplicationEngine, qmlRegisterSingletonType, qmlRegisterType
 from PySide6.QtQuick import QQuickImageProvider
+from shiboken6 import isValid
 
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 if getattr(sys, "_MEIPASS", None):
@@ -484,10 +485,10 @@ class Socket(QObject):
         # Лямбды, а не методы: у объекта из createObject PySide теряет подключение к методу (см. Process).
         # По TCP связь приходит позже, и ни одна кнопка островка на Windows не доходила до Джарвиса.
         s.connected.connect(lambda: self._on_up())
-        s.disconnected.connect(lambda: self._gone())
+        s.disconnected.connect(lambda: self._gone(s))
         # Демон, ответив, закрывает связь, и Qt зовёт это ошибкой: журнал на Windows был забит ложным
         # «команда не дошла». Ошибка — только когда связь так и не установилась.
-        s.errorOccurred.connect(lambda *_: (None if self._up else self.error.emit(), self._gone()))
+        s.errorOccurred.connect(lambda *_: (None if self._up else self.error.emit(), self._gone(s)))
         dec = _utf8()
         s.readyRead.connect(lambda: self._parser and self._parser.feed(dec(bytes(s.readAll()))))
         # Подключаться после подписки на сигналы: локальный сокет соединяется прямо внутри вызова,
@@ -505,11 +506,15 @@ class Socket(QObject):
         self._up = True
         self.connectedChanged.emit()
 
-    def _gone(self) -> None:
-        self._up = False
-        if self._s is not None:
-            self._s.deleteLater()
-            self._s = None
+    def _gone(self, s) -> None:
+        # Только про свою связь: Qt на один обрыв шлёт и «ошибку», и «разъединён», и второй сигнал старой связи
+        # ронял уже открытую новую. А когда уходит само окно, гнездо умирает раньше нас.
+        if self._s is not s:
+            return
+        self._up, self._s = False, None
+        if isValid(s):
+            s.deleteLater()
+        if isValid(self):
             self.connectedChanged.emit()
 
     @Slot(str)
