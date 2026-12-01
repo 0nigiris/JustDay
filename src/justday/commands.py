@@ -444,6 +444,12 @@ class CommandsMixin:
         """Player buttons and `justday player ACTION`"""
         return await self.media_control(req.get("action", "status"), req.get("value"))
 
+    async def _cmd_settings_data(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Всё для окна настроек разом (`justday settings-data` на Windows)"""
+        from . import manage
+
+        return {"ok": True, **await asyncio.to_thread(manage.overview)}
+
     async def _cmd_music_library(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Страница «Медиатека» в плеере"""
         rows = await asyncio.to_thread(media.library_view, str(req.get("sort", "recent")))

@@ -210,17 +210,17 @@ Item {
         waitTooLong.restart()
         run(["settings-data"], v => {
             waitTooLong.stop()
-            if (v && typeof v === "object" && !v.__failed && v.config) { d = v; loading = false; return }
+            if (v && typeof v === "object" && !v.__failed && v.config) { d = v; loading = false; loadError = ""; return }  // опоздавший ответ тоже ответ: надпись об ошибке лежала поверх настроек
             // Ответ пришёл, но не тот: команда не нашлась, упала или вернула не настройки.
             loadError = v && v.why ? String(v.why)
                       : v && v.__failed ? JD.tr("команда вернула ошибку ") + v.code
                       : JD.tr("ответ не похож на настройки")
         })
     }
-    // Если за шесть секунд не ответили — это уже не «думает», а «не отвечает».
+    // Не ответили вовремя — это уже не «думает», а «не отвечает». На Windows холодный старт программы дольше.
     Timer {
         id: waitTooLong
-        interval: 6000
+        interval: Qt.platform.os === "windows" ? 25000 : 6000
         onTriggered: if (win.loading && !win.loadError) win.loadError = JD.tr("не отвечает")
     }
     Component.onCompleted: reload()
@@ -1206,7 +1206,7 @@ Item {
                 }
                 Row {
                     title: JD.tr("Напоминать перезагрузиться")
-                    subtitle: JD.tr("Машина без перезагрузки копит обновления ядра и утёкшую память. 0 — не напоминать")
+                    subtitle: JD.tr("Машина без перезагрузки копит обновления и утёкшую память. 0 — не напоминать")
                     SSlider { key: "ui.reboot_reminder_days"; from: 0; to: 30; step: 1; decimals: 0; unit: JD.tr(" дней") }
                 }
                 Row {

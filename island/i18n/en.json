@@ -863,7 +863,7 @@
   "Магнит exclusive zone только по контуру полосы, не на весь край экрана. Выкл. — окна могут наезжать": "Exclusive-zone magnet only along the bar's outline, not the whole screen edge. Off — windows may overlap",
   "Магнит exclusive zone: развёрнутые окна останавливаются над доком. Выкл. — окна могут наезжать на полосу, док сам прячется и зовётся с края": "Exclusive-zone magnet: maximized windows stop above the dock. Off — windows may overlap the bar, the dock hides itself and is called from the edge",
   "Маскот": "Mascot",
-  "Машина без перезагрузки копит обновления ядра и утёкшую память. 0 — не напоминать": "A machine that isn't restarted piles up kernel updates and leaked memory. 0 — don't remind",
+  "Машина без перезагрузки копит обновления и утёкшую память. 0 — не напоминать": "A machine that isn't restarted piles up updates and leaked memory. 0 — don't remind",
   "Медиатека": "Library",
   "Меньше — сильнее отскок. Единица — без отскока вовсе": "Lower — more bounce. One — no bounce at all",
   "Меню приложений": "Application menu",

@@ -1368,9 +1368,16 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd in ("timer", "alarm", "reminders"):
         _reminder_cmd(a)
     elif a.cmd == "settings-data":
-        from . import manage
+        # У демона всё уже загружено; свежий процесс Windows на холодном диске собирал это 7–60 секунд.
+        try:
+            got = control("settings_data", timeout=20) if config.WINDOWS else {}
+        except (OSError, ValueError):
+            got = {}
+        if not got.get("ok"):
+            from . import manage
 
-        _print(manage.overview())
+            got = manage.overview()
+        _print(got)
     elif a.cmd == "hotkey":
         from . import manage
 
