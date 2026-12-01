@@ -68,6 +68,9 @@ PARTS: dict[str, Part] = {
 if config.WINDOWS:  # на Linux mpv и yt-dlp ставит дистрибутив; в JustDay.exe их нет (winparts)
     PARTS["music"] = Part("music", "", "~80 МБ", "свой плеер: музыка в островке, ползунок громкости, медиатека",
                           "песни открываются на YouTube в браузере", script="winparts")
+    # Эти ставит uv и скрипты bash; в JustDay.exe кнопка «Поставить» у них молча ничего не делала.
+    for _n in ("voice", "shell", "cuda", "local_llm"):
+        del PARTS[_n]
 
 
 def have(name: str) -> bool:

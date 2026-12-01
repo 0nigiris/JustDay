@@ -711,6 +711,7 @@ Singleton {
     // Бесплатные модели по ключу (freellm.py): карточки первого знакомства и ответ на сохранение ключа.
     property var freeProviders: []
     property bool autostartOn: false
+    property var parts: ({})  // Windows: что качается, встало или не встало
     property var freeResult: ({})
     readonly property bool islandOnly: Quickshell.env("JUSTDAY_ISLAND_ONLY") === "1"
     // Панель задач Windows прячется только вместе с доком: без него не осталось бы ни одной полосы.
@@ -1793,12 +1794,18 @@ Singleton {
         Socket {
             property string payload
             path: jd.socketPath
+            onError: { console.warn("island: команда не дошла", JSON.parse(payload).cmd); destroy() }
             // Ответ на команду разбираем, а не выбрасываем. Раньше сокет умирал на первой строке,
             // и всё, что демон отвечает (сетка эмодзи, история буфера, нагрузка), не доходило вовсе:
             // островок узнавал только то, что демон присылает сам.
             parser: SplitParser {
                 onRead: line => {
-                    try { jd.handle(JSON.parse(line)) } catch (e) { console.warn("island reply:", e, line) }
+                    try {
+                        const m = JSON.parse(line)
+                        // Отказ демона раньше терялся: кнопка «не работала» без единой строки в журнале.
+                        if (m.ok === false && m.error) console.warn("island: отказ", JSON.parse(payload).cmd, m.error)
+                        jd.handle(m)
+                    } catch (e) { console.warn("island reply:", e, line) }
                     destroy()
                 }
             }
@@ -1827,6 +1834,7 @@ Singleton {
         }
         if (m.history !== undefined) history = m.history
         if (m.free !== undefined) freeProviders = m.free
+        if (m.parts !== undefined) parts = m.parts
         if (m.autostart !== undefined) autostartOn = m.autostart
         if (m.free_saved !== undefined) freeResult = { id: m.free_saved, ok: !!m.ok, error: m.error || "" }
         if (m.workers !== undefined) workers = m.workers

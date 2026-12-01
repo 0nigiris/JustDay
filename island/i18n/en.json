@@ -1208,5 +1208,7 @@
   "В Windows нет голоса на этом языке": "Windows has no voice for this language",
   "Ассистент пока молчит: Параметры → Время и язык → Речь → Добавить голоса": "The assistant stays silent for now: Settings → Time & language → Speech → Add voices",
   "Голос, который стоит в Windows: сразу и без интернета": "The voice built into Windows: instant and offline",
-  "Хранится в «Диспетчере учётных данных» Windows, не в файлах": "Kept in Windows Credential Manager, not in files"
+  "Хранится в «Диспетчере учётных данных» Windows, не в файлах": "Kept in Windows Credential Manager, not in files",
+  "не встало": "couldn't install",
+  "Голосовой ИИ-ассистент для Windows · версия ": "Voice AI assistant for Windows · version "
 }

@@ -1101,6 +1101,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
     async def _reconnect_brain(self) -> None:
         while self.brain.busy:
             await asyncio.sleep(1)
+        if self.brain.client is None:  # без Claude Code подключать нечего: в журнал падала трассировка
+            return
         try:
             await self.brain.reconnect()
             log.info("brain reconnected with the new character")
@@ -1163,7 +1165,9 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
 
         async def gate(reader, writer):
             try:
-                line = await asyncio.wait_for(reader.readline(), 5)
+                # Пяти секунд не хватало: островок на медленном диске подмерзал дольше, и нажатие
+                # пропадало молча (имя из знакомства не записалось).
+                line = await asyncio.wait_for(reader.readline(), 60)
             except (TimeoutError, ConnectionError):
                 line = b""
             if not secrets.compare_digest(line.strip(), token.encode()):
@@ -1339,6 +1343,11 @@ def main() -> None:
         level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
         handlers=[logging.StreamHandler(), log_file_handler()],
     )
+    # По строке на каждый запрос, и в адресах скачивания — подписи: журнал не для них.
+    for noisy in ("httpx", "httpx2"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     try:
         # numpy's OpenBLAS keeps a thread per core and wakes them all for every 80 ms of microphone audio:
         # on a 20-thread CPU that alone kept the idle daemon at half a core. Our arrays are tiny: one thread.

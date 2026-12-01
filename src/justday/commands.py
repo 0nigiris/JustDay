@@ -1103,7 +1103,17 @@ class CommandsMixin:
         if self._peer_is_ai(writer):
             return {"ok": False, "error": "ставит человек: кнопкой"}
         names = [str(n) for n in (req.get("names") or [])]
-        return await asyncio.get_running_loop().run_in_executor(None, modules.parts_in_background, names)
+        loop = asyncio.get_running_loop()
+
+        def changed() -> None:  # из потока докачки: карточка знакомства писала «качается» и после отказа
+            loop.call_soon_threadsafe(lambda: self.publish(parts=modules.parts_state()))
+
+        return await loop.run_in_executor(None, modules.parts_in_background, names, changed)
+
+    async def _cmd_parts_state(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        from . import modules
+
+        return {"ok": True, "parts": modules.parts_state()}
 
     async def _cmd_parts_stop(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Остановить докачку частей, начатую знакомством."""

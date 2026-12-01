@@ -3459,7 +3459,7 @@ Item {
                 Glyph { anchors.centerIn: parent; name: "sparkles"; size: 44 }
             }
             Text { Layout.alignment: Qt.AlignHCenter; text: "JustDay"; color: win.t1; font.family: win.font; font.pixelSize: 30; font.weight: Font.Bold }
-            Text { Layout.alignment: Qt.AlignHCenter; text: JD.tr("Голосовой ИИ-ассистент для Linux · версия ") + (win.d.about ? win.d.about.version : ""); color: win.t2; font.family: win.font; font.pixelSize: 13 }
+            Text { Layout.alignment: Qt.AlignHCenter; text: (Qt.platform.os === "windows" ? JD.tr("Голосовой ИИ-ассистент для Windows · версия ") : JD.tr("Голосовой ИИ-ассистент для Linux · версия ")) + (win.d.about ? win.d.about.version : ""); color: win.t2; font.family: win.font; font.pixelSize: 13 }
             Group {
                 Layout.topMargin: 10
                 Row { title: "Claude Code"; subtitle: win.d.about ? win.d.about.claude : "" }
@@ -3497,12 +3497,20 @@ Item {
                 property string busyId: ""
                 function load() { win.run(["parts", "json"], v => { partsGroup.list = v || [] }) }
                 Component.onCompleted: load()
+                Connections {
+                    target: JD
+                    function onPartsChanged() {
+                        const p = JD.parts[partsGroup.busyId]
+                        if (p && !p.running) { partsGroup.busyId = ""; partsGroup.load() }
+                    }
+                }
                 Repeater {
                     model: partsGroup.list
                     Row {
                         required property var modelData
                         title: modelData.name + " · " + modelData.size
-                        subtitle: modelData.have ? modelData.what : modelData.what + ". " + JD.tr("Без неё: ") + modelData.without
+                        readonly property string fail: (JD.parts[modelData.name] || {}).error || ""
+                        subtitle: fail ? JD.tr("не встало") + ": " + fail : modelData.have ? modelData.what : modelData.what + ". " + JD.tr("Без неё: ") + modelData.without
                         Btn {
                             visible: !modelData.have
                             glyph: "download"; text: JD.tr("Поставить"); busy: partsGroup.busyId === modelData.name

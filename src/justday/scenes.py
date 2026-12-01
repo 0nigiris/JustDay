@@ -132,7 +132,7 @@ def save(scene: dict[str, Any]) -> dict[str, Any]:
     if scene.get("silent") is not None:
         block.append(f"silent = {'true' if scene['silent'] else 'false'}")
     config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    config.CONFIG_FILE.write_text("\n".join([*lines, *block]).strip() + "\n", encoding="utf-8")
+    config.write_config("\n".join([*lines, *block]).strip() + "\n")
     return {"ok": True, "name": name, "file": str(config.CONFIG_FILE)}
 
 
@@ -167,7 +167,7 @@ def forget(name: str) -> dict[str, Any]:
     kept = _drop(lines, name)
     if len(kept) == len(lines):
         return {"ok": False, "error": f"сценария «{name}» нет"}
-    config.CONFIG_FILE.write_text("\n".join(kept).strip() + "\n", encoding="utf-8")
+    config.write_config("\n".join(kept).strip() + "\n")
     return {"ok": True, "name": name}
 
 

@@ -136,7 +136,7 @@ def _exe_update() -> dict:
     return {"ok": True}
 
 
-def parts_in_background(names: list[str]) -> dict:
+def parts_in_background(names: list[str], changed=lambda: None) -> dict:
     """Доставить необязательные части (речь, голос, CUDA) службой systemd: этап 2 установки идёт в фоне, пока
     человек уже пользуется островом. Имена проверяются по списку: в командную строку попадает только известное."""
     from . import parts
@@ -146,7 +146,7 @@ def parts_in_background(names: list[str]) -> dict:
     if bad or not names:
         return {"ok": False, "error": f"неизвестные части: {', '.join(bad) or 'не названы'}"}
     if config.WINDOWS:
-        return _parts_on_windows(names)
+        return _parts_on_windows(names, changed)
     if not cli or not shutil.which("systemd-run"):
         return {"ok": False, "error": "нет justday или systemd-run"}
     # Голос знакомство качает само, а студию человек выбирает позже, пока тот ещё идёт: раньше второй
@@ -169,7 +169,14 @@ def parts_in_background(names: list[str]) -> dict:
 _win_parts: dict = {}
 
 
-def _parts_on_windows(names: list[str]) -> dict:
+def parts_state() -> dict:
+    """Что с частями Windows: {"music": {"done": true}, "studio": {"error": …}}. На Linux пусто."""
+    from . import parts
+
+    return {n: _win_parts.get(n) or {"done": parts.have(n)} for n in parts.PARTS} if config.WINDOWS else {}
+
+
+def _parts_on_windows(names: list[str], changed=lambda: None) -> dict:
     """Windows: systemd нет, качаем потоком внутри демона. Оборвётся с демоном — при следующем запросе
     файл докачается с того же места (winparts._get)."""
     import threading
@@ -184,6 +191,7 @@ def _parts_on_windows(names: list[str]) -> dict:
     def run():
         for n in names:
             _win_parts[n] = {"running": True}
+            changed()
             try:
                 with open(log, "a", encoding="utf-8") as f:
                     winparts.INSTALL[n](lambda line: print(line, file=f, flush=True))
@@ -192,6 +200,7 @@ def _parts_on_windows(names: list[str]) -> dict:
                 _win_parts[n] = {"error": str(e)[:200]}
                 with open(log, "a", encoding="utf-8") as f:
                     print(f"{n}: {e}", file=f)
+            changed()
 
     threading.Thread(target=run, daemon=True, name="parts").start()
     return {"ok": True}

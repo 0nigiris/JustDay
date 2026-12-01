@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -131,6 +132,25 @@ def _mcp_secret(name: str) -> str:
     return ""
 
 
+def _replace(tmp, path) -> None:
+    """os.replace, но Windows не даёт подменить файл, пока его кто-то читает: ждём читателя до секунды."""
+    for _ in range(20 if WINDOWS else 1):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            time.sleep(0.05)
+    os.replace(tmp, path)
+
+
+def write_config(text: str) -> None:
+    """Записать config.toml подменой, сохранив его права. Запись поверх на миг оставляла файл пустым, и
+    читавший в этот миг островок видел настройки по умолчанию."""
+    mode = CONFIG_FILE.stat().st_mode & 0o777 if CONFIG_FILE.exists() else 0o644
+    real = CONFIG_FILE.resolve()  # у кого-то это ссылка в dotfiles: подменять надо сам файл, а не ссылку
+    write_private(real, text)
+    real.chmod(mode)
+
+
 def write_private(path, text: str) -> None:
     """Записать файл так, чтобы он ни на миг не был читаем другим: временный файл создаётся сразу с 0600 и
     подменяет настоящий. Прежнее «записать, потом chmod» оставляло окно, в котором чужой процесс мог прочесть
@@ -141,7 +161,7 @@ def write_private(path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
-        os.replace(tmp, path)
+        _replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -979,7 +999,7 @@ def heal_duplicate_tables() -> bool:
         out.append(lines[i])
         i += 1
 
-    CONFIG_FILE.write_text("\n".join(out) + "\n", encoding="utf-8")
+    write_config("\n".join(out) + "\n")
     return True
 
 
@@ -1002,7 +1022,7 @@ def set_value(section: str, key: str, value) -> None:
                 break
         else:
             lines.insert(start + 1, line)
-    CONFIG_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_config("\n".join(lines) + "\n")
 
 
 def set_cycle_steps(steps: list[dict]) -> None:
@@ -1097,7 +1117,7 @@ def set_cycle_steps(steps: list[dict]) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp_name, CONFIG_FILE)
+        _replace(tmp_name, CONFIG_FILE)
     finally:
         Path(tmp_name).unlink(missing_ok=True)
 

@@ -28,7 +28,7 @@ Item {
     // На Windows нет Claude Code и Ollama: мозг — бесплатная модель по ключу (freellm.py). Список
     // поставщиков со ссылками даёт демон, чтобы адреса жили в одном месте.
     readonly property bool win: Qt.platform.os === "windows"
-    Component.onCompleted: if (win) { JD.send({ cmd: "free_key" }); JD.send({ cmd: "autostart" }) }
+    Component.onCompleted: if (win) { JD.send({ cmd: "free_key" }); JD.send({ cmd: "autostart" }); JD.send({ cmd: "parts_state" }) }
     property string saving: ""
     // Linux: установщик ставит минимум без вопросов, речь и голос докачиваются отсюда в фоне (19 нояб.).
     // 27 нояб.: раньше докачка ждала кнопки на последнем шаге, и человек, нажавший «Дальше» четыре
@@ -42,6 +42,12 @@ Item {
     property bool studioAsked: false
     property bool musicAsked: false
     property bool filinOn: false
+    // Windows: карточка писала «качается» и тогда, когда всё уже встало или студия отказала без NVIDIA.
+    function partHint(name, asked, idle, busy) {
+        const p = JD.parts[name] || {}
+        return p.done ? JD.tr("установлено") : p.error ? JD.tr("не встало") + ": " + p.error
+             : p.running || asked ? busy : idle
+    }
     property bool partsFailed: false
     property bool partsChecked: false
     Process {
@@ -437,16 +443,17 @@ Item {
                     // На Windows mpv и yt-dlp не приходят с системой: без них песни открывались в браузере.
                     Card { visible: wl.win; width: parent.width
                            title: JD.tr("Свой плеер")
-                           hint: wl.musicAsked ? JD.tr("качается в фоне")
-                                               : JD.tr("музыка в островке и ползунок громкости · ~80 МБ")
-                           on: wl.musicAsked
-                           onPicked: if (!wl.musicAsked) { wl.musicAsked = true; JD.installParts(["music"]) } }
+                           hint: wl.partHint("music", wl.musicAsked, JD.tr("музыка в островке и ползунок громкости · ~80 МБ"), JD.tr("качается в фоне"))
+                           readonly property var part: JD.parts.music || {}
+                           on: !part.error && (wl.musicAsked || !!part.done)
+                           onPicked: if (!part.done && (!wl.musicAsked || part.error)) { wl.musicAsked = true; JD.installParts(["music"]) } }
                     Card { width: parent.width
                            title: JD.tr("Студия на видеокарте")
-                           hint: wl.studioAsked ? JD.tr("поставится после голоса, в фоне")
-                                                : JD.tr("картинки, увеличение, видео · ~25 ГБ · можно потом из настроек")
-                           on: wl.studioAsked
-                           onPicked: if (!wl.studioAsked) { wl.studioAsked = true; JD.installParts(["studio"]) } }
+                           hint: wl.partHint("studio", wl.studioAsked, JD.tr("картинки, увеличение, видео · ~25 ГБ · можно потом из настроек"),
+                                             wl.win ? JD.tr("качается в фоне") : JD.tr("поставится после голоса, в фоне"))
+                           readonly property var part: JD.parts.studio || {}
+                           on: !part.error && (wl.studioAsked || !!part.done)
+                           onPicked: if (!part.done && (!wl.studioAsked || part.error)) { wl.studioAsked = true; JD.installParts(["studio"]) } }
                     Card { width: parent.width
                            title: JD.tr("Филин")
                            hint: JD.tr("если без вас тронут компьютер — фото с вебкамеры и замок экрана")
