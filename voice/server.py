@@ -26,9 +26,35 @@ import threading
 import time
 from pathlib import Path
 
-import numpy as np
-import soundfile as sf
-import torch
+
+def _engine() -> str:
+    try:
+        import tomllib
+
+        cfg = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "justday" / "config.toml"
+        return tomllib.loads(cfg.read_text(encoding="utf-8")).get("tts", {}).get("engine", "silero")
+    except (OSError, ValueError):
+        return "silero"
+
+
+def _light_python() -> Path | None:
+    """Питон ассистента с torch без CUDA: Silero считает на процессоре и видеокарты не касается."""
+    venv = Path(__file__).resolve().parent.parent / ".venv"
+    return venv / "bin/python" if any(venv.glob("lib/python3*/site-packages/torch")) else None
+
+
+# Голос Silero сидел в одном процессе с Qwen и держал CUDA-сборку torch: 1,3 ГБ памяти при 145 МБ
+# модели. С обычным torch — вдвое меньше. Пересаживаемся через exec: PID тот же, гнездо systemd
+# остаётся. Понадобится Qwen — handle() тем же путём вернёт полный питон.
+LIGHT = os.environ.get("JUSTDAY_VOICE_LIGHT") == "1"
+if __name__ == "__main__" and not LIGHT and "JUSTDAY_VOICE_REQUEST" not in os.environ and _engine() != "qwen":
+    _py = _light_python()
+    if _py:
+        os.execve(_py, [str(_py), __file__],
+                  {**os.environ, "JUSTDAY_VOICE_LIGHT": "1", "JUSTDAY_VOICE_FULL": sys.executable})
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 
 DATA = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "justday"
 VOICES = DATA / "voices"
@@ -82,7 +108,10 @@ def _quit_minutes() -> float:
     около двух гигабайт и пустой. Отдать их можно только выходом — и это не потеря, потому что
     служба поднята через гнездо systemd: следующая просьба разбудит её сама.
     """
-    return _setting("quit_after_minutes", 40.0) if _from_socket else 0.0
+    if not _from_socket:
+        return 0.0
+    minutes = _setting("quit_after_minutes", 40.0)
+    return min(minutes, 5.0) if LIGHT else minutes   # Silero поднимается за три секунды: держать его незачем
 
 
 def log(*a) -> None:
@@ -270,6 +299,8 @@ def save_voice(name: str, wav: np.ndarray, sr: int, text: str, meta: dict) -> di
     vid = re.sub(r"[^a-z0-9а-яё_-]+", "-", name.lower()).strip("-") or f"voice-{int(time.time())}"
     d = VOICES / vid
     d.mkdir(parents=True, exist_ok=True)
+    import soundfile as sf
+
     sf.write(d / "ref.wav", wav, sr)
     (d / "ref.txt").write_text(text, encoding="utf-8")
     (d / "voice.json").write_text(json.dumps({"name": name, **meta}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -292,6 +323,8 @@ def design(name: str, description: str, sample: str) -> dict:
 
 
 def clone(name: str, audio: str, text: str) -> dict:
+    import soundfile as sf
+
     wav, sr = sf.read(audio, dtype="float32")
     if wav.ndim > 1:
         wav = wav.mean(axis=1)
@@ -301,14 +334,31 @@ def clone(name: str, audio: str, text: str) -> dict:
     return save_voice(name, wav, sr, text, {"description": "клон из записи", "kind": "запись"})
 
 
-def handle(conn: socket.socket) -> None:
+def _needs_full(req: dict) -> bool:
+    cmd = req.get("cmd")
+    return cmd in ("say", "design", "clone") or (cmd == "warm" and req.get("engine") != "silero")
+
+
+def to_full(conn: socket.socket, req: dict) -> None:
+    """Просят то, чего лёгкий питон не умеет: становимся полным, просьбу и соединение берём с собой."""
+    full = os.environ["JUSTDAY_VOICE_FULL"]
+    os.set_inheritable(conn.fileno(), True)
+    env = {k: v for k, v in os.environ.items() if k not in ("JUSTDAY_VOICE_LIGHT", "JUSTDAY_VOICE_FULL")}
+    log("нужен Qwen — переходим на полный torch")
+    os.execve(full, [full, __file__], {**env, "JUSTDAY_VOICE_REQUEST": json.dumps(req), "JUSTDAY_VOICE_FD": str(conn.fileno())})
+
+
+def handle(conn: socket.socket, req: dict | None = None) -> None:
     global busy
     busy += 1
     with conn:
         f = conn.makefile("rb")
         try:
-            req = json.loads(f.readline() or b"{}")
+            if req is None:
+                req = json.loads(f.readline() or b"{}")
             cmd = req.get("cmd")
+            if LIGHT and _needs_full(req):
+                to_full(conn, req)
             if cmd == "say":
                 try:
                     say(conn, req["text"], req.get("voice", ""), str(req.get("instruct") or ""))
@@ -391,6 +441,10 @@ def main() -> None:
         threading.Thread(target=load_base, daemon=True).start()
     threading.Thread(target=watchdog, daemon=True).start()   # и отпускает, когда долго молчим
     log(f"listening on {SOCKET}" + (" (от systemd)" if _from_socket else ""))
+    if "JUSTDAY_VOICE_REQUEST" in os.environ:   # с этой просьбой нас и позвали из лёгкого питона
+        threading.Thread(target=handle, daemon=True, args=(
+            socket.socket(fileno=int(os.environ.pop("JUSTDAY_VOICE_FD"))),
+            json.loads(os.environ.pop("JUSTDAY_VOICE_REQUEST")))).start()
     while True:
         conn, _ = srv.accept()
         threading.Thread(target=handle, args=(conn,), daemon=True).start()

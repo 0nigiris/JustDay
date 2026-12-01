@@ -277,12 +277,14 @@ Item {
                         yAxis.enabled: false
                         onCentroidChanged: if (active) lane.setFromX(centroid.position.x)
                     }
+                    // Один обработчик на оба жеста: второй рядом забирал нажатие себе, и щелчок по
+                    // дорожке не делал ничего. Двойной — ровно сто: вернуться к «как было» после усиления.
                     TapHandler {
+                        margin: 8
                         gesturePolicy: TapHandler.ReleaseWithinBounds
                         onSingleTapped: e => lane.setFromX(e.position.x)
+                        onDoubleTapped: lane.setVolume(1.0)
                     }
-                    // Двойной щелчок — ровно сто: вернуться к «как было» после усиления
-                    TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onDoubleTapped: lane.setVolume(1.0) }
                     // Колесом — по пять процентов: точность руки на узкой дорожке кончается
                     // примерно там же.
                     WheelHandler {

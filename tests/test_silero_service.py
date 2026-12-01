@@ -63,10 +63,25 @@ def test_нет_службы_говорит_демон_сам(tmp_path, monkeypa
     assert len(t.synth("Привет")) == 480
 
 
-def test_при_запуске_демон_просит_службу_а_не_грузит_torch(tmp_path, monkeypatch) -> None:
+def test_при_запуске_голос_не_будят_и_torch_не_грузят(tmp_path, monkeypatch) -> None:
+    """Беда (2 дек.): служба голоса поднималась с каждым стартом демона и 40 минут держала 1,3 ГБ."""
     t = голос(tmp_path, monkeypatch)
+    (tmp_path / "voice.sock").touch()
     sent: list = []
     monkeypatch.setattr(t, "nudge", lambda cmd, **kw: sent.append((cmd, kw)) or True)
     monkeypatch.setattr(t, "_silero", lambda: (_ for _ in ()).throw(AssertionError("torch поднят в демоне")))
     t.load()
-    assert sent and sent[0][0] == "warm" and sent[0][1]["engine"] == "silero"
+    assert not sent
+
+
+def test_silero_не_тянет_видеокарту_а_qwen_по_прежнему_получает_её(tmp_path) -> None:
+    """Беда (2 дек.): говорил Silero, а в памяти висела CUDA-сборка для Qwen."""
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse((Path(__file__).parent.parent / "voice/server.py").read_text(encoding="utf-8"))
+    ns: dict = {}
+    exec(compile(ast.Module([n for n in tree.body if getattr(n, "name", "") == "_needs_full"], []), "s", "exec"), ns)
+    full = ns["_needs_full"]
+    assert not full({"cmd": "silero"}) and not full({"cmd": "warm", "engine": "silero"}) and not full({"cmd": "ping"})
+    assert full({"cmd": "warm"}) and full({"cmd": "say"}) and full({"cmd": "design"}) and full({"cmd": "clone"})

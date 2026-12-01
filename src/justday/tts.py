@@ -157,8 +157,9 @@ class TTS:
 
     def load(self) -> None:
         if self.cfg["engine"] in ("silero", "chatterbox", *CLOUD) and not config.WINDOWS:  # у них Silero — запасной
-            # Служба голоса держит torch у себя; демон только просит её подняться. Нет службы — как раньше.
-            if self.path_exists() and self.nudge("warm", engine="silero", model=str(self._silero_path())):
+            # Служба голоса есть — она проснётся сама, когда начнут слушать (daemon._warm_models). Будить
+            # её при запуске значило держать гигабайт памяти, даже если за день не сказано ни слова.
+            if self.path_exists() and self.SOCKET.exists():
                 return
             try:
                 self._silero()
