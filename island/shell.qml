@@ -378,8 +378,11 @@ ShellRoot {
                 if (!revealPad.enabled) return
                 if (containsMouse) {
                     enterAt = Date.now()
+                    // Первое же событие на самой кромке — курсор проскочил зону целиком, это и есть рывок.
+                    // Qt на входе не шлёт positionChanged: мышь, упёршаяся в край, островок не звала.
+                    if (flick > 0) edgeFast(mouseY)
                     if (suppressEnter) return
-                    // Спрятанный островок на медленном заходе не трогаем; рывок поймает HoverHandler.
+                    // Спрятанный островок на медленном заходе не трогаем; рывок поймает edgeFast.
                     if (parked && !flung()) return
                     JD.islandHovered = true
                     JD.revealFromEdge()
