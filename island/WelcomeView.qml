@@ -214,8 +214,13 @@ Item {
         onPicked: { JD.faceLook = mapToItem(null, width / 2, height / 2); JD.facePing("happy") }
     }
     component Field: Rectangle {
-        property alias text: inp.text
+        readonly property alias text: inp.text
         property string label: ""
+        // Не привязка к тексту: настройки приходят от демона когда угодно, и привязка стирала набранное имя.
+        property string initial: ""
+        property bool edited: false
+        onInitialChanged: if (!edited) inp.text = initial
+        Component.onCompleted: if (!edited) inp.text = initial
         implicitHeight: 52
         radius: 14
         color: JD.fill1
@@ -230,6 +235,7 @@ Item {
             font.family: JD.fontFamily; font.pixelSize: 16; color: JD.text1
             selectByMouse: true; clip: true
             onAccepted: wl.next()
+            onTextEdited: parent.edited = true
             // На каждую букву глаза чуть кивают: видно, что его слушают.
             onTextChanged: if (activeFocus) JD.facePing("nod")
         }
@@ -287,8 +293,8 @@ Item {
                     spacing: 14
                     Text { text: JD.tr("Привет! Давайте познакомимся"); font.family: JD.fontFamily; font.pixelSize: 26; font.weight: Font.DemiBold; color: JD.text1 }
                     Text { width: parent.width; wrapMode: Text.Wrap; text: JD.tr("Это займёт минуту. Всё можно поменять потом в настройках."); font.family: JD.fontFamily; font.pixelSize: 14; color: JD.text2 }
-                    Field { id: nameField; width: parent.width; label: JD.tr("Как вас зовут") ; text: JD.settings.user_name || "" }
-                    Field { id: botField; width: parent.width; label: JD.tr("Как звать ассистента"); text: JD.assistantName }
+                    Field { id: nameField; width: parent.width; label: JD.tr("Как вас зовут") ; initial: JD.settings.user_name || "" }
+                    Field { id: botField; width: parent.width; label: JD.tr("Как звать ассистента"); initial: JD.assistantName }
                 }
             }
             Slide {

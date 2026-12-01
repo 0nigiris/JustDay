@@ -887,7 +887,11 @@ Item {
         property var initial: key ? win.get(key) : ""
         implicitWidth: 260
         width: implicitWidth
-        text: Array.isArray(initial) ? initial.join(", ") : (initial === undefined ? "" : String(initial))
+        // Любая другая настройка перечитывает весь конфиг; простая привязка стирала недописанное.
+        property bool dirty: false
+        onTextEdited: dirty = true
+        Binding on text { when: !f.dirty; restoreMode: Binding.RestoreNone
+                          value: Array.isArray(f.initial) ? f.initial.join(", ") : (f.initial === undefined ? "" : String(f.initial)) }
         color: win.t1
         placeholderTextColor: win.t3
         selectionColor: win.blue
@@ -900,6 +904,7 @@ Item {
             const old = win.get(key)
             const value = Array.isArray(old) ? text.split(",").map(s => s.trim()).filter(s => s) : text
             if (JSON.stringify(value) !== JSON.stringify(old)) { win.set(key, value); win.notify(JD.tr("Сохранено")) }
+            dirty = false
         }
         onAccepted: commit()
         onActiveFocusChanged: if (!activeFocus) commit()
@@ -2670,12 +2675,12 @@ Item {
             }
             Group {
                 visible: !win.onWin
-                Row { title: JD.tr("Говорить"); subtitle: JD.tr("Нажать — слушает до паузы, зажать — пока держите"); Field { id: talkKey; text: win.d.hotkeys ? win.d.hotkeys.talk : ""; implicitWidth: 180 } }
-                Row { title: JD.tr("Кнопка мыши"); subtitle: JD.tr("Вторая клавиша «говорить», например F19 с G502"); Field { id: extraKey; text: win.d.hotkeys ? win.d.hotkeys.extra : ""; implicitWidth: 180 } }
-                Row { title: JD.tr("Отменить всё"); Field { id: cancelKey; text: win.d.hotkeys ? win.d.hotkeys.cancel : ""; implicitWidth: 180 } }
-                Row { title: JD.tr("Написать"); subtitle: JD.tr("Поле ввода на острове; выделенный на экране текст прикрепляется сам"); Field { id: typeKey; text: win.d.hotkeys ? win.d.hotkeys.type : ""; implicitWidth: 180 } }
-                Row { title: JD.tr("Да / разрешить"); subtitle: JD.tr("Ответить на вопрос острова, не отрываясь от клавиатуры"); Field { id: yesKey; text: win.d.hotkeys ? win.d.hotkeys.yes : ""; implicitWidth: 180 } }
-                Row { title: JD.tr("Нет / отклонить"); Field { id: noKey; text: win.d.hotkeys ? win.d.hotkeys.no : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Говорить"); subtitle: JD.tr("Нажать — слушает до паузы, зажать — пока держите"); Field { id: talkKey; initial: win.d.hotkeys ? win.d.hotkeys.talk : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Кнопка мыши"); subtitle: JD.tr("Вторая клавиша «говорить», например F19 с G502"); Field { id: extraKey; initial: win.d.hotkeys ? win.d.hotkeys.extra : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Отменить всё"); Field { id: cancelKey; initial: win.d.hotkeys ? win.d.hotkeys.cancel : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Написать"); subtitle: JD.tr("Поле ввода на острове; выделенный на экране текст прикрепляется сам"); Field { id: typeKey; initial: win.d.hotkeys ? win.d.hotkeys.type : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Да / разрешить"); subtitle: JD.tr("Ответить на вопрос острова, не отрываясь от клавиатуры"); Field { id: yesKey; initial: win.d.hotkeys ? win.d.hotkeys.yes : ""; implicitWidth: 180 } }
+                Row { title: JD.tr("Нет / отклонить"); Field { id: noKey; initial: win.d.hotkeys ? win.d.hotkeys.no : ""; implicitWidth: 180 } }
             }
 
             // Панель инструментов: те же глобальные сочетания, только открывают они окна внутри
@@ -2684,39 +2689,39 @@ Item {
             Group {
                 visible: !win.onWin
                 Row { title: JD.tr("Меню приложений"); subtitle: JD.tr("Разделы, значки, поиск и кнопка питания — вместо меню KDE");
-                      Field { id: menuKey; text: win.d.hotkeys ? win.d.hotkeys.menu : ""; implicitWidth: 180 } }
+                      Field { id: menuKey; initial: win.d.hotkeys ? win.d.hotkeys.menu : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Поиск"); subtitle: JD.tr("Узкий поиск программ, файлов и окон; не нашлось — уходит ассистенту");
-                      Field { id: appsKey; text: win.d.hotkeys ? win.d.hotkeys.apps : ""; implicitWidth: 180 } }
+                      Field { id: appsKey; initial: win.d.hotkeys ? win.d.hotkeys.apps : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Буфер обмена"); subtitle: JD.tr("История скопированного; пароли в неё не попадают");
-                      Field { id: clipKey; text: win.d.hotkeys ? win.d.hotkeys.clip : ""; implicitWidth: 180 } }
+                      Field { id: clipKey; initial: win.d.hotkeys ? win.d.hotkeys.clip : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Эмодзи"); subtitle: JD.tr("Поиск по-русски, вставка в то окно, где курсор");
-                      Field { id: emojiKey; text: win.d.hotkeys ? win.d.hotkeys.emoji : ""; implicitWidth: 180 } }
+                      Field { id: emojiKey; initial: win.d.hotkeys ? win.d.hotkeys.emoji : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Нагрузка машины"); subtitle: JD.tr("Процессор, память, видеокарта, тяжёлые программы");
-                      Field { id: loadKey; text: win.d.hotkeys ? win.d.hotkeys.load : ""; implicitWidth: 180 } }
+                      Field { id: loadKey; initial: win.d.hotkeys ? win.d.hotkeys.load : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Закрепить в доке"); subtitle: JD.tr("Программу активного окна; повторно — открепить. По умолчанию Meta+P");
-                      Field { id: pinKey; text: win.d.hotkeys ? win.d.hotkeys.pin : ""; implicitWidth: 180 } }
+                      Field { id: pinKey; initial: win.d.hotkeys ? win.d.hotkeys.pin : ""; implicitWidth: 180 } }
             }
             PageTitle { visible: !win.onWin; title: JD.tr("Док · Meta+1…9"); subtitle: JD.tr("Meta+N открывает N-ю программу слева направо. Забирает слоты у панели задач Plasma.") }
             Group {
                 visible: !win.onWin
                 Row { title: JD.tr("Док · слот 1"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock1Key; text: win.d.hotkeys ? (win.d.hotkeys.dock1 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock1Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock1 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 2"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock2Key; text: win.d.hotkeys ? (win.d.hotkeys.dock2 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock2Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock2 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 3"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock3Key; text: win.d.hotkeys ? (win.d.hotkeys.dock3 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock3Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock3 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 4"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock4Key; text: win.d.hotkeys ? (win.d.hotkeys.dock4 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock4Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock4 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 5"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock5Key; text: win.d.hotkeys ? (win.d.hotkeys.dock5 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock5Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock5 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 6"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock6Key; text: win.d.hotkeys ? (win.d.hotkeys.dock6 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock6Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock6 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 7"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock7Key; text: win.d.hotkeys ? (win.d.hotkeys.dock7 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock7Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock7 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 8"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock8Key; text: win.d.hotkeys ? (win.d.hotkeys.dock8 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock8Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock8 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 9"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
-                      Field { id: dock9Key; text: win.d.hotkeys ? (win.d.hotkeys.dock9 || "") : ""; implicitWidth: 180 } }
+                      Field { id: dock9Key; initial: win.d.hotkeys ? (win.d.hotkeys.dock9 || "") : ""; implicitWidth: 180 } }
                 Row {
                     title: ""
                     Btn {
@@ -2998,7 +3003,7 @@ Item {
             }
             Group {
                 Row { title: JD.tr("Состояние"); subtitle: mlp.status; Glyph { name: win.get("mail.address") && win.d.mail_password ? "check" : "circle-alert"; size: 18 } }
-                Row { title: JD.tr("Адрес Gmail"); Field { id: mailAddr; text: win.get("mail.address") || ""; placeholderText: "you@gmail.com" } }
+                Row { title: JD.tr("Адрес Gmail"); Field { id: mailAddr; initial: win.get("mail.address") || ""; placeholderText: "you@gmail.com" } }
                 Row { title: JD.tr("Пароль приложения"); subtitle: JD.tr("16 символов, не основной пароль"); Field { id: mailPw; echoMode: TextInput.Password; placeholderText: win.d.mail_password ? "••••••••" : "xxxx xxxx xxxx xxxx" } }
                 Row {
                     title: ""
@@ -3214,7 +3219,7 @@ Item {
                                 id: scheduleField
                                 implicitWidth: 86
                                 placeholderText: cycleStep.modelData.at ? "ЧЧ:ММ" : JD.tr("часы")
-                                text: cycleStep.modelData.at || String(cycleStep.modelData.every_hours || 24)
+                                initial: cycleStep.modelData.at || String(cycleStep.modelData.every_hours || 24)
                                 enabled: cyc.editing < 0 && !cyc.running
                                 onAccepted: cyc.editStep(cycleStep.index, cycleStep.modelData.at ? "at" : "every_hours", text.trim())
                             }

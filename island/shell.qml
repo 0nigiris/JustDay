@@ -300,7 +300,10 @@ ShellRoot {
         implicitWidth: JD.islandStyle === "bar"
                        ? Math.max(win.screen ? win.screen.width : JD.screenWidth, 1000)
                        : Math.max(1000, Math.min(JD.screenWidth, JD.videoWidth + 80))
-        implicitHeight: Math.min(JD.screenHeight, 880 + (JD.islandStyle === "island" ? JD.topMargin : 0))
+        // На Windows окно почти во весь экран: щелчок ниже 888-й точки не доходил и меню не закрывал.
+        // Без одной точки, иначе Windows сочтёт его полноэкранным и уберёт под него панель задач.
+        implicitHeight: Qt.platform.os === "windows" ? JD.screenHeight - 1
+                        : Math.min(JD.screenHeight, 880 + (JD.islandStyle === "island" ? JD.topMargin : 0))
         color: "transparent"
 
         // Вырез и островок прячутся сами. Полоса — только если это включено.
@@ -314,7 +317,9 @@ ShellRoot {
         // Сплошная полоса по-прежнему занимает всю ширину. Развёрнутое меню берёт весь фон.
         mask: Region {
             item: win.modal ? backdrop
-                : (win.edgeReveal && island.mode === "hidden") ? revealPad
+                // Вместе с зазором до края: курсор, упёршийся в кромку, стоит выше островка, и маска по
+                // самому островку считала его ушедшим — островок раскрывался и сразу прятался.
+                : win.edgeReveal ? revealPad
                 : island
             Region { item: barStatus.page === "tray" ? trayPop : barStatus.page !== "" ? linkPop : null }
         }
@@ -354,7 +359,7 @@ ShellRoot {
                       : (JD.atTop ? Math.min(win.barBleed, island.y) : island.y)
             width: parked ? (wideEdge ? parent.width : restW) : Math.max(1, island.width)
             height: parked ? 10
-                           : Math.max(1, JD.atTop ? island.y + island.height - Math.min(win.barBleed, island.y) : island.height)
+                           : Math.max(1, JD.atTop ? island.y + island.height - Math.min(win.barBleed, island.y) : parent.height - island.y)
             onParkedChanged: if (parked) { suppressEnter = true; suppressTimer.restart() }
             Timer { id: suppressTimer; interval: 180; onTriggered: revealPad.suppressEnter = false }
             // Взмах, а не наведение. Спрятанный островок раскрывается только на быстрое движение к
