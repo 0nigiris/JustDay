@@ -23,7 +23,7 @@ FRAME = 1280  # 80 ms — the frame size openWakeWord expects
 
 def find_node(substring: str, kind: str = "sources") -> str | None:
     """Resolve a substring (e.g. 'Samson') to a full PipeWire node name."""
-    if not substring:
+    if not substring or config.WINDOWS:  # pactl там нет, а смена микрофона роняла перечитывание настроек
         return None
     out = subprocess.run(["pactl", "list", "short", kind], capture_output=True, text=True).stdout
     for line in out.splitlines():

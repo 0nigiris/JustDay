@@ -130,3 +130,17 @@ def test_background_jobs_called_bash_on_windows(tmp_path, monkeypatch):
         assert (await asyncio.wait_for(done.get(), 30))["state"] == "stopped"
 
     asyncio.run(go())
+
+
+def test_rescue_and_the_microphone_choice_died_without_systemctl(tmp_path, monkeypatch):
+    """Экстренная перезагрузка и смена микрофона падали на Windows: ни systemctl, ни pactl там нет."""
+    from justday import audio, cli, modules, rescue
+
+    calls = []
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(cli, "control", lambda cmd, **kw: calls.append((cmd, kw["id"])))
+    monkeypatch.setattr(modules, "restart", lambda mid: calls.append(("restart", mid)))
+    (tmp_path / "island.log").write_text("хвост журнала", encoding="utf-8")
+    assert audio.find_node("Samson") is None
+    assert "хвост журнала" in rescue.restart().read_text(encoding="utf-8")
+    assert calls == [("module_restart", "daemon"), ("restart", "ui")]

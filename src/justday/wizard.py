@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from . import config, desktop, manage, parts, providers
+from . import config, desktop, manage, modules, parts, providers
 
 B, D, G, Y, C, R = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[36m", "\033[0m"
 
@@ -298,8 +298,8 @@ def run_wizard() -> None:
         except KeyboardInterrupt:
             print(f"\n  {Y}" + W("пропущено") + R)
     print(f"\n{C}" + W("Перезапускаю JustDay…") + R)
-    subprocess.run(["systemctl", "--user", "restart", "justday.service"], capture_output=True)
-    for unit in ("justday-ui.service", "justday-voice.service"):
+    modules.restart_daemon()
+    for unit in () if config.WINDOWS else ("justday-ui.service", "justday-voice.service"):
         subprocess.run(["systemctl", "--user", "try-restart", unit], capture_output=True)
     name = config.load()["user"]["assistant_name"]
     print(f"\n{G}{B}" + W("Готово!") + R)

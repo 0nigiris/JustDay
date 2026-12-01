@@ -65,6 +65,16 @@ def restart(mid: str) -> dict:
     return {"ok": done.returncode == 0, "how": "restart", "error": done.stderr.strip()[:200]}
 
 
+def restart_daemon() -> None:
+    """Перезапуск демона снаружи — из командной строки и мастера настройки."""
+    if not config.WINDOWS:
+        _systemctl("restart", "justday.service")
+        return
+    from . import cli
+
+    cli.control("module_restart", id="daemon")  # systemctl нет: мастер и части падали после сделанной работы
+
+
 def _restart_on_windows(mid: str) -> dict:
     """Зовётся внутри демона. Его самого поднимает островок (host._wake_jarvis), островок — мы."""
     if mid == "daemon":

@@ -152,7 +152,7 @@ def test_the_list_carries_previews_not_whole_texts(store) -> None:
     clipboard.store("ы" * 5000)
     row = clipboard.items()[0]
     assert len(row["preview"]) <= clipboard.PREVIEW + 1
-    assert "text" not in row and row["size"] == 5000
+    assert "text" not in row and row["size"] == 10000  # байты: рядом с числом стоит «Б»
 
 
 def test_the_watcher_knows_what_to_run() -> None:

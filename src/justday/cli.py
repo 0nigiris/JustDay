@@ -2116,7 +2116,8 @@ def _parts_cmd(action: str, names: list[str]) -> int:
     ok, out = parts.sync(add_, drop, show=True)      # шкалу uv лучше видеть своими глазами
     print(out or ("готово" if ok else "не получилось"))
     if ok:
-        subprocess.run(["systemctl", "--user", "restart", "justday.service"], capture_output=True)
+        from . import modules
+        modules.restart_daemon()
     return 0 if ok else 1
 
 

@@ -178,7 +178,7 @@ def _vault_live() -> list[dict]:
 
 def _vault_add(body: str) -> None:
     digest = hashlib.sha256(body.encode()).hexdigest()[:16]
-    _vault[digest] = {"id": digest, "at": time.time(), "kind": "secret", "size": len(body), "text": body}
+    _vault[digest] = {"id": digest, "at": time.time(), "kind": "secret", "size": len(body.encode()), "text": body}
     for extra in _vault_live()[VAULT_MAX:]:
         _vault.pop(extra["id"], None)
 
@@ -217,7 +217,7 @@ def store(text: str = "", *, image: bytes = b"", kind: str = "") -> dict:
             _vault_add(body)
             return {"ok": False, "why": "похоже на пароль или ключ — не пишем на диск, держим в памяти"}
         digest = hashlib.sha256(body.encode()).hexdigest()[:16]
-        entry = {"id": digest, "at": time.time(), "kind": kind or "text", "size": len(body),
+        entry = {"id": digest, "at": time.time(), "kind": kind or "text", "size": len(body.encode()),
                  "text": body}
 
     prev = next((i for i in _read() if i.get("id") == digest), None)
@@ -449,7 +449,7 @@ def edit(which: str, text: str) -> dict:
                 continue  # drop duplicate of new text
             out.append(i)
             continue
-        out.append({**i, "id": digest, "text": body, "size": len(body), "kind": "text",
+        out.append({**i, "id": digest, "text": body, "size": len(body.encode()), "kind": "text",
                     "at": time.time()})
     _write(_sorted(out))
     return {"ok": True, "id": digest, "preview": preview({"kind": "text", "text": body})}

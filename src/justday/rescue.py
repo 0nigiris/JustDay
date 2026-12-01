@@ -30,11 +30,16 @@ def bundle(folder: Path | None = None) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / time.strftime("rescue-%Y%m%d-%H%M%S.txt")
     parts = [f"JustDay: снимок перед экстренным перезапуском, {time.strftime('%F %T')}\n"]
-    for unit in UNITS:
+    for name in ("justday.log", "daemon.log", "island.log") if config.WINDOWS else ():
+        log = config.STATE_DIR / name
+        tail = log.read_text(encoding="utf-8", errors="replace")[-30000:] if log.exists() else "[нет]"
+        parts.append(f"\n===== {name}: хвост =====\n{tail}")
+    for unit in () if config.WINDOWS else UNITS:
         parts.append(f"\n===== {unit}: состояние =====\n" + _run(["systemctl", "--user", "status", unit, "--no-pager", "-n", "0"]))
         parts.append(f"\n===== {unit}: журнал, последние 300 строк =====\n"
                      + _run(["journalctl", "--user", "-u", unit, "-n", "300", "--no-pager"]))
-    parts.append("\n===== процессы по памяти =====\n" + _run(["ps", "-eo", "pid,pcpu,pmem,etime,comm", "--sort=-pmem"], 4000))
+    ps = ["tasklist"] if config.WINDOWS else ["ps", "-eo", "pid,pcpu,pmem,etime,comm", "--sort=-pmem"]
+    parts.append("\n===== процессы по памяти =====\n" + _run(ps, 4000 if not config.WINDOWS else 20000))
     path.write_text("".join(parts), encoding="utf-8")
     path.chmod(0o600)   # в журнале бывают куски разговоров
     return path
@@ -43,6 +48,12 @@ def bundle(folder: Path | None = None) -> Path:
 def restart() -> Path:
     """Снимок, затем перезапуск демона и острова: демон первым, остров через три секунды."""
     path = bundle()
+    if config.WINDOWS:
+        from . import modules
+
+        modules.restart_daemon()
+        modules.restart("ui")
+        return path
     subprocess.run(["systemctl", "--user", "restart", "justday"], capture_output=True)
     time.sleep(3)
     subprocess.run(["systemctl", "--user", "restart", "justday-ui"], capture_output=True)
