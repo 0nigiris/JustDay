@@ -778,11 +778,19 @@ def _stage() -> Path:
     return dst
 
 
+_daemon = None
+
+
 def _wake_jarvis() -> None:
-    """Запустить демона, если он ещё не слушает: на Windows нет systemd, и поднимать его некому, кроме нас."""
+    """Запустить демона, если он ещё не слушает: на Windows нет systemd, и поднимать его некому, кроме нас.
+
+    Зовётся и по таймеру: упавший Джарвис раньше лежал до следующего запуска островка."""
     import socket
     import subprocess
 
+    global _daemon
+    if _daemon is not None and _daemon.poll() is None:
+        return  # жив или ещё поднимается: первый запуск до открытого порта идёт больше минуты
     try:
         socket.create_connection(("127.0.0.1", int(os.environ.get("JUSTDAY_PORT", "47615"))), timeout=1).close()
         return
@@ -790,8 +798,8 @@ def _wake_jarvis() -> None:
         pass
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with open(_state() / "daemon.log", "ab") as log:  # окна у демона нет: журнал — единственное, что расскажет о беде
-        subprocess.Popen([sys.executable, "daemon"], creationflags=flags, close_fds=True,
-                         stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        _daemon = subprocess.Popen([sys.executable, "daemon"], creationflags=flags, close_fds=True,
+                                   stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
 def _state() -> Path:
@@ -834,6 +842,8 @@ def main() -> int:
     if sys.platform == "win32":
         # На Windows нет unix-сокета: демон слушает TCP на 127.0.0.1 (docs/WINDOWS.md).
         os.environ.setdefault("JUSTDAY_SOCKET", "tcp:47615")
+        # Системный стиль не даёт рисовать свои полосы прокрутки: вместо них ошибки в журнале и пустое место.
+        os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
         # Лотка на Windows нет: значки чужих программ у часов Windows не отдаёт никому, кроме своей панели.
         os.environ.setdefault("JUSTDAY_NO_TRAY", "1")
         try:  # прошлый раз упали, не вернув панель задач; нужна она снова — островок спрячет её сам
@@ -862,6 +872,10 @@ def main() -> int:
         _shoot(app, eng, shot)
     elif sys.platform == "win32":
         _win_hotkeys(eng)
+        if getattr(sys, "frozen", False):
+            watch = QTimer(app)
+            watch.timeout.connect(lambda: _wake_jarvis())
+            watch.start(5_000)
     return app.exec()
 
 

@@ -28,7 +28,7 @@ jobs:
         # Здесь есть PySide6, которого нет в Linux-окружении тестов: там этот тест пропускается.
         run: |
           python -m pip install --disable-pip-version-check pytest
-          python -m pytest -q tests/test_island_windows_buttons.py
+          python -m pytest -q tests/test_island_windows_buttons.py tests/test_windows_only.py
       - name: Сборка
         shell: bash
         run: |

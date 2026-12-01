@@ -321,6 +321,13 @@ class Brain:
             if not pid:
                 continue
             seen.append(pid)
+            if config.WINDOWS:
+                import psutil
+
+                try:
+                    return seen + [p.pid for p in psutil.Process(pid).children(recursive=True)]
+                except psutil.Error:
+                    return seen
             for kids in Path(f"/proc/{pid}/task").glob("*/children"):
                 try:
                     todo += [int(k) for k in kids.read_text().split()]

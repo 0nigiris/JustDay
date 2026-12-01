@@ -204,6 +204,8 @@ class WatchersMixin:
         сутки; здесь в покое не тратится ничего.
         """
         loop = asyncio.get_running_loop()
+        if config.WINDOWS:
+            return  # окна Windows даёт winwindows, KWin тут ни при чём
         if desktop.backend() != "kwin":
             log.info("окна: KWin недоступен, док покажет только закреплённое")
             return

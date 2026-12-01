@@ -111,9 +111,19 @@ def secret_forget(name: str) -> None:
 
 def secret_set(name: str, value: str) -> None:
     if config.WINDOWS:
+        import contextlib
+
         import keyring
 
-        keyring.set_password("justday", name, value)
+        if value:
+            keyring.set_password("justday", name, value)
+        else:
+            with contextlib.suppress(keyring.errors.PasswordDeleteError):
+                keyring.delete_password("justday", name)
+        secret_forget(name)
+        return
+    if not value:
+        subprocess.run(["secret-tool", "clear", *SECRET_ATTRS, "key", name], check=False, timeout=10)
         secret_forget(name)
         return
     subprocess.run(["secret-tool", "store", "--label", f"JustDay: {name}", *SECRET_ATTRS, "key", name],
@@ -217,6 +227,21 @@ def spawned_by_ai(pid: int, daemon: int) -> bool:
             return True
         pid = int(stat[stat.rindex(")") + 2:].split()[1])
     return False
+
+
+def spawned_by_ai_win(peer: tuple | None, daemon: int) -> bool:
+    """То же на Windows: чей это порт на 127.0.0.1 и нет ли среди его родителей демона или нейросети."""
+    import psutil
+
+    try:
+        pid = next((c.pid for c in psutil.net_connections("tcp4") if peer and c.laddr and tuple(c.laddr) == tuple(peer[:2])), 0)
+        if not pid:
+            return True
+        me = psutil.Process(pid)
+        line = [me, *me.parents()]  # родителей с чужим номером (PID занят заново) psutil отсеивает сам
+        return any(p.pid == daemon or p.name().lower().removesuffix(".exe") in AI_PROCESSES for p in line)
+    except psutil.Error:
+        return True
 
 
 # ---- permission policy for models without Claude Code's auto-mode classifier ----

@@ -18,7 +18,7 @@ def test_add_then_read_back_without_duplicates(tmp_path, monkeypatch):
 def test_forget_does_not_touch_own_calendar(tmp_path, monkeypatch):
     """Забыть чужие ленты можно, а встречи, записанные самим человеком, терять нельзя."""
     monkeypatch.setattr(calendar_lane, "LOCAL", tmp_path / "calendar.ics")
-    monkeypatch.setattr(calendar_lane.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(calendar_lane.providers, "secret_set", lambda *a: None)
     calendar_lane.add("Встреча", calendar_lane.parse_start("2026-11-07 15:00"))
     calendar_lane.forget()
     assert calendar_lane.LOCAL.exists()

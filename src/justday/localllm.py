@@ -17,7 +17,7 @@ class NoMemory(RuntimeError):
 
 def _check_memory(url: str, model: str) -> None:
     mem = sysload.memory()
-    if not mem["total"] or mem["avail"] >= MIN_FREE_MB:  # total 0 — не Linux: там файла подкачки хватает
+    if not mem["total"] or mem["avail"] >= MIN_FREE_MB:  # total 0 — узнать не вышло, не мешаем
         return
     try:
         with urllib.request.urlopen(url + "/api/ps", timeout=2) as r:

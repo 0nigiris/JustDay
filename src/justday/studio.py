@@ -395,13 +395,11 @@ def start(kind: str, graph: dict, out: Path, what: str, post: dict | None = None
 def check(job: dict) -> dict:
     """Advance a job: when ComfyUI is done, move the file into place and post-process it.
     Several processes may wait for the same job (the background watcher, `studio job ID`): one finishes it."""
-    import fcntl
-
     if job["state"] not in ("running", "queued"):
         return job
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     with open(JOBS_DIR / f"{job['id']}.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        config.lock(lock)
         job = load_job(job["id"])  # someone else may have finished it meanwhile
         return _check_locked(job)
 

@@ -191,6 +191,9 @@ def open_terminal(folder: str = "") -> dict:
     where = os.path.expanduser(folder or "~")
     if not os.path.isdir(where):
         return {"ok": False, "error": f"нет папки {where}"}
+    if os.name == "nt":
+        subprocess.Popen(["powershell", "-NoLogo"], cwd=where, creationflags=subprocess.CREATE_NEW_CONSOLE)  # type: ignore[attr-defined]
+        return {"ok": True, "terminal": "powershell", "dir": where}
     full = terminal_command([os.environ.get("SHELL") or "sh"], hold=False)
     if not full:
         return {"ok": False, "error": "не нашёл ни одного терминала: " + ", ".join(_TERMINALS)}

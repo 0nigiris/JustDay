@@ -30,7 +30,8 @@ def control(cmd: str, timeout: float | None = 10, **kw) -> dict:
     try:
         s = config.control_socket(timeout)
     except (FileNotFoundError, ConnectionRefusedError):
-        return {"ok": False, "error": "daemon is not running (systemctl --user start justday)"}
+        return {"ok": False, "error": ("daemon is not running: Джарвис ещё не запустился, подождите минуту или откройте JustDay" if config.WINDOWS
+                                       else "daemon is not running (systemctl --user start justday)")}
     s.sendall((json.dumps({"cmd": cmd, **kw}, ensure_ascii=False) + "\n").encode())
     buf = b""
     while not buf.endswith(b"\n"):
@@ -1502,7 +1503,8 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "module":
         from . import modules
 
-        _print(modules.listing() if a.action == "list" else modules.restart(a.id))
+        _print(modules.listing() if a.action == "list" else
+               control("module_restart", id=a.id) if config.WINDOWS else modules.restart(a.id))
     elif a.cmd == "ladders":
         _print(control("ladders"))
     elif a.cmd == "suitcase":
@@ -1524,7 +1526,11 @@ def main(argv: list[str] | None = None) -> None:
 
         print(f"отладка записана: {rescue.restart()}")
     elif a.cmd == "restart":
-        subprocess.run(["systemctl", "--user", "restart", "justday.service"], check=True)
+        if config.WINDOWS:
+            control("module_restart", id="daemon")  # поднимет островок
+            time.sleep(2)
+        else:
+            subprocess.run(["systemctl", "--user", "restart", "justday.service"], check=True)
         for _ in range(60):
             time.sleep(1)
             if control("status", timeout=3).get("ok"):
@@ -2164,7 +2170,8 @@ def _secret_cmd(a) -> None:
     if not value:
         sys.exit("пусто, ничего не сохранено")
     providers.secret_set(a.name, value)
-    print("сохранено в связке ключей (KWallet / GNOME Keyring)")
+    print("сохранено в «Диспетчере учётных данных»" if config.WINDOWS else "сохранено в связке ключей (KWallet / GNOME Keyring)")
+    control("reload_settings", timeout=5)   # демон помнит прежний ответ связки — пусть спросит заново
 
 
 def _mail_cmd(a) -> None:

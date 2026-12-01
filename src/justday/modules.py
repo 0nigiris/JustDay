@@ -36,6 +36,8 @@ def _installed(unit: str) -> bool:
 
 
 def listing() -> list[dict]:
+    if config.WINDOWS:  # служб нет: есть только демон и островок, оба — JustDay.exe
+        return [{"id": m, "title": MODULES[m][0], "state": "active", "active": True} for m in ("daemon", "ui")]
     out = []
     for mid, (title, unit) in MODULES.items():
         if unit and not _installed(unit):
@@ -49,6 +51,8 @@ def restart(mid: str) -> dict:
     """Перезапустить один модуль. Остров только перерисовывается: док остаётся на экране."""
     if mid not in MODULES:
         return {"ok": False, "error": f"нет такого модуля: {mid}"}
+    if config.WINDOWS:
+        return _restart_on_windows(mid)
     unit = MODULES[mid][1]
     if unit is None:
         shell = config.REPO_DIR / "island" / "shell.qml"
@@ -59,6 +63,21 @@ def restart(mid: str) -> dict:
         return {"ok": True, "how": "reload"}
     done = _systemctl("restart", unit)
     return {"ok": done.returncode == 0, "how": "restart", "error": done.stderr.strip()[:200]}
+
+
+def _restart_on_windows(mid: str) -> dict:
+    """Зовётся внутри демона. Его самого поднимает островок (host._wake_jarvis), островок — мы."""
+    if mid == "daemon":
+        os._exit(0)
+    try:
+        pid = int((config.STATE_DIR / "island.lock").read_text(encoding="utf-8").splitlines()[0])
+    except (OSError, ValueError, IndexError):
+        pid = 0
+    if pid:
+        subprocess.run(["taskkill", "/F", "/PID", str(pid), "/FI", "IMAGENAME eq JustDay.exe"], capture_output=True, timeout=15)
+    # Через проводник: островок-потомок демона сошёл бы за нейросеть, и ему запретили бы настройки (spawned_by_ai_win).
+    subprocess.Popen(["explorer.exe", sys.executable])
+    return {"ok": True, "how": "restart"}
 
 
 def _why(log: Path) -> str:

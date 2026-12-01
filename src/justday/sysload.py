@@ -23,6 +23,12 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import config
+
+WINDOWS = config.WINDOWS
+if WINDOWS:
+    import psutil  # /proc там нет: вся панель нагрузки падала на первой же строке
+
 PROC = Path("/proc")
 CLOCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
@@ -45,6 +51,10 @@ def _read(path: Path) -> str:
 
 def memory() -> dict:
     """Память и подкачка в мегабайтах. `used` считаем как сама система: без кэша, который свободен."""
+    if WINDOWS:  # без этого свободной памяти выходил ноль, и местная модель отказывалась грузиться
+        m, s = psutil.virtual_memory(), psutil.swap_memory()
+        return {"total": m.total >> 20, "used": (m.total - m.available) >> 20, "avail": m.available >> 20,
+                "percent": m.percent, "swap_total": s.total >> 20, "swap_used": s.used >> 20}
     info: dict[str, int] = {}
     for line in _read(PROC / "meminfo").splitlines():
         name, _, rest = line.partition(":")
@@ -93,6 +103,17 @@ def hot() -> dict | None:
 def disks() -> list[dict]:
     """Занятое место на смонтированных разделах — в гигабайтах."""
     out = []
+    if WINDOWS:
+        for p in psutil.disk_partitions():
+            if "fixed" not in p.opts:
+                continue
+            try:
+                u = psutil.disk_usage(p.mountpoint)
+            except OSError:
+                continue
+            out.append({"where": p.mountpoint, "total_gb": round(u.total / 1e9, 1),
+                        "free_gb": round(u.free / 1e9, 1), "percent": u.percent})
+        return sorted(out, key=lambda d: -d["total_gb"])
     seen: set[str] = set()
     for line in _read(PROC / "self/mounts").splitlines():
         parts = line.split()
@@ -150,6 +171,8 @@ def gpu() -> dict | None:
 
 
 def uptime() -> float:
+    if WINDOWS:
+        return time.time() - psutil.boot_time()
     raw = _read(PROC / "uptime").split(" ")
     try:
         return float(raw[0])
@@ -168,6 +191,79 @@ def loadavg() -> list[float]:
 # ───────────────────────────── разностное ─────────────────────────────
 
 
+def _cpu_rows():
+    """(имя, занято, всего) — «cpu» целиком первым, дальше по ядрам."""
+    if WINDOWS:
+        for name, t in [("cpu", psutil.cpu_times()), *((f"cpu{i}", c) for i, c in enumerate(psutil.cpu_times(percpu=True)))]:
+            # interrupt и dpc уже внутри system: сложить всё значило бы посчитать их дважды.
+            yield name, t.user + t.system, t.user + t.system + t.idle
+        return
+    for line in _read(PROC / "stat").splitlines():
+        if not line.startswith("cpu"):
+            return
+        parts = line.split()
+        values = [int(v) for v in parts[1:] if v.isdigit()]
+        if len(values) >= 5:
+            yield parts[0], sum(values) - values[3] - values[4], sum(values)
+
+
+def _net_rows():
+    """(устройство, получено байт, отдано байт)."""
+    if WINDOWS:
+        for name, c in psutil.net_io_counters(pernic=True).items():
+            if not name.startswith(("Loopback", "vEthernet")):
+                yield name, c.bytes_recv, c.bytes_sent
+        return
+    for line in _read(PROC / "net/dev").splitlines()[2:]:
+        name, _, rest = line.partition(":")
+        name, parts = name.strip(), rest.split()
+        if not SKIP_NET.match(name) and len(parts) >= 9:
+            yield name, int(parts[0]), int(parts[8])
+
+
+def _io_rows():
+    """(диск, прочитано байт, записано байт)."""
+    if WINDOWS:
+        for name, c in psutil.disk_io_counters(perdisk=True).items():
+            yield name, c.read_bytes, c.write_bytes
+        return
+    for line in _read(PROC / "diskstats").splitlines():
+        parts = line.split()
+        if len(parts) < 10 or SKIP_DISK.match(parts[2]):
+            continue
+        name = parts[2]
+        # Разделы пропускаем: их числа уже входят в числа самого диска.
+        if name[-1].isdigit() and not name.startswith("nvme"):
+            continue
+        if re.match(r"^nvme\d+n\d+p\d+$", name):
+            continue
+        yield name, int(parts[5]) * 512, int(parts[9]) * 512
+
+
+def _proc_rows():
+    """(pid, имя, секунды процессора, память в МБ)."""
+    if WINDOWS:
+        for p in psutil.process_iter(["name", "cpu_times", "memory_info"]):
+            i = p.info
+            if p.pid and i["cpu_times"] and i["memory_info"]:  # pid 0 — «Бездействие системы»
+                yield p.pid, (i["name"] or "").removesuffix(".exe"), i["cpu_times"].user + i["cpu_times"].system, i["memory_info"].rss >> 20
+        return
+    for entry in PROC.iterdir():
+        if not entry.name.isdigit():
+            continue
+        stat = _read(entry / "stat")
+        # Имя в скобках может содержать пробелы и сами скобки: берём по последней.
+        close = stat.rfind(")")
+        if close < 0:
+            continue
+        parts = stat[close + 2:].split()
+        try:
+            yield (int(entry.name), stat[stat.find("(") + 1:close], (int(parts[11]) + int(parts[12])) / CLOCK,  # utime + stime
+                   int(parts[21]) * PAGE // (1024 * 1024))
+        except (ValueError, IndexError):
+            continue
+
+
 class Load:
     """Взгляд на машину, помнящий предыдущий. Один на весь демон."""
 
@@ -176,7 +272,7 @@ class Load:
         self._net: dict[str, tuple[int, int]] = {}
         self._io: dict[str, tuple[int, int]] = {}
         self._when = 0.0
-        self._procs: dict[int, tuple[int, float]] = {}
+        self._procs: dict[int, tuple[float, float]] = {}
 
     # ---- процессор
 
@@ -187,15 +283,7 @@ class Load:
         взгляд сравнивать не с чем и честно отдаёт нули, а не выдумывает число."""
         total = 0.0
         cores: list[float] = []
-        for line in _read(PROC / "stat").splitlines():
-            if not line.startswith("cpu"):
-                break
-            parts = line.split()
-            name, values = parts[0], [int(v) for v in parts[1:] if v.isdigit()]
-            if len(values) < 5:
-                continue
-            busy = sum(values) - values[3] - (values[4] if len(values) > 4 else 0)
-            whole = sum(values)
+        for name, busy, whole in _cpu_rows():
             was = self._cpu.get(name)
             self._cpu[name] = (busy, whole)
             share = 0.0
@@ -213,15 +301,7 @@ class Load:
         """Скорость сети в килобайтах в секунду, сложенная по настоящим устройствам."""
         now = time.monotonic()
         rx = tx = 0
-        for line in _read(PROC / "net/dev").splitlines()[2:]:
-            name, _, rest = line.partition(":")
-            name = name.strip()
-            if SKIP_NET.match(name):
-                continue
-            parts = rest.split()
-            if len(parts) < 9:
-                continue
-            got, sent = int(parts[0]), int(parts[8])
+        for name, got, sent in _net_rows():
             was = self._net.get(name)
             self._net[name] = (got, sent)
             if was and now > self._when:
@@ -235,23 +315,13 @@ class Load:
         """Чтение и запись на диски, мегабайты в секунду."""
         now = time.monotonic()
         read = write = 0.0
-        for line in _read(PROC / "diskstats").splitlines():
-            parts = line.split()
-            if len(parts) < 10 or SKIP_DISK.match(parts[2]):
-                continue
-            name = parts[2]
-            # Разделы пропускаем: их числа уже входят в числа самого диска.
-            if name[-1].isdigit() and not name.startswith("nvme"):
-                continue
-            if re.match(r"^nvme\d+n\d+p\d+$", name):
-                continue
-            sectors_r, sectors_w = int(parts[5]), int(parts[9])
+        for name, bytes_r, bytes_w in _io_rows():
             was = self._io.get(name)
-            self._io[name] = (sectors_r, sectors_w)
+            self._io[name] = (bytes_r, bytes_w)
             if was and now > self._when:
                 gap = now - self._when
-                read += max(0, sectors_r - was[0]) * 512 / gap
-                write += max(0, sectors_w - was[1]) * 512 / gap
+                read += max(0, bytes_r - was[0]) / gap
+                write += max(0, bytes_w - was[1]) / gap
         return {"read_mb": round(read / 1e6, 1), "write_mb": round(write / 1e6, 1)}
 
     # ---- тяжёлые программы
@@ -264,32 +334,13 @@ class Load:
         now = time.monotonic()
         cores = os.cpu_count() or 1
         rows = []
-        fresh: dict[int, tuple[int, float]] = {}
-        for entry in PROC.iterdir():
-            if not entry.name.isdigit():
-                continue
-            pid = int(entry.name)
-            stat = _read(entry / "stat")
-            if not stat:
-                continue
-            # Имя в скобках может содержать пробелы и сами скобки: берём по последней.
-            close = stat.rfind(")")
-            if close < 0:
-                continue
-            name = stat[stat.find("(") + 1:close]
-            parts = stat[close + 2:].split()
-            if len(parts) < 22:
-                continue
-            try:
-                ticks = int(parts[11]) + int(parts[12])       # utime + stime
-                rss = int(parts[21]) * PAGE // (1024 * 1024)  # страницы → МБ
-            except (ValueError, IndexError):
-                continue
+        fresh: dict[int, tuple[float, float]] = {}
+        for pid, name, ticks, rss in _proc_rows():
             fresh[pid] = (ticks, now)
             was = self._procs.get(pid)
             share = 0.0
             if was and (gap := now - was[1]) > 0.2:
-                share = round(max(0.0, (ticks - was[0]) / CLOCK / gap / cores * 100), 1)
+                share = round(max(0.0, (ticks - was[0]) / gap / cores * 100), 1)
             rows.append({"pid": pid, "name": name, "cpu": share, "mem_mb": rss})
         self._procs = fresh
         rows.sort(key=lambda r: (-r["cpu"], -r["mem_mb"]))

@@ -163,6 +163,9 @@ def open_terminal(ident: str | None, cwd: str | None = None) -> None:
         args, wd = [_claude(), "attach", a["id"] if a else ident], (a or {}).get("cwd") or str(Path.home())
     else:
         args, wd = [_claude()], str(Path(cwd or Path.home()).expanduser())
+    if config.WINDOWS:
+        subprocess.Popen(args, cwd=wd, creationflags=subprocess.CREATE_NEW_CONSOLE)  # type: ignore[attr-defined]
+        return
     if term and term.endswith("kitty"):
         cmd = [term, "--detach", "--directory", wd, *args]
     elif term:

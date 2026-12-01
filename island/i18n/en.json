@@ -1204,5 +1204,9 @@
   "Подключение — в параметрах Windows": "Connecting happens in Windows Settings",
   "Устройства…": "Devices…",
   "Сети Wi‑Fi…": "Wi‑Fi networks…",
-  "Параметры Windows": "Windows Settings"
+  "Параметры Windows": "Windows Settings",
+  "В Windows нет голоса на этом языке": "Windows has no voice for this language",
+  "Ассистент пока молчит: Параметры → Время и язык → Речь → Добавить голоса": "The assistant stays silent for now: Settings → Time & language → Speech → Add voices",
+  "Голос, который стоит в Windows: сразу и без интернета": "The voice built into Windows: instant and offline",
+  "Хранится в «Диспетчере учётных данных» Windows, не в файлах": "Kept in Windows Credential Manager, not in files"
 }

@@ -10,6 +10,9 @@ Item {
     property int step: 0
     readonly property int last: 4
     // Шаг «Док и лоток» (3): по умолчанию — нет. На Windows шага нет: ни дока, ни лотка там нет (JD.dockOn, JD.trayOn).
+    // Точек столько, сколько шагов человек увидит: без дока шаг 3 пропускается.
+    readonly property int dots: last + (canDock ? 1 : 0)
+    readonly property int dot: !canDock && step > 2 ? step - 1 : step
     readonly property bool canDock: !JD.islandOnly && Qt.platform.os !== "windows"
     property bool wantDock: false
     property bool wantTray: false
@@ -458,22 +461,22 @@ Item {
             spacing: 10
             // Текущий шаг — капля поверх точек: голова уходит к следующей точке, хвост догоняет.
             Item {
-                implicitWidth: (wl.last + 1) * 13 - 6 + 12; implicitHeight: 7
+                implicitWidth: wl.dots * 13 - 6 + 12; implicitHeight: 7
                 Row {
                     x: 6; spacing: 6
                     Repeater {
-                        model: wl.last + 1
+                        model: wl.dots
                         Rectangle {
                             required property int index
                             width: 7; height: 7; radius: 3.5
-                            color: wl.step > index ? Qt.alpha(JD.accentBlue, 0.5) : JD.fill2
+                            color: wl.dot > index ? Qt.alpha(JD.accentBlue, 0.5) : JD.fill2
                             Behavior on color { enabled: JD.animOn; ColorAnimation { duration: JD.dur(400) } }
                         }
                     }
                 }
                 Rectangle {
                     id: drop
-                    property real head: 6 + wl.step * 13 + 3.5
+                    property real head: 6 + wl.dot * 13 + 3.5
                     property real tail: head
                     Behavior on head { enabled: JD.animOn; NumberAnimation { duration: JD.dur(220); easing.type: Easing.OutCubic } }
                     Behavior on tail { enabled: JD.animOn; NumberAnimation { duration: JD.dur(520); easing.type: Easing.OutBack; easing.overshoot: 1.6 } }

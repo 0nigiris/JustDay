@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -48,16 +50,11 @@ log = logging.getLogger("justday.daemon")
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 
-# Что настройки и меню просят показать в окне терминала. Только эти пять и только по имени: команду целиком
+# Что настройки и меню просят показать в окне терминала. Только эти четыре и только по имени: команду целиком
 # из сокета брать нельзя — им пользуется и мозг, и «открой терминал» тогда обходило бы его запреты.
 # (имя, команда, держать окно после конца)
 TERMINAL_JOBS = {
     "update": (["justday", "update"], True),
-    "voice_voices": (["justday", "voice", "eleven"], True),
-    "voice_key": (["sh", "-c", "echo 'Вставьте ключ ElevenLabs и нажмите Enter, затем Ctrl+D:'; justday voice key"], True),
-    # secret-tool сам спрашивает ключ, не показывая его: в историю оболочки и в конфиг он не попадает.
-    "fish_key": (["sh", "-c", "echo 'Вставьте ключ Fish Audio и нажмите Enter:'; "
-                              "secret-tool store --label 'JustDay: fish' service justday key fish && echo 'Сохранено'"], True),
     "setup_voice": ([str(SCRIPTS / "setup-voice.sh")], True),
     "logs": (["justday", "logs", "-f"], False),
     # Вход в Claude: браузер открывает сам claude, пароль вводится на сайте Anthropic, мы его не видим.
@@ -956,6 +953,8 @@ class CommandsMixin:
 
     async def _cmd_reload_settings(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """After `justday config set`: hot-apply what can be"""
+        config._KEYRING_CACHE.clear()
+        providers._SECRETS.clear()
         return {"ok": True, "restart_needed": self.reload_settings()}
 
     async def _cmd_approve(self, req: dict, writer: asyncio.StreamWriter) -> dict:
@@ -1119,11 +1118,26 @@ class CommandsMixin:
         job = TERMINAL_JOBS.get(str(req.get("what", "")))
         if not job:
             return {"ok": False, "error": f"нет такого действия: {req.get('what')}"}
+        if config.WINDOWS:
+            return self._terminal_run_windows(str(req["what"]))
         argv = desktop.terminal_command(*job)
         if not argv:
             return {"ok": False, "error": "не нашёл терминал: kitty, konsole, alacritty, foot, wezterm или xterm"}
         subprocess.Popen(desktop.detached(argv), start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True}
+
+    @staticmethod
+    def _terminal_run_windows(what: str) -> dict:
+        """На Windows терминала Linux нет, и кнопки «Журнал» и «Войти» молча ничего не делали."""
+        if what == "logs":
+            os.startfile(config.STATE_DIR / "daemon.log")  # type: ignore[attr-defined]
+            return {"ok": True}
+        exe = shutil.which("claude")
+        if what != "claude_login" or not exe:
+            return {"ok": False, "error": "на Windows этого пока нет"}
+        # Своя консоль нужна: claude просит вернуть туда код, если браузер его не передал сам.
+        subprocess.Popen(["cmd", "/k", exe, "auth", "login"], creationflags=subprocess.CREATE_NEW_CONSOLE)  # type: ignore[attr-defined]
         return {"ok": True}
 
     # «команда» → имя метода. Собирается из имён `_cmd_*` выше, чтобы список не приходилось вести руками.

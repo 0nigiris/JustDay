@@ -43,7 +43,8 @@ SECRETS_FILE = CONFIG_DIR / "secrets.env"
 # (он зовёт yt-dlp для ссылок YouTube) находили их так же, как на Linux.
 TOOLS_DIR = DATA_DIR / "tools"
 if WINDOWS:
-    os.environ["PATH"] = f"{TOOLS_DIR}{os.pathsep}{os.environ.get('PATH', '')}"
+    # ~/.local/bin: туда ставит claude.exe родной установщик Claude Code, а в PATH себя не вписывает.
+    os.environ["PATH"] = os.pathsep.join([str(TOOLS_DIR), os.environ.get("PATH", ""), str(HOME / ".local/bin")])
 
 
 def secret(name: str) -> str:
@@ -97,6 +98,10 @@ def _keyring_get(name: str) -> str:
         return _KEYRING_CACHE[name]
     if KEYRING_DEAD[0]:
         return ""
+    if WINDOWS:  # «Диспетчер учётных данных»; без этого ключ голоса сохранялся, но не находился
+        from . import providers
+
+        return providers.secret_get(_keyring_name(name))
     try:
         r = subprocess.run(["secret-tool", "lookup", "service", "justday", "key", _keyring_name(name)],
                            capture_output=True, text=True, timeout=5)
@@ -145,6 +150,11 @@ def set_secret(name: str, value: str) -> None:
     """Put a key into the desktop keyring (or drop it when value is empty), and out of secrets.env."""
     _KEYRING_CACHE.pop(name, None)
     base = ["service", "justday", "key", _keyring_name(name)]
+    if WINDOWS:
+        from . import providers
+
+        providers.secret_set(_keyring_name(name), value)
+        return _drop_from_file(name)
     try:
         if value:
             subprocess.run(["secret-tool", "store", "--label", f"JustDay: {_keyring_name(name)}", *base],

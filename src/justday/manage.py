@@ -148,7 +148,26 @@ def voices() -> dict:
                           "kind": meta.get("kind", ""), "builtin": builtin})
     return {"neural_installed": installed, "neural_running": state == "active", "neural_available": installed and state == "active",
             "neural": items, "silero": VOICES, "eleven_key": bool(config.secret("ELEVENLABS_API_KEY")),
-            "fish_key": bool(config.secret("FISH_API_KEY"))}
+            "fish_key": bool(config.secret("FISH_API_KEY")), "windows_voice": _windows_voice()}
+
+
+def _windows_voice() -> bool:
+    """Есть ли в Windows голос на языке ассистента. Без него SAPI молчит без единой ошибки, и человек на
+    английской Windows видел бы ответ в островке и думал, что звук сломан."""
+    if not config.WINDOWS:
+        return True
+    import winreg
+
+    want = "419" if config.load()["user"].get("language", "ru") == "ru" else "409"
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Speech\Voices\Tokens") as root:
+            for i in range(winreg.QueryInfoKey(root)[0]):
+                with winreg.OpenKey(root, winreg.EnumKey(root, i) + r"\Attributes") as k:
+                    if want in winreg.QueryValueEx(k, "Language")[0].split(";"):
+                        return True
+    except OSError:
+        pass
+    return False
 
 
 RELEASES = "https://api.github.com/repos/0nigiris/JustDay/releases/latest"

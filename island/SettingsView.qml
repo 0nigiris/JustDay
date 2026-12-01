@@ -901,6 +901,24 @@ Item {
         onActiveFocusChanged: if (!activeFocus) commit()
     }
 
+    // Ключ сервиса: поле и «Сохранить». В связку ключей, мимо конфига и командной строки.
+    component SecretField: RowLayout {
+        id: sf
+        property string secret: ""
+        property bool has: false
+        property bool restarts: false
+        spacing: 8
+        Field { id: sfText; echoMode: TextInput.Password; placeholderText: sf.has ? "••••••••" : JD.tr("вставьте ключ"); implicitWidth: 220 }
+        Btn {
+            text: JD.tr("Сохранить")
+            primary: true
+            enabled: !!sfText.text
+            onClicked: win.run(["secret", "set", sf.secret, "--stdin"],
+                               () => { sfText.text = ""; win.notify(JD.tr("Ключ сохранён")); if (sf.restarts) win.restartNeeded = true; win.reload() },
+                               { JUSTDAY_SECRET: sfText.text })
+        }
+    }
+
     component Choice: ComboBox {
         id: cb
         property string key: ""
@@ -2150,6 +2168,8 @@ Item {
             property bool neuralInstalled: win.d.voices ? win.d.voices.neural_installed : false
             Timer { id: reloadLater; interval: 4000; onTriggered: win.reload() }
             property string sampleText: ""
+            property var elevenList: []
+            readonly property bool isWin: Qt.platform.os === "windows"
             property bool recording: false
             property bool designing: false
 
@@ -2161,13 +2181,22 @@ Item {
                             : vp.engine === "chatterbox" ? JD.tr("Chatterbox: живее Silero; когда видеокарта занята, говорит Silero")
                             : vp.engine === "elevenlabs" ? JD.tr("ElevenLabs: лучший голос, но текст ответов уходит на их серверы")
                             : vp.engine === "fish" ? JD.tr("Fish Audio: дешевле ElevenLabs, есть бесплатный лимит; текст ответов уходит на их серверы")
+                            : vp.engine === "silero" && vp.isWin ? JD.tr("Голос, который стоит в Windows: сразу и без интернета")
                             : vp.engine === "silero" ? JD.tr("Silero: быстрый, звучит роботизированно") : JD.tr("Без голоса, только остров")
                     Segmented {
-                        options: [{ value: "qwen", label: JD.tr("Нейросетевой") }, { value: "chatterbox", label: "Chatterbox" },
+                        // На Windows нейроголосов на своей видеокарте нет, а «silero» там — голос самой Windows.
+                        options: vp.isWin ? [{ value: "silero", label: "Windows" }, { value: "elevenlabs", label: "ElevenLabs" }, { value: "fish", label: "Fish" }, { value: "none", label: JD.tr("Выкл") }]
+                               : [{ value: "qwen", label: JD.tr("Нейросетевой") }, { value: "chatterbox", label: "Chatterbox" },
                                   { value: "elevenlabs", label: "ElevenLabs" }, { value: "fish", label: "Fish" }, { value: "silero", label: "Silero" }, { value: "none", label: JD.tr("Выкл") }]
                         current: vp.engine
                         onPicked: v => { win.set("tts.engine", v); vp.engine = v }
                     }
+                }
+                Row {
+                    visible: vp.isWin && vp.engine === "silero" && !!win.d.voices && win.d.voices.windows_voice === false
+                    title: JD.tr("В Windows нет голоса на этом языке")
+                    subtitle: JD.tr("Ассистент пока молчит: Параметры → Время и язык → Речь → Добавить голоса")
+                    Btn { text: JD.tr("Открыть"); primary: true; onClicked: JD.openExternal("ms-settings:speech") }
                 }
                 Row {
                     title: JD.tr("Громкость голоса")
@@ -2201,33 +2230,33 @@ Item {
                     visible: vp.engine === "elevenlabs"
                     title: win.d.voices && win.d.voices.eleven_key ? JD.tr("Ключ ElevenLabs сохранён") : JD.tr("Нужен ключ ElevenLabs")
                     subtitle: JD.tr("Хранится в связке ключей рабочего стола; в конфиг и в git не попадает")
-                    Btn {
-                        text: JD.tr("Ввести ключ")
-                        primary: !(win.d.voices && win.d.voices.eleven_key)
-                        onClicked: JD.send({ cmd: "terminal_run", what: "voice_key" })
-                    }
+                    SecretField { secret: "elevenlabs"; has: !!(win.d.voices && win.d.voices.eleven_key) }
                 }
                 Row {
                     visible: vp.engine === "elevenlabs"
                     title: JD.tr("Голос ElevenLabs")
                     subtitle: JD.tr("Идентификатор голоса с вашего аккаунта")
-                    Field { key: "tts.eleven_voice"; placeholderText: "JBFqnCBsd6RMkjVDRZzb" }
+                    RowLayout {
+                        spacing: 8
+                        Choice {
+                            visible: vp.elevenList.length > 0
+                            options: vp.elevenList.map(v => ({ value: v.id, label: v.name }))
+                            key: "tts.eleven_voice"
+                        }
+                        Field { visible: vp.elevenList.length === 0; key: "tts.eleven_voice"; placeholderText: "JBFqnCBsd6RMkjVDRZzb" }
+                    }
                 }
                 Row {
                     visible: vp.engine === "elevenlabs"
                     title: JD.tr("Какие голоса доступны")
                     subtitle: JD.tr("Список с вашего аккаунта, с идентификаторами")
-                    Btn { text: JD.tr("Показать"); onClicked: JD.send({ cmd: "terminal_run", what: "voice_voices" }) }
+                    Btn { text: JD.tr("Показать"); onClicked: win.run(["voice", "eleven"], r => { if (r && r.ok) vp.elevenList = r.voices; else win.notify(r && r.error || JD.tr("Не получилось")) }) }
                 }
                 Row {
                     visible: vp.engine === "fish"
                     title: win.d.voices && win.d.voices.fish_key ? JD.tr("Ключ Fish Audio сохранён") : JD.tr("Нужен ключ Fish Audio")
                     subtitle: JD.tr("fish.audio → API Keys. Ключ ляжет в связку ключей рабочего стола, в конфиг и в git не попадает")
-                    Btn {
-                        text: JD.tr("Ввести ключ")
-                        primary: !(win.d.voices && win.d.voices.fish_key)
-                        onClicked: JD.send({ cmd: "terminal_run", what: "fish_key" })
-                    }
+                    SecretField { secret: "fish"; has: !!(win.d.voices && win.d.voices.fish_key) }
                 }
                 Row {
                     visible: vp.engine === "fish"
@@ -2262,7 +2291,7 @@ Item {
                     }
                 }
                 Row {
-                    visible: vp.engine === "silero"
+                    visible: vp.engine === "silero" && !vp.isWin
                     title: JD.tr("Голос Silero")
                     Choice { key: "tts.speaker"; options: (win.d.voices ? win.d.voices.silero : []).map(v => ({ value: v.id, label: v.name + " · " + v.kind })) }
                 }
@@ -2741,21 +2770,8 @@ Item {
                 Row {
                     visible: !!mp.info.needs_key
                     title: JD.tr("API-ключ")
-                    subtitle: mp.info.has_key ? JD.tr("Ключ сохранён в связке ключей") : JD.tr("Хранится в KWallet / GNOME Keyring, не в файлах")
-                    RowLayout {
-                        spacing: 8
-                        Field { id: keyField; echoMode: TextInput.Password; placeholderText: mp.info.has_key ? "••••••••" : JD.tr("вставьте ключ"); implicitWidth: 220 }
-                        Btn {
-                            text: JD.tr("Сохранить")
-                            primary: true
-                            enabled: !!keyField.text
-                            onClicked: {
-                                const secretName = mp.provider
-                                win.run(["secret", "set", secretName, "--stdin"], () => { keyField.text = ""; win.notify(JD.tr("Ключ сохранён")); win.restartNeeded = true; win.reload() },
-                                        { JUSTDAY_SECRET: keyField.text })
-                            }
-                        }
-                    }
+                    subtitle: mp.info.has_key ? JD.tr("Ключ сохранён в связке ключей") : (Qt.platform.os === "windows" ? JD.tr("Хранится в «Диспетчере учётных данных» Windows, не в файлах") : JD.tr("Хранится в KWallet / GNOME Keyring, не в файлах"))
+                    SecretField { secret: mp.provider; has: !!mp.info.has_key; restarts: true }
                 }
                 Row {
                     // 17.1: чужому человеку (и на Windows) вход в Claude нужен первым делом, а `claude auth login`
