@@ -163,7 +163,7 @@ class TTS:
             try:
                 self._silero()
             except ImportError:   # часть «voice» не установлена — говорить будет espeak-ng
-                log.warning("нейросетевой голос не установлен, отвечаю голосом espeak-ng "
+                log.warning("нейросетевой голос не установлен, отвечаю запасным голосом "
                             "(доставить: justday parts add voice)")
 
     def path_exists(self) -> bool:
@@ -436,7 +436,7 @@ class TTS:
                 return timestretch(pcm, self.speed, self.rate)
             except ImportError:   # часть «voice» не установлена: спрашивать об этом каждую фразу незачем
                 self._silero_gone = True
-                log.warning("нейросетевого голоса нет, говорю espeak-ng (justday parts add voice)")
+                log.warning("нейросетевого голоса нет, говорю запасным (justday parts add voice)")
             except Exception:
                 log.exception("silero failed on %r, using espeak", sentence)
         if engine == "none":

@@ -92,7 +92,7 @@ def t_tts(text: str = "Все системы в норме."):  # «сэр» о�
         return f"выключен — молчит по выбору (вернуть: justday config set tts.engine {tts.cfg.get('previous_engine') or 'silero'})"
     pcm = tts.synth(normalize(text))
     asyncio.run(audio.Player(config.load()["audio"]["output"]).play(pcm, tts.rate))
-    fell_back = " (нейросетевого голоса нет, звучит espeak-ng — justday parts add voice)" \
+    fell_back = f" (нейросетевого голоса нет, звучит {'голос Windows' if config.WINDOWS else 'espeak-ng'} — justday parts add voice)" \
         if tts.cfg["engine"] == "silero" and not parts.have("voice") else ""
     return f"engine={tts.cfg['engine']} speaker={tts.cfg['speaker']} {len(pcm) / tts.rate:.1f}s audio{fell_back}"
 
@@ -135,6 +135,8 @@ def t_stt():
 
 
 def t_llm():
+    if not shutil.which("claude"):
+        return "Claude Code не ставили"
     out = subprocess.run([shutil.which("claude") or "claude", "-p", "Ответь одним словом: работаю", "--model",
                           config.load()["brain"]["model"], "--output-format", "json", "--no-session-persistence"],
                          capture_output=True, text=True, timeout=120, cwd=str(config.STATE_DIR))
@@ -145,6 +147,8 @@ def t_llm():
 
 
 def t_mcp():
+    if not shutil.which("claude"):
+        return "Claude Code не ставили"
     out = subprocess.run([shutil.which("claude") or "claude", "-p", "ok", "--model", "haiku", "--output-format",
                           "stream-json", "--verbose", "--no-session-persistence", "--chrome",
                           "--plugin-dir", str(config.REPO_DIR / "plugin"), "--max-budget-usd", "0.05"],

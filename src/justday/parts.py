@@ -39,7 +39,7 @@ PARTS: dict[str, Part] = {
     "voice": Part(
         "voice", "torch", "~750 МБ",
         "нейросетевой голос Silero — тот, которым ассистент отвечает по умолчанию",
-        "говорит espeak-ng: разборчиво, но по-роботски",
+        "говорит голос Windows" if config.WINDOWS else "говорит espeak-ng: разборчиво, но по-роботски",
     ),
     "shell": Part(
         "shell", "textual", "~10 МБ",
