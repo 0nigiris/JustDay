@@ -47,7 +47,18 @@ QtObject {
         y: pw._s.y + (pw.anchors.top ? pw.margins.top
                       : pw.anchors.bottom ? pw._s.height - height - pw.margins.bottom
                       : (pw._s.height - height) / 2)
-        onVisibleChanged: if (visible && pw.WlrLayershell.keyboardFocus === WlrKeyboardFocus.Exclusive) requestActivate()
+        onVisibleChanged: pw._grab()
+    }
+
+    // visibleChanged приходит раньше, чем у окна появляется настоящее окно Windows: при самом первом
+    // показе просить клавиатуру ещё не у кого, и набранное в Spotlight уходило в прежнюю программу (1 дек.).
+    readonly property bool _exclusive: WlrLayershell.keyboardFocus === WlrKeyboardFocus.Exclusive
+    on_ExclusiveChanged: _grab()
+    function _grab() { if (w.visible && _exclusive) { _grabTick.left = 10; _grabTick.restart() } else _grabTick.stop() }
+    property Timer _grabTick: Timer {
+        property int left: 0
+        interval: 50; repeat: true; triggeredOnStart: true
+        onTriggered: if (w.active || --left < 0) stop(); else w.requestActivate()
     }
 
     // Маска: щелчки проходят сквозь окно везде, кроме описанных областей (на Windows — через setMask).

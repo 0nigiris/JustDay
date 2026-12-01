@@ -102,7 +102,8 @@ def gpu() -> bool:
 
 def suggested() -> list[str]:
     """Что имеет смысл поставить на этой машине: речь и голос, а CUDA — только с видеокартой NVIDIA."""
-    return ["speech", "voice"] + (["cuda"] if gpu() else [])
+    # На Windows части короче: совет «justday parts add voice» вёл там в никуда.
+    return [n for n in ["speech", "voice"] + (["cuda"] if gpu() else []) if n in PARTS]
 
 
 def missing_note(name: str) -> str:
