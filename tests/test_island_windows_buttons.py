@@ -139,3 +139,63 @@ os._exit(1 if bad else 0)
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
                        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONIOENCODING": "utf-8"})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_commands_from_the_island_reach_jarvis_over_tcp(tmp_path, monkeypatch):
+    """Ни одна кнопка на Windows не доходила до Джарвиса (1 дек., в ВМ): имя из знакомства не сохранялось,
+    карточек ключей не было. Сокет команды живёт через createObject, и подписка на «соединён» терялась;
+    заодно русские буквы, разрезанные границей пакета, превращались в «�»."""
+    import subprocess
+    import textwrap
+
+    script = textwrap.dedent('''
+        import os, sys, importlib.util
+        spec = importlib.util.spec_from_file_location("jd_host", sys.argv[1]); h = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(h)
+        from PySide6.QtCore import QTimer, QUrl
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtNetwork import QHostAddress, QTcpServer
+        from PySide6.QtQml import QQmlComponent, QQmlEngine
+        app = QGuiApplication([])
+        srv = QTcpServer(); srv.listen(QHostAddress.SpecialAddress.LocalHost, 0)
+        conns = []
+        def come():
+            c = srv.nextPendingConnection(); conns.append(c)
+            def got():
+                data = bytes(c.readAll()).decode()
+                if "ping" not in data: return
+                word = "ответ\\n".encode()
+                c.write(word[:3]); c.flush()
+                QTimer.singleShot(200, lambda: (c.write(word[3:]), c.flush()))
+            c.readyRead.connect(got)
+        srv.newConnection.connect(come)
+        eng = QQmlEngine(); comp = QQmlComponent(eng)
+        comp.setData(b"""
+            import QtQuick
+            import Quickshell.Io
+            QtObject {
+                id: r
+                property string got: ""
+                property Component c: Component { Socket {
+                    property string payload
+                    path: "tcp:PORT"
+                    parser: SplitParser { onRead: line => { r.got = line; destroy() } }
+                    onConnectedChanged: if (connected) { write(payload + "\\\\n"); flush() }
+                    Component.onCompleted: connected = true
+                } }
+                property Timer t: Timer { interval: 50; running: true; onTriggered: { r.c.createObject(r, { payload: "ping" }); gc() } }
+            }""".replace(b"PORT", str(srv.serverPort()).encode()), QUrl("file:///x.qml"))
+        o = comp.create()
+        assert o, comp.errorString()
+        def check():
+            if o.property("got"): print(o.property("got")); sys.stdout.flush(); os._exit(0)
+        w = QTimer(); w.timeout.connect(check); w.start(50)
+        QTimer.singleShot(5000, lambda: os._exit(3))
+        app.exec()
+    ''')
+    f = tmp_path / "t.py"
+    f.write_text(script, encoding="utf-8")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8", JUSTDAY_TOKEN_FILE=str(tmp_path / "no"))
+    r = subprocess.run([sys.executable, str(f), str(Path(__file__).parent.parent / "island" / "host.py")],
+                       env=env, capture_output=True, timeout=60, encoding="utf-8")
+    assert r.returncode == 0 and r.stdout.strip() == "ответ", r.stdout + r.stderr

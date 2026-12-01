@@ -54,7 +54,7 @@ class BackgroundMixin:
         cmd = (["powershell", "-NoProfile", "-Command", "Get-Clipboard"] if config.WINDOWS  # wl-paste там нет
                else ["wl-paste", "--no-newline", "--type", "text"])
         got = await asyncio.to_thread(subprocess.run, cmd,
-                                      capture_output=True, text=True, timeout=3)
+                                      capture_output=True, text=True, errors="replace", timeout=10)
         link = (got.stdout or "").strip()[:500] if got.returncode == 0 else ""
         if not media.parse_youtube(link):
             return t("В буфере нет ссылки на YouTube.")

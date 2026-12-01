@@ -10,9 +10,11 @@ QML под другой хозяин — месяц работы и два ра�
 """
 from __future__ import annotations
 
+import codecs
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -56,7 +58,7 @@ if getattr(sys, "frozen", False) and len(sys.argv) > 1 and not sys.argv[1].start
             _s.flush()
     os._exit(_code)
 
-from PySide6.QtCore import Property, QFileSystemWatcher, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QFileSystemWatcher, QLockFile, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, QTimer, QUrl, Signal, Slot, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication, QIcon, QImage, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalSocket, QTcpSocket
 from PySide6.QtQml import QJSValue, QmlAttached, QmlElement, QmlSingleton, QQmlApplicationEngine, qmlRegisterSingletonType, qmlRegisterType
@@ -67,6 +69,11 @@ if getattr(sys, "_MEIPASS", None):
     HERE = HERE / "island"
 QS = HERE / "qs"
 ROOT = HERE  # папка, из которой грузится QML (см. _stage)
+
+
+def _utf8():
+    """Расшифровщик потока: русская буква, разрезанная границей пакета, ждёт своей второй половины."""
+    return codecs.getincrementaldecoder("utf-8")("replace").decode
 
 
 def _list(v) -> list:
@@ -336,8 +343,10 @@ class Process(QObject):
         for s in (self._out, self._err):
             if s is not None:
                 s.reset()
-        p.readyReadStandardOutput.connect(lambda: self._out and self._out.feed(bytes(p.readAllStandardOutput()).decode(errors="replace")))
-        p.readyReadStandardError.connect(lambda: self._err and self._err.feed(bytes(p.readAllStandardError()).decode(errors="replace")))
+        out, err = _utf8(), _utf8()
+        self._dec = out  # остаток вывода дочитывает _done тем же расшифровщиком
+        p.readyReadStandardOutput.connect(lambda: self._out and self._out.feed(out(bytes(p.readAllStandardOutput()))))
+        p.readyReadStandardError.connect(lambda: self._err and self._err.feed(err(bytes(p.readAllStandardError()))))
         # Лямбда, а не self._done: у объекта, созданного из QML через createObject, PySide молча терял
         # подключение к методу — процесс кончался, а onExited не приходил, и настройки «не отвечали».
         p.finished.connect(lambda code, status: self._done(code, status))
@@ -350,7 +359,7 @@ class Process(QObject):
         p, self._p = self._p, None
         if p:
             if self._out is not None:
-                self._out.feed(bytes(p.readAllStandardOutput()).decode(errors="replace"))
+                self._out.feed(self._dec(bytes(p.readAllStandardOutput())))
             p.deleteLater()
         for s in (self._out, self._err):
             if s is not None:
@@ -413,7 +422,7 @@ class FileView(QObject):
     @Slot()
     def reload(self) -> None:
         try:
-            self._text = Path(self._path).read_text(encoding="utf-8")
+            self._text = Path(self._path).read_text(encoding="utf-8", errors="replace")
             self.loaded.emit()
         except OSError:
             self._text = ""
@@ -472,10 +481,13 @@ class Socket(QObject):
         tcp = self._path.startswith("tcp:")
         s = QTcpSocket(self) if tcp else QLocalSocket(self)
         self._s = s
-        s.connected.connect(self._on_up)
-        s.disconnected.connect(self._gone)
+        # Лямбды, а не методы: у объекта из createObject PySide теряет подключение к методу (см. Process).
+        # По TCP связь приходит позже, и ни одна кнопка островка на Windows не доходила до Джарвиса.
+        s.connected.connect(lambda: self._on_up())
+        s.disconnected.connect(lambda: self._gone())
         s.errorOccurred.connect(lambda *_: (self.error.emit(), self._gone()))
-        s.readyRead.connect(lambda: self._parser and self._parser.feed(bytes(s.readAll()).decode(errors="replace")))
+        dec = _utf8()
+        s.readyRead.connect(lambda: self._parser and self._parser.feed(dec(bytes(s.readAll()))))
         # Подключаться после подписки на сигналы: локальный сокет соединяется прямо внутри вызова,
         # и сигнал «соединён» иначе пролетает мимо.
         if tcp:
@@ -777,14 +789,48 @@ def _wake_jarvis() -> None:
     except OSError:
         pass
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    state = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "JustDay" / "state"
-    state.mkdir(parents=True, exist_ok=True)
-    with open(state / "daemon.log", "ab") as log:  # окна у демона нет: журнал — единственное, что расскажет о беде
+    with open(_state() / "daemon.log", "ab") as log:  # окна у демона нет: журнал — единственное, что расскажет о беде
         subprocess.Popen([sys.executable, "daemon"], creationflags=flags, close_fds=True,
                          stdin=subprocess.DEVNULL, stdout=log, stderr=log)
 
 
+def _state() -> Path:
+    d = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "JustDay" / "state"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _log_to_file() -> None:
+    """Журнал островка: у оконного exe нет stderr, и каждая ошибка QML на Windows пропадала молча."""
+    path = _state() / "island.log"
+    if path.exists() and path.stat().st_size > 1_000_000:
+        path.replace(path.with_suffix(".old.log"))
+    log = open(path, "a", encoding="utf-8", errors="replace", buffering=1)  # noqa: SIM115 — живёт до выхода
+    sys.stdout = sys.stderr = log
+    print(time.strftime("── %Y-%m-%d %H:%M:%S островок запущен"), file=log)
+    qInstallMessageHandler(lambda _t, _c, msg: print(time.strftime("%H:%M:%S"), msg, file=log))
+
+
+def _already_running() -> bool:
+    """Второй щелчок по ярлыку рисовал второй островок поверх первого. Теперь он открывает Spotlight у первого."""
+    global _lock
+    _lock = QLockFile(str(_state() / "island.lock"))
+    _lock.setStaleLockTime(0)  # устаревший — только тот, чей процесс умер
+    if _lock.tryLock(100):
+        return False
+    import subprocess
+
+    subprocess.Popen([sys.executable, "tools", "apps"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, creationflags=0x08000000)
+    return True
+
+
 def main() -> int:
+    if sys.platform == "win32" and not os.environ.get("JUSTDAY_SHOT"):
+        if getattr(sys, "frozen", False):
+            _log_to_file()
+        if _already_running():
+            return 0
     if sys.platform == "win32":
         # На Windows нет unix-сокета: демон слушает TCP на 127.0.0.1 (docs/WINDOWS.md).
         os.environ.setdefault("JUSTDAY_SOCKET", "tcp:47615")
