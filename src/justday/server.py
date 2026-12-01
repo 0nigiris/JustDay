@@ -186,6 +186,16 @@ def here() -> bool | None:
     «Сидит» — трогал мышь или клавиатуру последние 60 секунд. Видео, которое не даёт экрану
     погаснуть, тут не в счёт нарочно: уйдя спать с включённым фильмом, он ждёт, что фильм встанет.
     """
+    if config.WINDOWS:  # отметку присутствия там никто не пишет: шаги «когда меня нет» не шли никогда
+        import ctypes
+
+        class _Last(ctypes.Structure):
+            _fields_ = [("size", ctypes.c_uint), ("at", ctypes.c_uint)]
+
+        li = _Last(ctypes.sizeof(_Last))
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
+            return None
+        return ((ctypes.windll.kernel32.GetTickCount() - li.at) & 0xFFFFFFFF) < 60_000
     try:
         got = json.loads(PRESENCE.read_text(encoding="utf-8"))
         if time.time() - float(got["at"]) > PRESENCE_STALE:
@@ -255,6 +265,11 @@ def coffee(on: bool) -> None:
     Службы systemd, а не наши дети: демон перезапускается, а экран из-за этого гаснуть не должен.
     Включённость живёт в настройке desktop.coffee, и демон заводит службы заново после загрузки.
     """
+    if config.WINDOWS:
+        import ctypes
+        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000003 if on else 0x80000000)
+        return
     for unit, cmd in COFFEE_UNITS.items():
         if not on:
             _run("systemctl", "--user", "stop", f"{unit}.service")

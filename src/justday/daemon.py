@@ -804,7 +804,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             spawn(self._reconnect_brain())
         self.stt.vocabulary = island.vocabulary(new)
         if new["desktop"].get("coffee") != old["desktop"].get("coffee"):
-            spawn(asyncio.to_thread(server_mod.coffee, bool(new["desktop"].get("coffee"))))
+            self._coffee(bool(new["desktop"].get("coffee")))
         # Имя будится без перезапуска (ниже): wake_names не повод пересобирать детектор
         sans = lambda c: {k: v for k, v in c["wakeword"].items() if k != "wake_names"}  # noqa: E731
         restart += [s for s in ("brain", "stt", "local_llm") if new[s] != old[s]]
@@ -1098,6 +1098,13 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             self._focus_sent = cur
             self.publish(focus=cur)
 
+    @staticmethod
+    def _coffee(on: bool) -> None:
+        if config.WINDOWS:  # просьба не гасить экран живёт у потока, который её подал: только цикл, не to_thread
+            server_mod.coffee(on)
+        else:
+            spawn(asyncio.to_thread(server_mod.coffee, on))
+
     async def _reconnect_brain(self) -> None:
         while self.brain.busy:
             await asyncio.sleep(1)
@@ -1275,8 +1282,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                 self.publish(dock=last)
         if linux:
             spawn(_warm_dock())
-        if linux and self.cfg["desktop"].get("coffee"):  # службы «кофе» не переживают перезагрузку, настройка — да
-            spawn(asyncio.to_thread(server_mod.coffee, True))
+        if self.cfg["desktop"].get("coffee"):  # службы «кофе» не переживают перезагрузку, настройка — да
+            self._coffee(True)
         # Остров — единственное место для уведомлений, если так попросили.
         want_popups = bool(self.cfg["island"].get("system_popups", False))
         if linux and notifications.system_popups().get("popups") != want_popups:

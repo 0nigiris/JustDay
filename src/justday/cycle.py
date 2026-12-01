@@ -99,12 +99,24 @@ def next_due(cfg: dict, here: bool | None, now: float | None = None) -> dict | N
 
 
 def running() -> bool:
+    if config.WINDOWS:  # службы нет — занятость видна по замку, который шаг держит до конца
+        DIR.mkdir(parents=True, exist_ok=True)
+        with open(DIR / "run.lock", "a") as f:
+            try:
+                config.lock(f, wait=False)
+            except BlockingIOError:
+                return True
+        return False
     return subprocess.run(["systemctl", "--user", "is-active", "--quiet", f"{UNIT}.service"],
                           capture_output=True).returncode == 0
 
 
 def launch(name: str) -> bool:
     """Отдать шаг отдельной службе и сразу вернуться. False — служба уже занята или systemd-run нет."""
+    if config.WINDOWS:  # systemd там нет, и шаги не запускались вовсе; DETACHED_PROCESS переживает рестарт демона
+        me = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "justday.cli"]
+        subprocess.Popen([*me, "cycle", "run", name], creationflags=0x00000008 | 0x00000200)
+        return True
     if not shutil.which("systemd-run"):
         return False
     subprocess.run(["systemctl", "--user", "reset-failed", f"{UNIT}.service"], capture_output=True)
@@ -142,7 +154,7 @@ def _run_step(step: dict) -> int:
     t0 = time.time()
     try:
         # `justday` в шаге — тот же, что запустил цикл, даже если ~/.local/bin нет в PATH службы
-        env = {**os.environ, "PATH": f"{os.path.dirname(sys.executable)}:{os.environ.get('PATH', '')}"}
+        env = {**os.environ, "PATH": f"{os.path.dirname(sys.executable)}{os.pathsep}{os.environ.get('PATH', '')}"}
         p = subprocess.run(step["run"], shell=True, capture_output=True, text=True, timeout=TIMEOUT,
                            stdin=subprocess.DEVNULL, env=env)
         code, out = p.returncode, (p.stdout + p.stderr).strip()

@@ -124,6 +124,9 @@ Item {
         flashAnim.restart()
     }
 
+    readonly property bool onWin: Qt.platform.os === "windows"
+    // Без Claude Code мозг на Windows — бесплатные модели (freellm), и половина страниц про подписку ни о чём.
+    readonly property bool noClaude: onWin && !(d.about && d.about.claude)
     function get(path) {
         return path.split(".").reduce((o, k) => (o === undefined || o === null) ? undefined : o[k], d.config)
     }
@@ -496,6 +499,7 @@ Item {
                 z: 9
                 anchors { top: parent.top; left: parent.left; right: parent.right }
                 height: 64
+                topRightRadius: 30
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: JD.ink }
                     GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.85) }
@@ -1120,8 +1124,8 @@ Item {
                 Row {
                     title: JD.tr("Просьбы")
                     subtitle: win.get("audio.microphone") === false
-                        ? JD.tr("Только с клавиатуры: ") + ((win.d.hotkeys && win.d.hotkeys.type) || "Meta+K") + JD.tr(" открывает поле ввода. Микрофон не используется, распознавание речи не загружается")
-                        : JD.tr("Голосом и текстом. Текст: ") + ((win.d.hotkeys && win.d.hotkeys.type) || "Meta+K") + JD.tr(" или клик по острову")
+                        ? JD.tr("Только с клавиатуры: ") + ((win.d.hotkeys && win.d.hotkeys.type) || (win.onWin ? "Alt+Space" : "Meta+K")) + JD.tr(" открывает поле ввода. Микрофон не используется, распознавание речи не загружается")
+                        : JD.tr("Голосом и текстом. Текст: ") + ((win.d.hotkeys && win.d.hotkeys.type) || (win.onWin ? "Alt+Space" : "Meta+K")) + JD.tr(" или клик по острову")
                     Segmented {
                         options: [{ value: true, label: JD.tr("Голос и текст") }, { value: false, label: JD.tr("Только текст") }]
                         current: win.get("audio.microphone") !== false
@@ -1142,6 +1146,7 @@ Item {
                     }
                 }
                 Row {
+                    visible: !win.onWin
                     title: JD.tr("Спрашивать перед выключением")
                     subtitle: JD.tr("Этот компьютер — ещё и сервер: телефон им управляет и будит его. KDE покажет причину в окне выхода")
                     Toggle {
@@ -1416,7 +1421,7 @@ Item {
                 }
                 Row {
                     title: JD.tr("Маскот")
-                    subtitle: JD.tr("Живое существо слева в полосе. Свои скины кладутся в ~/.local/share/justday/mascots")
+                    subtitle: win.onWin ? JD.tr("Живое существо слева в полосе") : JD.tr("Живое существо слева в полосе. Свои скины кладутся в ~/.local/share/justday/mascots")
                     Choice {
                         key: "island.mascot"
                         options: [{ value: "", label: JD.tr("Свой, нарисованный кодом") }].concat(
@@ -1430,7 +1435,7 @@ Item {
                 }
                 Row {
                     title: JD.tr("Значок состояния")
-                    subtitle: JD.tr("Слушаю, думаю, ищу. Свой — файл QML в ~/.config/justday/orbs/")
+                    subtitle: win.onWin ? JD.tr("Слушаю, думаю, ищу") : JD.tr("Слушаю, думаю, ищу. Свой — файл QML в ~/.config/justday/orbs/")
                     Segmented {
                         options: [{ value: "dots", label: JD.tr("Точки") }, { value: "ring", label: JD.tr("Шарик Джарвиса") }]
                                  .concat(Array.from({ length: ownOrbs.count }, (_, i) => ({ value: String(ownOrbs.get(i, "fileBaseName")), label: String(ownOrbs.get(i, "fileBaseName")) })))
@@ -1448,7 +1453,7 @@ Item {
                 Row { title: JD.tr("Появляться при наведении"); subtitle: JD.tr("Подведите курсор к верхнему краю экрана по центру"); Toggle { checked: win.get("island.hover_reveal") !== false; onToggled: v => win.set("island.hover_reveal", v) } }
                 Row {
                     title: JD.tr("Размер всего")
-                    subtitle: JD.tr("Остров, док, лоток и меню разом. Вступает в силу после перезапуска острова (кнопка ниже или Meta+Ctrl+R)")
+                    subtitle: win.onWin ? JD.tr("Остров и меню разом. Вступает в силу после перезапуска острова (кнопка ниже)") : JD.tr("Остров, док, лоток и меню разом. Вступает в силу после перезапуска острова (кнопка ниже или Meta+Ctrl+R)")
                     SSlider { key: "island.ui_scale"; from: 70; to: 170; step: 5; decimals: 0; unit: "%" }
                 }
                 Row {
@@ -1469,16 +1474,17 @@ Item {
                 }
                 Row {
                     title: JD.tr("Где открывается меню приложений")
-                    subtitle: JD.tr("Клавиша Windows; по умолчанию — из того самого значка, на который нажали")
+                    subtitle: win.onWin ? "" : JD.tr("Клавиша Windows; по умолчанию — из того самого значка, на который нажали")
                     Choice {
                         key: "island.menu_position"
-                        options: [{ value: "dock", label: JD.tr("Из значка в доке") },
+                        options: [{ value: "dock", label: win.onWin ? JD.tr("Как обычно") : JD.tr("Из значка в доке") },
                                  { value: "top-left", label: JD.tr("Сверху слева") }, { value: "top-center", label: JD.tr("Сверху по центру") },
                                  { value: "top-right", label: JD.tr("Сверху справа") }, { value: "bottom-left", label: JD.tr("Снизу слева") },
                                  { value: "bottom-center", label: JD.tr("Снизу по центру") }, { value: "bottom-right", label: JD.tr("Снизу справа") }]
                     }
                 }
                 Row {
+                    visible: !win.onWin
                     title: JD.tr("Что открывает «Пуск» и Meta")
                     subtitle: JD.tr("Меню — программы по разделам и кнопки питания. Поиск — быстрая строка. Поиск всегда на Alt+Space")
                     Choice {
@@ -1502,7 +1508,7 @@ Item {
                     }
                 }
             }
-            Note { text: JD.tr("Все изменения применяются сразу. Погода и события — в разделе «Виджеты». Видео на острове тянется за правый нижний уголок, размер запоминается. Плеер и видео не забирают экран: мимо них можно нажимать на панель и окна. Открыть меню клавишей: команда <tt>qs -p ~/JustDay/island ipc call island toggle</tt> в Системных настройках → Комбинации клавиш.") }
+            Note { visible: !win.onWin; text: JD.tr("Все изменения применяются сразу. Погода и события — в разделе «Виджеты». Видео на острове тянется за правый нижний уголок, размер запоминается. Плеер и видео не забирают экран: мимо них можно нажимать на панель и окна. Открыть меню клавишей: команда <tt>qs -p ~/JustDay/island ipc call island toggle</tt> в Системных настройках → Комбинации клавиш.") }
         }
     }
 
@@ -1515,7 +1521,7 @@ Item {
             GroupTitle { text: JD.tr("Верхняя панель") }
             Group {
                 Row { title: JD.tr("Поверх всех окон"); subtitle: JD.tr("Полоса остаётся над обычными окнами. Выключите — полноэкранные окна её закрывают"); Toggle { checked: win.get("island.above") !== false; onToggled: v => win.set("island.above", v) } }
-                Row { title: JD.tr("Кошка на островке"); subtitle: JD.tr("Бегущая кошка слева от времени. Не зависит от кошки в доке"); Toggle { checked: win.get("island.cat") === true; onToggled: v => win.set("island.cat", v) } }
+                Row { title: JD.tr("Кошка на островке"); subtitle: win.onWin ? JD.tr("Бегущая кошка слева от времени") : JD.tr("Бегущая кошка слева от времени. Не зависит от кошки в доке"); Toggle { checked: win.get("island.cat") === true; onToggled: v => win.set("island.cat", v) } }
                 Row {
                     title: JD.tr("Вид полосы")
                     subtitle: JD.tr("Островок — капсула. Сплошная полоса — строка на всю ширину, как меню-бар")
@@ -1948,13 +1954,13 @@ Item {
         id: dockPage
         ColumnLayout {
             spacing: 6
-            PageTitle { title: JD.tr("Панели"); subtitle: JD.tr("Верхняя полоса, док, лоток и вид островка") }
+            PageTitle { title: JD.tr("Панели"); subtitle: win.onWin ? JD.tr("Верхняя полоса и вид островка") : JD.tr("Верхняя полоса, док, лоток и вид островка") }
             // Материал здесь, а не внутри «Верхней панели»: он меняет меню, док и лоток сразу, и там его
             // не нашли (9 нояб.: «я не нашёл в настройках, как включить стекло»).
             Group {
                 Row {
                     title: JD.tr("Материал панелей")
-                    subtitle: JD.tr("Меню, док и лоток. Стекло прозрачнее, с бликом по кромке. Размытие нагружает видеокарту, сплошной — нет")
+                    subtitle: win.onWin ? JD.tr("Островок и меню. Стекло прозрачнее, с бликом по кромке. Размытие нагружает видеокарту, сплошной — нет") : JD.tr("Меню, док и лоток. Стекло прозрачнее, с бликом по кромке. Размытие нагружает видеокарту, сплошной — нет")
                     Segmented {
                         current: win.get("island.material") || (win.get("island.blur") === false ? "solid" : "frosted")
                         options: [{ value: "frosted", label: JD.tr("Матовый") },
@@ -1966,11 +1972,11 @@ Item {
             }
             Group {
                 NavRow { title: JD.tr("Верхняя панель"); subtitle: JD.tr("Островок, полоса и кошка у верхнего края"); dest: "panel-top" }
-                NavRow { visible: Qt.platform.os !== "windows"; title: JD.tr("Док"); subtitle: JD.tr("Полоса программ у края экрана"); dest: "panel-dock" }
-                NavRow { visible: Qt.platform.os !== "windows"; title: JD.tr("Трей"); subtitle: JD.tr("Системный лоток и его значки"); dest: "panel-tray" }
+                NavRow { visible: !win.onWin; title: JD.tr("Док"); subtitle: JD.tr("Полоса программ у края экрана"); dest: "panel-dock" }
+                NavRow { visible: !win.onWin; title: JD.tr("Трей"); subtitle: JD.tr("Системный лоток и его значки"); dest: "panel-tray" }
                 NavRow { title: JD.tr("Остров и анимации"); subtitle: JD.tr("Как выглядит и двигается островок"); dest: "appearance" }
             }
-            Note { text: JD.tr("Громкость отдельной программы — правой кнопкой по её значку в доке, пока она что-то играет. Спрятать значок лотка можно и прямо из полосы: Ctrl и правая кнопка. Кнопка выхода в этом списке закрывает программу, даже если значок спрятан. Чтобы добавить программу в док, откройте её — она появится за чертой справа — и нажмите на её значок правой кнопкой: «Оставить в доке». Нажатие левой: не запущена — запустить, запущена — поднять, уже наверху — свернуть. Правая кнопка по значку в лотке открывает его собственное меню.") }
+            Note { visible: !win.onWin; text: JD.tr("Громкость отдельной программы — правой кнопкой по её значку в доке, пока она что-то играет. Спрятать значок лотка можно и прямо из полосы: Ctrl и правая кнопка. Кнопка выхода в этом списке закрывает программу, даже если значок спрятан. Чтобы добавить программу в док, откройте её — она появится за чертой справа — и нажмите на её значок правой кнопкой: «Оставить в доке». Нажатие левой: не запущена — запустить, запущена — поднять, уже наверху — свернуть. Правая кнопка по значку в лотке открывает его собственное меню.") }
         }
     }
 
@@ -2025,10 +2031,11 @@ Item {
                     "cat.dock": [() => win.get("dock.cat") !== false, v => win.set("dock.cat", v)],
                     "clock.dock": [() => win.get("dock.clock") === true, v => win.set("dock.clock", v)]
                 })
-                readonly property var places: [["strip", "Полоска"], ["card", "Островок"], ["dock", "Док"], ["tray", "Лоток"]]
-                readonly property var things: [["player", "Плеер"], ["weather", "Погода"], ["events", "События"], ["cat", "Кошка"], ["clock", "Часы"]]
+                readonly property var places: [["strip", "Полоска"], ["card", "Островок"]].concat(win.onWin ? [] : [["dock", "Док"], ["tray", "Лоток"]])
+                readonly property var things: [["player", "Плеер"], ["weather", "Погода"], ["events", "События"], ["cat", "Кошка"]].concat(win.onWin ? [] : [["clock", "Часы"]])
+                readonly property int cols: places.length + 1
                 GridLayout {
-                    columns: 5
+                    columns: whereGroup.cols
                     columnSpacing: 0
                     rowSpacing: 0
                     Layout.fillWidth: true
@@ -2040,11 +2047,11 @@ Item {
                                horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true; Layout.preferredWidth: 1 }
                     }
                     Repeater {
-                        model: whereGroup.things.length * 5
+                        model: whereGroup.things.length * whereGroup.cols
                         Item {
                             id: cell
-                            readonly property int r: Math.floor(index / 5)
-                            readonly property int c: index % 5
+                            readonly property int r: Math.floor(index / whereGroup.cols)
+                            readonly property int c: index % whereGroup.cols
                             readonly property var def: c === 0 ? null : whereGroup.cells[whereGroup.things[r][0] + "." + whereGroup.places[c - 1][0]]
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
@@ -2078,7 +2085,7 @@ Item {
         id: notificationsPage
         ColumnLayout {
             spacing: 6
-            PageTitle { title: JD.tr("Уведомления"); subtitle: JD.tr("Тосты JustDay, всплывашки Plasma и системный OSD") }
+            PageTitle { title: JD.tr("Уведомления"); subtitle: win.onWin ? JD.tr("Что и где показывает островок") : JD.tr("Тосты JustDay, всплывашки Plasma и системный OSD") }
             Group {
                 // Переехало из «Общих»: это уведомление, и место ему среди уведомлений.
                 Row { title: JD.tr("Сообщать о подтверждениях и ошибках"); subtitle: JD.tr("Системные уведомления самого JustDay: «сделано», «не вышло», «нужно ваше да»"); Toggle { checked: !!win.get("ui.notifications"); onToggled: v => win.set("ui.notifications", v) } }
@@ -2086,8 +2093,9 @@ Item {
                 Row { title: JD.tr("В меню: ближайшее событие"); Toggle { checked: win.get("island.menu_event") !== false; onToggled: v => win.set("island.menu_event", v) } }
                 Row { title: JD.tr("В меню: выбор модели"); Toggle { checked: win.get("island.menu_model") !== false; onToggled: v => win.set("island.menu_model", v) } }
                 Row { title: JD.tr("В меню: недавнее"); Toggle { checked: win.get("island.menu_recent") !== false; onToggled: v => win.set("island.menu_recent", v) } }
-                Row { title: JD.tr("Уведомления на острове"); subtitle: JD.tr("Показывать всплывашки JustDay (Plasma при этом молчит, если включён режим «только остров»). Никуда не отправляются"); Toggle { checked: win.get("island.show_notifications") !== false; onToggled: v => win.set("island.show_notifications", v) } }
+                Row { title: JD.tr("Уведомления на острове"); subtitle: win.onWin ? JD.tr("Показывать всплывашки JustDay. Никуда не отправляются") : JD.tr("Показывать всплывашки JustDay (Plasma при этом молчит, если включён режим «только остров»). Никуда не отправляются"); Toggle { checked: win.get("island.show_notifications") !== false; onToggled: v => win.set("island.show_notifications", v) } }
                 Row {
+                    visible: !win.onWin
                     title: JD.tr("Всплывашки Plasma")
                     subtitle: win.get("island.system_popups") ? JD.tr("Plasma и JustDay показывают одно и то же") : JD.tr("Только JustDay — Plasma в «не беспокоить», история в трее остаётся")
                     Toggle {
@@ -2125,7 +2133,7 @@ Item {
             Group {
                 Row {
                     title: JD.tr("Системный OSD")
-                    subtitle: JD.tr("Громкость, раскладка и яркость на острове; Plasma OSD при этом глушится (plasmarc)")
+                    subtitle: win.onWin ? JD.tr("Громкость и раскладка на острове") : JD.tr("Громкость, раскладка и яркость на острове; Plasma OSD при этом глушится (plasmarc)")
                     Toggle { checked: win.get("island.show_osd") !== false; onToggled: v => win.set("island.show_osd", v) }
                 }
                 Row {
@@ -2153,7 +2161,7 @@ Item {
                     }
                 }
             }
-            Note { text: JD.tr("Всплывашки JustDay — на выбранном мониторе и углу. Установщик и `justday popups island` выключают всплывашки Plasma через «Не беспокоить» (история в трее сохраняется; вернуть: `justday popups system`). Системный OSD острова (island.show_osd) глушит OSD Plasma через plasmarc [OSD] Enabled и plasmaparc VolumeOsd — только остров, без дубля.") }
+            Note { visible: !win.onWin; text: JD.tr("Всплывашки JustDay — на выбранном мониторе и углу. Установщик и `justday popups island` выключают всплывашки Plasma через «Не беспокоить» (история в трее сохраняется; вернуть: `justday popups system`). Системный OSD острова (island.show_osd) глушит OSD Plasma через plasmarc [OSD] Enabled и plasmaparc VolumeOsd — только остров, без дубля.") }
         }
     }
 
@@ -2218,6 +2226,7 @@ Item {
                     Toggle { checked: win.get("tts.numbers") !== false; onToggled: v => win.set("tts.numbers", v) }
                 }
                 Row {
+                    visible: !win.onWin
                     title: JD.tr("Английские слова")
                     subtitle: JD.tr("Авто: нейроголос читает их по-английски, Silero — кириллицей, иначе он их проглатывает")
                     Segmented {
@@ -2229,7 +2238,7 @@ Item {
                 Row {
                     visible: vp.engine === "elevenlabs"
                     title: win.d.voices && win.d.voices.eleven_key ? JD.tr("Ключ ElevenLabs сохранён") : JD.tr("Нужен ключ ElevenLabs")
-                    subtitle: JD.tr("Хранится в связке ключей рабочего стола; в конфиг и в git не попадает")
+                    subtitle: (win.onWin ? JD.tr("Хранится в «Диспетчере учётных данных» Windows, не в файлах") : JD.tr("Хранится в связке ключей рабочего стола; в конфиг и в git не попадает"))
                     SecretField { secret: "elevenlabs"; has: !!(win.d.voices && win.d.voices.eleven_key) }
                 }
                 Row {
@@ -2255,7 +2264,7 @@ Item {
                 Row {
                     visible: vp.engine === "fish"
                     title: win.d.voices && win.d.voices.fish_key ? JD.tr("Ключ Fish Audio сохранён") : JD.tr("Нужен ключ Fish Audio")
-                    subtitle: JD.tr("fish.audio → API Keys. Ключ ляжет в связку ключей рабочего стола, в конфиг и в git не попадает")
+                    subtitle: (win.onWin ? JD.tr("fish.audio → API Keys. Ключ ляжет в «Диспетчер учётных данных» Windows") : JD.tr("fish.audio → API Keys. Ключ ляжет в связку ключей рабочего стола, в конфиг и в git не попадает"))
                     SecretField { secret: "fish"; has: !!(win.d.voices && win.d.voices.fish_key) }
                 }
                 Row {
@@ -2520,6 +2529,13 @@ Item {
             GroupTitle { text: JD.tr("УСТРОЙСТВА") }
             Group {
                 Row {
+                    visible: win.onWin
+                    title: JD.tr("Микрофон и вывод звука")
+                    subtitle: JD.tr("Те, что выбраны в Windows")
+                    Btn { text: JD.tr("Открыть"); onClicked: JD.openExternal("ms-settings:sound") }
+                }
+                Row {
+                    visible: !win.onWin
                     title: JD.tr("Микрофон")
                     Choice {
                         key: "audio.input"
@@ -2529,6 +2545,7 @@ Item {
                     }
                 }
                 Row {
+                    visible: !win.onWin
                     title: JD.tr("Вывод звука")
                     Choice {
                         key: "audio.output"
@@ -2645,8 +2662,14 @@ Item {
         id: buttonsPage
         ColumnLayout {
             spacing: 6
-            PageTitle { title: JD.tr("Кнопки"); subtitle: JD.tr("Глобальные сочетания KDE. Формат: Meta+J, Ctrl+Alt+Space, F19") }
+            PageTitle { title: JD.tr("Кнопки"); subtitle: win.onWin ? JD.tr("Работают в любой программе, пока запущен островок") : JD.tr("Глобальные сочетания KDE. Формат: Meta+J, Ctrl+Alt+Space, F19") }
             Group {
+                visible: win.onWin
+                Row { title: JD.tr("Говорить"); subtitle: JD.tr("Нажать — слушает до паузы"); Text { text: "Win+J"; color: win.t1; font.family: win.font; font.pixelSize: 13 } }
+                Row { title: JD.tr("Написать"); subtitle: JD.tr("Узкий поиск программ, файлов и окон; не нашлось — уходит ассистенту"); Text { text: "Alt+Space"; color: win.t1; font.family: win.font; font.pixelSize: 13 } }
+            }
+            Group {
+                visible: !win.onWin
                 Row { title: JD.tr("Говорить"); subtitle: JD.tr("Нажать — слушает до паузы, зажать — пока держите"); Field { id: talkKey; text: win.d.hotkeys ? win.d.hotkeys.talk : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Кнопка мыши"); subtitle: JD.tr("Вторая клавиша «говорить», например F19 с G502"); Field { id: extraKey; text: win.d.hotkeys ? win.d.hotkeys.extra : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Отменить всё"); Field { id: cancelKey; text: win.d.hotkeys ? win.d.hotkeys.cancel : ""; implicitWidth: 180 } }
@@ -2657,8 +2680,9 @@ Item {
 
             // Панель инструментов: те же глобальные сочетания, только открывают они окна внутри
             // острова, а не отдельные программы.
-            PageTitle { title: JD.tr("Панель инструментов"); subtitle: JD.tr("Открывают окна прямо в острове") }
+            PageTitle { visible: !win.onWin; title: JD.tr("Панель инструментов"); subtitle: JD.tr("Открывают окна прямо в острове") }
             Group {
+                visible: !win.onWin
                 Row { title: JD.tr("Меню приложений"); subtitle: JD.tr("Разделы, значки, поиск и кнопка питания — вместо меню KDE");
                       Field { id: menuKey; text: win.d.hotkeys ? win.d.hotkeys.menu : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Поиск"); subtitle: JD.tr("Узкий поиск программ, файлов и окон; не нашлось — уходит ассистенту");
@@ -2672,8 +2696,9 @@ Item {
                 Row { title: JD.tr("Закрепить в доке"); subtitle: JD.tr("Программу активного окна; повторно — открепить. По умолчанию Meta+P");
                       Field { id: pinKey; text: win.d.hotkeys ? win.d.hotkeys.pin : ""; implicitWidth: 180 } }
             }
-            PageTitle { title: JD.tr("Док · Meta+1…9"); subtitle: JD.tr("Meta+N открывает N-ю программу слева направо. Забирает слоты у панели задач Plasma.") }
+            PageTitle { visible: !win.onWin; title: JD.tr("Док · Meta+1…9"); subtitle: JD.tr("Meta+N открывает N-ю программу слева направо. Забирает слоты у панели задач Plasma.") }
             Group {
+                visible: !win.onWin
                 Row { title: JD.tr("Док · слот 1"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
                       Field { id: dock1Key; text: win.d.hotkeys ? (win.d.hotkeys.dock1 || "") : ""; implicitWidth: 180 } }
                 Row { title: JD.tr("Док · слот 2"); subtitle: JD.tr("N-я программа слева направо (запуск или фокус)");
@@ -2715,13 +2740,13 @@ Item {
                 }
             }
             Note {
-                text: JD.tr("<b>Кнопка на мыши Logitech (G502 и др.)</b>: назначьте ей клавишу F19 через libratbag, например<br>") +
+                text: (win.onWin ? "" : JD.tr("<b>Кнопка на мыши Logitech (G502 и др.)</b>: назначьте ей клавишу F19 через libratbag, например<br>") +
                       JD.tr("<tt>ratbagctl &lt;мышь&gt; profile 0 button 5 action set key KEY_F19</tt>. F13 не подходит: в KDE она открывает Системные настройки.<br><br>") +
                       JD.tr("<b>Пустое поле</b> снимает сочетание совсем.<br><br>") +
                       JD.tr("<b>Клавиша Windows</b> по умолчанию открывает меню JustDay (<tt>Meta</tt>), а не лаунчер Plasma: JustDay забирает её при установке. ") +
                       JD.tr("Вернуть лаунчеру KDE — очистите поле «Меню приложений» или «По умолчанию» в Параметрах системы → Комбинации клавиш. ") +
                       JD.tr("Закрепить в доке — <tt>Meta+P</tt>. <tt>Meta+1…9</tt> — слоты дока (не панель задач Plasma).<br><br>") +
-                      JD.tr("<b>Двойное нажатие</b> кнопки «говорить» отменяет всё — промежуток настраивается в разделе «Голос и звук».<br><br>") +
+                      JD.tr("<b>Двойное нажатие</b> кнопки «говорить» отменяет всё — промежуток настраивается в разделе «Голос и звук».<br><br>")) +
                       JD.tr("<b>В поле ввода</b>: Enter — отправить, Shift+Enter — новая строка, ↑/↓ — прошлые просьбы, Tab — подсказка команды, Esc — закрыть. Начните с <tt>/</tt>, чтобы увидеть быстрые команды. Пустое поле убрать выделенный текст: Backspace.")
             }
         }
@@ -2736,7 +2761,58 @@ Item {
             property string provider: models.current.provider || "claude"
             property var info: (models.providers || []).find(p => p.id === mp.provider) || ({})
             PageTitle { title: JD.tr("Модель"); subtitle: JD.tr("Какая нейросеть думает. Память, навыки и инструменты общие для всех") }
+            // Без Claude Code отвечают бесплатные модели, а вписать их ключи можно было только в знакомстве:
+            // страница предлагала подписку и провайдеров, которых на этой машине нет.
+            Component.onCompleted: if (win.noClaude) JD.send({ cmd: "free_key" })
             Group {
+                visible: win.noClaude
+                Repeater {
+                    model: JD.freeProviders
+                    Row {
+                        id: freeRow
+                        required property var modelData
+                        title: modelData.name + (modelData.has ? "  ✓" : "")
+                        subtitle: JD.tr(modelData.note)
+                        RowLayout {
+                            spacing: 8
+                            Btn { text: JD.tr("Взять ключ ↗"); onClicked: JD.openExternal(freeRow.modelData.keys) }
+                            Field { id: freeKey; echoMode: TextInput.Password; implicitWidth: 180; placeholderText: freeRow.modelData.has ? "••••••••" : JD.tr("вставьте ключ"); onAccepted: freeSave.clicked() }
+                            Btn {
+                                id: freeSave
+                                property bool busy_: false
+                                text: busy_ ? JD.tr("проверяю…") : JD.tr("Сохранить")
+                                primary: true
+                                enabled: !!freeKey.text && !busy_
+                                onClicked: {
+                                    if (!freeKey.text) return
+                                    busy_ = true
+                                    JD.send({ cmd: "free_key", id: freeRow.modelData.id, key: freeKey.text })
+                                    freeKey.text = ""
+                                }
+                                Connections {
+                                    target: JD
+                                    function onFreeResultChanged() {
+                                        if (!freeSave.busy_ || JD.freeResult.id !== freeRow.modelData.id) return
+                                        freeSave.busy_ = false
+                                        win.notify(JD.freeResult.ok ? JD.tr("Ключ сохранён") : JD.freeResult.error || JD.tr("Не получилось"))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row {
+                    title: JD.tr("Подписка Claude")
+                    subtitle: JD.tr("Если установить Claude Code и войти, думать будет Claude, а здесь появятся его настройки")
+                    Btn { glyph: "external-link"; text: JD.tr("Открыть"); onClicked: JD.openExternal("https://claude.com/claude-code") }
+                }
+            }
+            Note {
+                visible: win.noClaude
+                text: JD.tr("Ключи хранятся в «Диспетчере учётных данных» Windows. Если один сервис упрётся в лимит, ответит другой. Текст просьб уходит тому, чей ключ отвечает.")
+            }
+            Group {
+                visible: !win.noClaude
                 Row {
                     title: JD.tr("Провайдер")
                     subtitle: mp.info.desc || ""
@@ -2890,6 +2966,7 @@ Item {
                 }
             }
             Note {
+                visible: !win.noClaude
                 text: mp.provider === "claude" ? JD.tr("Используются лимиты вашей подписки Claude. Вход: команда <tt>claude</tt>, затем /login.")
                     : mp.provider === "ollama_cloud" ? JD.tr("Большие открытые модели бесплатно: нажмите «Войти», создайте аккаунт на ollama.com и подтвердите подключение этого компьютера, затем «Проверить» и «Перезапустить». Лимиты бесплатного плана сбрасываются каждые 5 часов и раз в неделю. Запросы (ваши фразы и снимки экрана) обрабатываются на серверах Ollama; почта и календарь всё равно остаются локальными.")
                     : mp.provider === "ollama" ? JD.tr("Всё на вашей видеокарте, ничего не уходит в интернет. Модель слабее Claude в сложных действиях с окнами.")
@@ -2911,8 +2988,13 @@ Item {
             Note {
                 Layout.bottomMargin: 6
                 text: JD.tr("<b>Почему «пароль приложения», а не вход через Google?</b> Это не пароль от аккаунта, а отдельный ключ только для почты (IMAP/SMTP), как у Thunderbird. ") +
-                      JD.tr("Он хранится в связке ключей KDE на этом компьютере и передаётся только серверу Google. Отозвать можно в любой момент на странице паролей приложений — остальной аккаунт он не открывает. ") +
+                      (win.onWin ? JD.tr("Он хранится в «Диспетчере учётных данных» Windows на этом компьютере и передаётся только серверу Google. Отозвать можно в любой момент на странице паролей приложений — остальной аккаунт он не открывает. ") : JD.tr("Он хранится в связке ключей KDE на этом компьютере и передаётся только серверу Google. Отозвать можно в любой момент на странице паролей приложений — остальной аккаунт он не открывает. ")) +
                       JD.tr("Кнопка «Войти через Google» требует, чтобы у приложения была проверенная Google регистрация — у открытого проекта её пока нет.")
+            }
+            Note {
+                visible: win.onWin
+                Layout.bottomMargin: 6
+                text: JD.tr("Читает и пересказывает письма модель на этом компьютере: для этого нужна <a href='https://ollama.com'>Ollama</a>. Без неё работают уведомления о новых письмах и коды из них.")
             }
             Group {
                 Row { title: JD.tr("Состояние"); subtitle: mlp.status; Glyph { name: win.get("mail.address") && win.d.mail_password ? "check" : "circle-alert"; size: 18 } }
@@ -2991,7 +3073,7 @@ Item {
                     JD.tr("Вставьте ссылку (она заканчивается на <b>basic.ics</b>) в поле «Ссылка iCal» выше и нажмите «Подключить». Появится «Календарь подключён» и число событий на сегодня."),
                     JD.tr("Несколько календарей (работа, семья): повторите шаги для каждого — ссылки добавляются, а не заменяют друг друга."),
                     JD.tr("Спросите: «что у меня сегодня?», «какие встречи завтра?». За 2 часа до события оно появится на острове при наведении."),
-                    JD.tr("Ссылка даёт только чтение и хранится в связке ключей KDE. Если она утекла — там же в настройках Google нажмите «Сбросить», старая перестанет работать.")
+                    win.onWin ? JD.tr("Ссылка даёт только чтение и хранится в «Диспетчере учётных данных» Windows. Если она утекла — там же в настройках Google нажмите «Сбросить», старая перестанет работать.") : JD.tr("Ссылка даёт только чтение и хранится в связке ключей KDE. Если она утекла — там же в настройках Google нажмите «Сбросить», старая перестанет работать.")
                 ]
             }
 
@@ -3383,13 +3465,14 @@ Item {
             PageTitle { title: JD.tr("Приватность"); subtitle: JD.tr("Что остаётся на компьютере, а что уходит в облако") }
             Group {
                 Row { title: JD.tr("Только на компьютере"); subtitle: JD.tr("Звук и распознавание речи, голос, мгновенные команды, почта, ключи и пароли, журнал") ; Glyph { name: "house"; size: 18 } }
-                Row { title: JD.tr("Уходит модели"); subtitle: (win.get("brain.provider") === "ollama" ? JD.tr("Ничего: модель локальная. ") : win.get("brain.provider") === "ollama_cloud" ? JD.tr("Серверам Ollama: текст просьб, память и то, что ассистент прочитал инструментами. ") : JD.tr("Текст просьб, профиль и память, то, что ассистент прочитал инструментами (команды, файлы, скриншоты). ")) + JD.tr("Телеметрия Claude Code выключена"); Glyph { name: "cloud"; size: 18 } }
+                Row { title: JD.tr("Уходит модели"); subtitle: (win.get("brain.provider") === "ollama" ? JD.tr("Ничего: модель локальная. ") : win.get("brain.provider") === "ollama_cloud" ? JD.tr("Серверам Ollama: текст просьб, память и то, что ассистент прочитал инструментами. ") : JD.tr("Текст просьб, профиль и память, то, что ассистент прочитал инструментами (команды, файлы, скриншоты). ")) + (win.noClaude ? "" : JD.tr("Телеметрия Claude Code выключена")); Glyph { name: "cloud"; size: 18 } }
             }
-            GroupTitle { text: JD.tr("НАСТРОЙКИ") }
+            GroupTitle { visible: !win.noClaude; text: JD.tr("НАСТРОЙКИ") }
             Group {
-                Row { title: JD.tr("Метки кнопок на скриншотах"); subtitle: JD.tr("Шина доступности: точные клики в KDE/Qt-приложениях"); Toggle { checked: !!win.get("desktop.accessibility"); onToggled: v => win.set("desktop.accessibility", v) } }
-                Row { title: JD.tr("Управление браузером (Claude in Chrome)"); subtitle: JD.tr("Работает только с моделью Claude"); Toggle { checked: !!win.get("brain.chrome"); onToggled: v => win.set("brain.chrome", v) } }
-                Row { title: JD.tr("Хранение данных у Anthropic"); subtitle: JD.tr("30 дней, если обучение на ваших данных выключено"); Btn { glyph: "external-link"; text: JD.tr("Открыть"); onClicked: JD.openExternal("https://claude.ai/settings/data-privacy-controls") } }
+                visible: !win.noClaude
+                Row { visible: !win.onWin; title: JD.tr("Метки кнопок на скриншотах"); subtitle: JD.tr("Шина доступности: точные клики в KDE/Qt-приложениях"); Toggle { checked: !!win.get("desktop.accessibility"); onToggled: v => win.set("desktop.accessibility", v) } }
+                Row { visible: !win.noClaude; title: JD.tr("Управление браузером (Claude in Chrome)"); subtitle: JD.tr("Работает только с моделью Claude"); Toggle { checked: !!win.get("brain.chrome"); onToggled: v => win.set("brain.chrome", v) } }
+                Row { visible: !win.noClaude; title: JD.tr("Хранение данных у Anthropic"); subtitle: JD.tr("30 дней, если обучение на ваших данных выключено"); Btn { glyph: "external-link"; text: JD.tr("Открыть"); onClicked: JD.openExternal("https://claude.ai/settings/data-privacy-controls") } }
             }
             GroupTitle { text: JD.tr("ОЧИСТКА") }
             Group {
@@ -3462,7 +3545,7 @@ Item {
             Text { Layout.alignment: Qt.AlignHCenter; text: (Qt.platform.os === "windows" ? JD.tr("Голосовой ИИ-ассистент для Windows · версия ") : JD.tr("Голосовой ИИ-ассистент для Linux · версия ")) + (win.d.about ? win.d.about.version : ""); color: win.t2; font.family: win.font; font.pixelSize: 13 }
             Group {
                 Layout.topMargin: 10
-                Row { title: "Claude Code"; subtitle: win.d.about ? win.d.about.claude : "" }
+                Row { visible: !win.noClaude; title: "Claude Code"; subtitle: win.d.about ? win.d.about.claude : "" }
                 Row { title: JD.tr("Отчёты о сбоях"); subtitle: JD.crashCount > 0 ? String(JD.crashCount) : JD.tr("нет"); Btn { visible: JD.crashCount > 0; text: JD.tr("Собрать архив"); onClicked: Quickshell.execDetached(["justday", "report"]) } }
                 Row { title: JD.tr("Файл настроек"); subtitle: win.d.about ? win.d.about.config : ""; Btn { text: JD.tr("Открыть"); onClicked: JD.openExternal(win.d.about.config) } }
                 Row { title: JD.tr("Руководство"); subtitle: JD.tr("Как всё устроено, модели, приватность, решение проблем"); Btn { glyph: "file-text"; text: JD.tr("Открыть"); onClicked: JD.openManual() } }
@@ -3519,9 +3602,10 @@ Item {
                     }
                 }
             }
-            GroupTitle { text: JD.tr("РОУТЕРЫ") }
+            GroupTitle { visible: !win.noClaude; text: JD.tr("РОУТЕРЫ") }
             Group {
                 id: ladGroup
+                visible: !win.noClaude
                 property var cards: []
                 // Одна строка на модуль: «● работает сейчас → следующий → запасной»; ступень без ключа помечена.
                 function chain(c) {

@@ -470,6 +470,8 @@ def key_is_ours(combo: str, component: str) -> bool:
 
 def hotkeys() -> dict:
     """Что сейчас назначено. `extra` — вторая клавиша «говорить» (кнопка мыши)."""
+    if config.WINDOWS:  # заданы в island/host.py (WIN_HOTKEYS); меню звало нажать Meta+J, которой там нет
+        return {"talk": "Win+J", "type": "Alt+Space", "apps": "Alt+Space", "extra": ""}
     out = {}
     for name, _, _ in HOTKEYS:
         keys = _shortcut(_hotkey_id(name)) or [""]

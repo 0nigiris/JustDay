@@ -1401,6 +1401,11 @@ def main(argv: list[str] | None = None) -> None:
         if st["behind"] == 0:
             print("JustDay уже последней версии")
             return
+        if config.WINDOWS and st.get("url"):  # установленному exe git не нужен и взяться ему неоткуда
+            from . import modules
+
+            _print(modules._exe_update(wait=True))
+            return
         if st["local_changes"]:
             sys.exit("в папке JustDay есть ваши изменения — обновление остановлено, чтобы их не потерять (git stash)")
         print(f"Обновляю: {st['behind']} изменений\n  " + "\n  ".join(st["changes"]))

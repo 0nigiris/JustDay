@@ -68,6 +68,8 @@ def settings_snapshot(cfg: dict) -> dict:
             "language": cfg["user"].get("language", "ru"),
             "earcons": cfg["audio"]["earcons"], "notifications": cfg["ui"]["notifications"],
             "wakeword": cfg["wakeword"]["enabled"], "mail": bool(m["address"]), "mail_announce": m["announce"],
+            # целиком: без него плитка «Кофе» не загоралась и второй щелчок её не выключал
+            "desktop": cfg["desktop"],
             "accessibility": cfg["desktop"]["accessibility"], "island": cfg["island"],
             "dock": cfg["dock"], "tray": cfg["tray"],
             "microphone": cfg["audio"].get("microphone", True),

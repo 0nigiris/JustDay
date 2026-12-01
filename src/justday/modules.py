@@ -109,7 +109,7 @@ def update_in_background(back: bool = False) -> dict:
     return {"ok": done.returncode == 0, "error": done.stderr.strip()[:200]}
 
 
-def _exe_update() -> dict:
+def _exe_update(wait: bool = False) -> dict:
     """Windows: скачать установщик последнего релиза и поставить его поверх. Установщик сам закрывает
     JustDay (CloseApplications=force), поэтому ждёт и перезапускает его отдельный PowerShell, а не мы."""
     import tempfile
@@ -132,7 +132,10 @@ def _exe_update() -> dict:
                          env={**os.environ, "JD_SETUP": setup, "JD_EXE": sys.executable},
                          creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
-    threading.Thread(target=go, daemon=True, name="exe-update").start()
+    if wait:  # из команды: поток-демон умер бы вместе с ней, не докачав
+        go()
+    else:
+        threading.Thread(target=go, daemon=True, name="exe-update").start()
     return {"ok": True}
 
 
