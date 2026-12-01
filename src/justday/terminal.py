@@ -188,9 +188,12 @@ async def _run(cmd: list[str], env: dict[str, str], on_line, quiet_for: float = 
     # limit: одна строка потока — это целое событие движка, а в нём бывает прочитанный файл или
     # снимок экрана. По умолчанию asyncio рвёт чтение на 64 КиБ («Separator is found, but chunk is
     # longer than limit») — и ночная работа умирала на первом же большом ответе инструмента.
-    proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
-                                                stderr=asyncio.subprocess.PIPE, env=env,
-                                                limit=64 * 1024 * 1024)
+    try:
+        proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.PIPE, env=env,
+                                                    limit=64 * 1024 * 1024)
+    except OSError as e:  # движок не установлен: это повод спуститься на ступень, а не уронить всю ночь
+        return [], f"{cmd[0]} не запускается: {e}"
     lines: list[str] = []
     mute = False
 

@@ -43,6 +43,8 @@ def voice_request(req: dict, timeout: float = 600) -> dict:
     """One JSON command to the neural voice service (justday-voice)."""
     import socket
 
+    if config.WINDOWS:  # вместо причины стояло «module 'socket' has no attribute 'AF_UNIX'» и совет про .sh
+        return {"ok": False, "error": "нейроголос работает только на Linux"}
     path = config.RUNTIME_DIR / "justday-voice.sock"
     try:
         with socket.socket(socket.AF_UNIX) as s:

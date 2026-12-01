@@ -1047,3 +1047,10 @@ def test_opencode_permission_noise_hid_the_usage_limit(monkeypatch) -> None:
     said = asyncio.run(terminal.ask_opencode(terminal.Rung("opencode", "openai/gpt-6-luna"), "дальше", "s1",
                                              {"terminal": {"unattended": True}}, lambda t: None, lambda t: None))
     assert said.limit and "usage limit" in said.error and "\x1b" not in said.error
+
+
+def test_a_missing_engine_killed_the_whole_night() -> None:
+    """Claude Code не стоит — ночь падала Traceback вместо спуска на следующую ступень, а машина
+    оставалась в режиме сервера."""
+    lines, err = asyncio.run(terminal._run(["нет-такого-движка"], {}, lambda _: None))
+    assert lines == [] and "нет-такого-движка" in err

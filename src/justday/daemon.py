@@ -268,6 +268,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
 
         # Служба может быть выключена по простою, и спрашивать её «спишь ли ты» через гнездо —
         # значит будить: вопрос сам бы поднял два гигабайта обратно.
+        if config.WINDOWS:
+            return {"ok": False, "error": "нейроголос работает только на Linux"}
         try:
             if sp.run(["systemctl", "--user", "is-active", "--quiet", "justday-voice.service"],
                       timeout=4).returncode != 0:

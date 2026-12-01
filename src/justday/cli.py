@@ -2042,8 +2042,8 @@ def _load_cmd(*, as_json: bool = False, watch: bool = False) -> int:
             cpu, mem, gpu = snap["cpu"], snap["memory"], snap["gpu"]
             if watch:
                 print("\033[2J\033[H", end="")
-            print(f"процессор  {cpu['percent']:>5.1f}%   ({cpu['count']} ядер, "
-                  f"средняя {', '.join(f'{x:.2f}' for x in snap['load'])})")
+            print(f"процессор  {cpu['percent']:>5.1f}%   ({cpu['count']} ядер"
+                  + (f", средняя {', '.join(f'{x:.2f}' for x in snap['load'])})" if snap["load"] else ")"))
             print(f"память     {mem['percent']:>5.1f}%   {mem['used'] / 1024:.1f} из {mem['total'] / 1024:.1f} ГБ"
                   + (f", подкачка {mem['swap_used']} МБ" if mem["swap_used"] > 64 else ""))
             if gpu:
