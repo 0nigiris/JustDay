@@ -14,6 +14,7 @@ import codecs
 import os
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.parse import unquote
@@ -714,6 +715,26 @@ _MS_SETTINGS = {"nmcli": "ms-settings:network-wifi", "bluetoothctl": "ms-setting
                 "wpctl": "ms-settings:sound", "systemsettings": "ms-settings:"}
 
 
+def _shell_open(target: str) -> None:
+    """Открыть средствами Windows, не в главном потоке.
+
+    ShellExecute крутит внутри себя цикл сообщений: островок рисовался посреди своего же нажатия и падал
+    в «Maximum call stack size exceeded», а восемь окон «Чем открыть?» повисали под карточкой (1 дек.).
+    """
+    # .toml и .md на чистой Windows открыть нечем — их читает Блокнот.
+    if "://" not in target and target.lower().endswith((".toml", ".md", ".log", ".jsonl")):
+        QProcess.startDetached("notepad.exe", [target])
+        return
+
+    def run() -> None:
+        try:
+            os.startfile(target)  # type: ignore[attr-defined]  # есть только на Windows
+        except OSError as e:
+            print(f"не открылось {target}: {e}", file=sys.stderr, flush=True)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def _on_windows(cmd: list[str]) -> bool:
     """True — действие выполнено (или заведомо невыполнимо на Windows) и запускать cmd не надо."""
     prog, args = cmd[0], cmd[1:]
@@ -724,7 +745,7 @@ def _on_windows(cmd: list[str]) -> bool:
             target = str(Path.home())
         elif target.startswith("trash:"):
             target = "shell:RecycleBinFolder"
-        os.startfile(target)  # type: ignore[attr-defined]  # есть только на Windows
+        _shell_open(target)
     elif prog == "wl-copy":
         QGuiApplication.clipboard().setText(args[-1] if args else "")
     elif "wl-copy <" in script:                       # CardView: скопировать файл (картинку или текст)
@@ -737,7 +758,7 @@ def _on_windows(cmd: list[str]) -> bool:
     elif "FileManager1" in script:                    # JD.showInFolder
         QProcess.startDetached("explorer.exe", ["/select,", str(Path(args[3]))])
     elif "xdg-user-dir MUSIC" in script:
-        os.startfile(str(Path.home() / "Music"))  # type: ignore[attr-defined]
+        _shell_open(str(Path.home() / "Music"))
     elif (prog == "nmcli" and args[:2] == ["radio", "wifi"]) or (prog == "bluetoothctl" and args[:1] == ["power"]):
         # Переключатель плитки: радио включается само, как в центре уведомлений, без Параметров.
         what = "wifi-power" if prog == "nmcli" else "bt-power"
@@ -749,12 +770,12 @@ def _on_windows(cmd: list[str]) -> bool:
 
             winaudio.set_output(args[1])
         except Exception:                             # устройство выдернули или Windows не дала — пусть выберет сам
-            os.startfile("ms-settings:sound")  # type: ignore[attr-defined]
+            _shell_open("ms-settings:sound")
     elif "systemsettings" in script or prog in _MS_SETTINGS:
         page = "ms-settings:network-wifi" if "kcm_networkmanagement" in cmd else "ms-settings:bluetooth" if "kcm_bluetooth" in cmd else ""
-        os.startfile(page or _MS_SETTINGS.get(prog, "ms-settings:"))  # type: ignore[attr-defined]
+        _shell_open(page or _MS_SETTINGS.get(prog, "ms-settings:"))
     elif prog == "spectacle":
-        os.startfile("ms-screenclip:")  # type: ignore[attr-defined]
+        _shell_open("ms-screenclip:")
     elif prog in ("sh", "systemctl", "python3", "notify-send", "kwriteconfig6", "qdbus6"):
         pass                                          # чисто линуксовое (полоса Plasma, службы systemd)
     else:

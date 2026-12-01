@@ -4,6 +4,8 @@ import importlib.util
 import json
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -21,17 +23,27 @@ def _host():
 def test_linux_buttons_do_something_on_windows(monkeypatch):
     host = _host()
     opened = []
-    monkeypatch.setattr(os, "startfile", opened.append, raising=False)
+    threads = []
+    monkeypatch.setattr(os, "startfile", lambda t: (opened.append(t), threads.append(threading.current_thread())), raising=False)
     assert host._on_windows(["xdg-open", "https://example.org"])
     assert host._on_windows(["xdg-open", "trash:///"])
     started = []
     monkeypatch.setattr(host.QProcess, "startDetached", lambda prog, args: started.append(args), raising=False)
+    # Файл настроек — в Блокнот: .toml на чистой Windows показывал «Чем открыть?» (1 дек.).
+    assert host._on_windows(["xdg-open", r"C:\x\config.toml"])
+    assert started.pop() == [r"C:\x\config.toml"]
     # Плитка Wi‑Fi выключает радио сама, а не открывает Параметры (30 нояб.: «меню внутри островка»).
     assert host._on_windows(["nmcli", "radio", "wifi", "off"])
     assert host._on_windows(["bluetoothctl", "power", "on"])
     assert started == [["radios", "wifi-power", "off"], ["radios", "bt-power", "on"]]
     assert host._on_windows(["spectacle", "-r"])
-    assert opened == ["https://example.org", "shell:RecycleBinFolder", "ms-screenclip:"]
+    for _ in range(100):
+        if len(opened) == 3:
+            break
+        time.sleep(0.02)
+    # Не в главном потоке: ShellExecute там крутит чужой цикл сообщений, и островок падал в рекурсию (1 дек.).
+    assert threading.main_thread() not in threads
+    assert sorted(opened) == ["https://example.org", "ms-screenclip:", "shell:RecycleBinFolder"]
     # Неизвестная программа — не наша забота: пусть ищется как обычно.
     assert not host._on_windows(["notepad.exe"])
     assert sys.modules  # модуль загрузился без падения
