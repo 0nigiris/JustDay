@@ -35,13 +35,60 @@ QtObject {
     // Наушники и колонки для выбора в Микшере. Список меняем, только когда он правда другой: иначе
     // кнопки пересоздавались бы под пальцем.
     property string outs: ""
+    property var sinks: []
     function pullOutputs() {
         const got = host.audioOutputs(), key = JSON.stringify(got)
         if (key === outs) return
         outs = key
         const now = got.find(o => o.on)
         if (now) defaultAudioSink.description = now.name
-        nodes = { values: got.map(o => ({ id: o.id, on: o.on, name: o.name, description: o.name, isSink: true, isStream: false, audio: true, properties: {} })) }
+        sinks = got.map(o => ({ id: o.id, on: o.on, name: o.name, description: o.name, isSink: true, isStream: false, audio: true, properties: {} }))
+        nodes = { values: sinks.concat(Object.values(apps)) }
     }
-    property Timer poll: Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { pw.pull(); pw.pullOutputs() } }
+    // Программы со звуком: до 1 дек. Микшер на Windows показывал одни динамики. Объект живёт, пока
+    // жива программа: иначе ползунок пересоздавался бы под пальцем каждые две секунды.
+    property var apps: ({})
+    property Component app: Component {
+        QtObject {
+            id: node
+            property int pid: 0
+            property string name: ""; readonly property string description: name
+            readonly property bool isSink: false
+            readonly property bool isStream: true
+            property var properties: ({})
+            property bool live: false           // false — пишем то, что прочли у Windows, обратно не отправлять
+            property QtObject audio: QtObject {
+                property real volume: 1
+                property bool muted: false
+                onVolumeChanged: {
+                    if (volume > 1) { volume = 1; return }   // выше 100% Windows программу не усилит
+                    if (node.live) pw.host.setAudioSession(node.pid, volume, muted)
+                }
+                onMutedChanged: if (node.live) pw.host.setAudioSession(node.pid, volume, muted)
+            }
+        }
+    }
+    function pullApps() {
+        const got = host.audioSessions() || [], now = {}
+        let same = got.length === Object.keys(apps).length
+        for (const s of got) {
+            let n = apps[s.pid]
+            if (!n) {
+                same = false
+                n = app.createObject(pw, { pid: s.pid, name: s.name, properties: {
+                    "media.class": "Stream/Output/Audio", "application.name": s.name, "application.process.binary": s.binary } })
+            }
+            n.live = false
+            if (Math.abs(n.audio.volume - s.volume) > 0.005) n.audio.volume = s.volume
+            if (n.audio.muted !== s.muted) n.audio.muted = s.muted
+            n.live = true
+            now[s.pid] = n
+        }
+        if (same) return
+        const gone = Object.values(apps).filter(n => !now[n.pid])
+        apps = now
+        nodes = { values: sinks.concat(Object.values(apps)) }
+        gone.forEach(n => n.destroy())
+    }
+    property Timer poll: Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { pw.pull(); pw.pullOutputs(); pw.pullApps() } }
 }

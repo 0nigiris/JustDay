@@ -74,6 +74,14 @@ def test_mixer_gets_the_list_of_outputs():
         def audioOutputs(self):
             return [{"id": "a", "name": "Колонки", "on": False}, {"id": "b", "name": "Наушники", "on": True}]
 
+        @Slot(result="QVariantList")
+        def audioSessions(self):
+            return self.apps
+
+        @Slot(int, float, bool)
+        def setAudioSession(self, pid, level, muted):
+            self.sent.append((pid, round(level, 2), muted))
+
         @Slot(float, bool)
         def setSystemVolume(self, level, muted):
             pass
@@ -81,6 +89,7 @@ def test_mixer_gets_the_list_of_outputs():
     QGuiApplication.instance() or QGuiApplication([])
     assert host
     fake = Fake()
+    fake.apps, fake.sent = [{"pid": 7, "name": "Discord", "binary": "Discord", "volume": 0.5, "muted": False}], []
     qmlRegisterSingletonInstance(QObject, "Fake.Host", 1, 0, "Quickshell", fake)
     src = (Path(__file__).parent.parent / "island" / "qs" / "Pipewire.qml").read_text(encoding="utf-8")
     eng = QQmlEngine()
@@ -92,6 +101,16 @@ def test_mixer_gets_the_list_of_outputs():
     nodes = pw.property("nodes").toVariant()["values"]
     assert [(n["description"], n["on"]) for n in nodes] == [("Колонки", False), ("Наушники", True)]
     assert pw.property("defaultAudioSink").property("description") == "Наушники"
+    # Программы со звуком: в Микшере на Windows их не было совсем (1 дек.).
+    pw.pullApps()
+    app = pw.property("nodes").toVariant()["values"][2]
+    assert app.property("name") == "Discord" and app.property("audio").property("volume") == 0.5
+    assert fake.sent == []              # прочитанное у Windows обратно не отправляем
+    app.property("audio").setProperty("volume", 1.4)
+    assert fake.sent[-1] == (7, 1.0, False)
+    fake.apps = []
+    pw.pullApps()
+    assert len(pw.property("nodes").toVariant()["values"]) == 2
 
 
 def test_settings_window_gets_its_answer(tmp_path):

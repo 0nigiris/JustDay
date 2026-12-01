@@ -11,7 +11,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from . import fastpath
+from . import config, fastpath
 
 SPLIT = re.compile(r"\s*(?:[,;]|\bи\b|\bа\b|\bпотом\b|\bзатем\b|\bплюс\b|\band\b|\bthen\b)\s*", re.I)
 PART = re.compile(r"^(?:(?:сделай|поставь|установи|выставь|задай|set)\s+)?(?:(?:громкость|звук|volume)\s+)?"
@@ -36,6 +36,15 @@ def _flat(s: str) -> str:
 
 def sink_inputs() -> list[dict]:
     """Потоки воспроизведения PipeWire: у каждой программы своя громкость."""
+    if config.WINDOWS:
+        from . import winaudio
+
+        try:
+            return [{"index": s["pid"], "properties": {"application.name": s["name"],
+                                                       "application.process.binary": s["binary"]}}
+                    for s in winaudio.sessions()]
+        except Exception:  # звуковой карты может не быть вовсе
+            return []
     try:
         out = subprocess.run(["pactl", "--format=json", "list", "sink-inputs"], capture_output=True, text=True,
                              timeout=3).stdout
@@ -106,6 +115,13 @@ def apply(action: Action) -> bool:
     """Всё, что делается командой; громкость плеера — дело демона."""
     if action.kind == "system":
         return fastpath._run("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{action.level}%")
+    if config.WINDOWS:
+        from . import winaudio
+
+        try:
+            return all([winaudio.set_session(pid, level=action.level / 100) for pid in action.streams])
+        except Exception:
+            return False
     ok = True
     for index in action.streams:
         r = subprocess.run(["pactl", "set-sink-input-volume", str(index), f"{action.level}%"], capture_output=True,

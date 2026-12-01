@@ -326,6 +326,19 @@ def test_an_empty_favourites_page_shows_the_recent_ones(apps, tmp_path, monkeypa
 # ──────────────────────── завершение сеанса ────────────────────────
 
 
+def test_power_menu_on_windows_said_there_is_no_systemctl(monkeypatch):
+    """Сон, выход, перезагрузка и выключение на Windows отвечали «нечем: нет systemctl»."""
+    from justday import config, session
+
+    ran = []
+    monkeypatch.setattr(config, "WINDOWS", True)
+    monkeypatch.setattr(session.subprocess, "Popen", lambda cmd, **kw: ran.append(cmd))
+    assert session.run("poweroff")["ok"] is False and not ran   # без подтверждения — никогда
+    assert all(session.run(w, confirm=True)["ok"] for w in ("sleep", "logout", "reboot", "poweroff"))
+    assert [c[:2] for c in ran] == [["rundll32.exe", "powrprof.dll,SetSuspendState"], ["shutdown", "/l"],
+                                    ["shutdown", "/r"], ["shutdown", "/s"]]
+
+
 @pytest.mark.parametrize("what", ["logout", "reboot", "poweroff"])
 def test_losing_work_needs_saying_so_twice(what: str) -> None:
     """Запрет живёт в самой функции, а не в виде: кнопка может ошибиться, функция — нет."""

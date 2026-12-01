@@ -149,7 +149,8 @@ Item {
         HoverHandler { id: laneHover }
 
         // Дорожка — от нуля до полутора: усиление видно на самой дорожке, а не торчит за её краем
-        readonly property real ceiling: 1.5
+        // (на Windows усиления нет: там потолок — сто).
+        readonly property real ceiling: Qt.platform.os === "windows" ? 1 : 1.5
         function setVolume(v) {
             if (lane.node && lane.node.audio) lane.node.audio.volume = Math.max(0, Math.min(ceiling, v))
         }
@@ -253,6 +254,7 @@ Item {
                     }
                     // метка «сто процентов»: где кончается громкость и начинается усиление
                     Rectangle {
+                        visible: lane.ceiling > 1
                         width: 2; height: parent.height + 6; radius: 1
                         anchors.verticalCenter: parent.verticalCenter
                         x: parent.width / lane.ceiling - 1

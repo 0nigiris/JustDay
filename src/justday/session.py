@@ -23,6 +23,8 @@ import socket
 import subprocess
 from pathlib import Path
 
+from . import config
+
 
 # id, подпись, значок, теряет ли несохранённое
 def _qdbus_bin() -> str:
@@ -68,12 +70,39 @@ def _kde_alive() -> bool:
         return False
 
 
+# shutdown без /f: Windows сама даст программам сохранить несохранённое, как KDE.
+_WIN: dict[str, list[str]] = {
+    "logout": ["shutdown", "/l"],
+    "reboot": ["shutdown", "/r", "/t", "0"],
+    "poweroff": ["shutdown", "/s", "/t", "0"],
+}
+
+
+def _run_windows(what: str) -> dict:
+    if what == "lock":
+        from . import winaudio
+
+        return {"ok": True, "did": what} if winaudio.run(("loginctl", "lock-session")) \
+            else {"ok": False, "error": "Windows не дала заблокировать экран"}
+    try:
+        if what == "sleep":
+            # Отдельным процессом: сон останавливает и нас, а ответить островку надо до него.
+            subprocess.Popen(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"])
+        else:
+            subprocess.Popen(_WIN[what], creationflags=0x08000000)  # CREATE_NO_WINDOW
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "did": what}
+
+
 def run(what: str, *, confirm: bool = False) -> dict:
     """Выполнить действие. Опасное — только с confirm=True."""
     if what not in _WAYS:
         return {"ok": False, "error": f"нет такого действия: {what}"}
     if what in DANGEROUS and not confirm:
         return {"ok": False, "error": "нужно подтверждение", "confirm": True}
+    if config.WINDOWS:
+        return _run_windows(what)
     kde, plain = _WAYS[what]
     cmd = kde if _kde_alive() else plain
     if cmd and cmd[0] == "qdbus":

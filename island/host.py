@@ -168,6 +168,25 @@ class Quickshell(QObject):
         except Exception:
             return []
 
+    @Slot(result="QVariantList")
+    def audioSessions(self) -> list:
+        """Программы, которые сейчас держат звук, — строки Микшера; [] — узнать нельзя."""
+        try:
+            from justday import winaudio
+
+            return winaudio.sessions()
+        except Exception:
+            return []
+
+    @Slot(int, float, bool)
+    def setAudioSession(self, pid: int, level: float, muted: bool) -> None:
+        try:
+            from justday import winaudio
+
+            winaudio.set_session(pid, level, muted)
+        except Exception:
+            pass
+
     @Slot(float, bool)
     def setSystemVolume(self, level: float, muted: bool) -> None:
         # Ползунок «Система» в меню двигал заглушку Pipewire.qml, и звук на Windows не менялся (28 нояб.).

@@ -97,3 +97,15 @@ def test_server_mode_on_windows_reported_success_and_did_nothing(tmp_path, monke
     server.tick()
     assert not server.state().get("on")
     assert server.unlocked() in (True, False)
+
+
+def test_the_mixer_lists_programs_on_windows():
+    """«Discord на 50» и строки Микшера: громкость программ на Windows не читалась вовсе."""
+    from justday import winaudio
+
+    try:
+        got = winaudio.sessions()
+    except Exception as e:
+        pytest.skip(f"звуковой карты нет: {e}")  # раннер GitHub бывает без звука
+    assert all(0 <= s["volume"] <= 1 and s["pid"] and s["name"] for s in got)
+    assert winaudio.set_session(999_999_999, level=0.5) is False

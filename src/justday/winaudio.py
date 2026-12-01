@@ -39,6 +39,48 @@ def set_output(dev: str) -> None:
     AudioUtilities.SetDefaultDevice(dev, [ERole.eConsole, ERole.eMultimedia, ERole.eCommunications])
 
 
+def _com() -> None:
+    """COM живёт по потокам, а демон зовёт нас и из исполнителя."""
+    import contextlib
+
+    import comtypes
+
+    with contextlib.suppress(OSError):
+        comtypes.CoInitialize()
+
+
+def _live_sessions() -> list:
+    """Что сейчас держит звук: без системных звуков (у них нет процесса) и уже закрытых (State 2)."""
+    from pycaw.pycaw import AudioUtilities
+
+    return [s for s in AudioUtilities.GetAllSessions() if s.ProcessId and s.State != 2 and s.Process]
+
+
+def sessions() -> list[dict]:
+    """Громкость программ: [{pid, name, binary, volume, muted}], по строке на процесс."""
+    _com()
+    got: dict[int, dict] = {}
+    for s in _live_sessions():
+        binary = s.Process.name()
+        stem = binary.rsplit(".", 1)[0]
+        vol = s.SimpleAudioVolume
+        got.setdefault(s.ProcessId, {"pid": s.ProcessId, "name": stem if any(c.isupper() for c in stem) else stem.capitalize(),
+                                     "binary": stem, "volume": float(vol.GetMasterVolume()), "muted": bool(vol.GetMute())})
+    return list(got.values())
+
+
+def set_session(pid: int, level: float | None = None, muted: bool | None = None) -> bool:
+    """Все сессии процесса разом: у браузера их несколько. Выше 100% программы на Windows не усиливаются."""
+    _com()
+    hits = [s.SimpleAudioVolume for s in _live_sessions() if s.ProcessId == pid]
+    for vol in hits:
+        if level is not None:
+            vol.SetMasterVolume(max(0.0, min(1.0, level)), None)
+        if muted is not None:
+            vol.SetMute(int(muted), None)
+    return bool(hits)
+
+
 def volume_value(cur: float, arg: str) -> float:
     """`50%`, `10%+`, `10%-` (как у wpctl) → новая громкость 0..1."""
     if arg.endswith(("%+", "%-")):
@@ -52,13 +94,8 @@ def volume_value(cur: float, arg: str) -> float:
 def run(cmd: tuple[str, ...] | list[str]) -> bool:
     """Выполнить `wpctl`/`playerctl`/`xdg-open`/`loginctl lock-session` по-виндовски. False — не вышло или такой команды нет."""
     try:
-        if cmd[0] == "wpctl":  # COM живёт по потокам, а демон зовёт нас и из исполнителя
-            import contextlib
-
-            import comtypes
-
-            with contextlib.suppress(OSError):
-                comtypes.CoInitialize()
+        if cmd[0] == "wpctl":
+            _com()
         if cmd[0] == "xdg-open":  # «открой ютуб» из быстрого пути
             import os
 
