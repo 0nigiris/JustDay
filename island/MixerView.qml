@@ -206,6 +206,7 @@ Item {
                     Label2 {
                         font.pixelSize: 12
                         font.features: ({ "tnum": 1 })
+                        visible: !!lane.node   // микрофона нет — нет и громкости: «0%» и ползунок звали двигать пустоту
                         color: lane.silent ? JD.text3 : JD.text2
                         text: Math.round(lane.value * 100) + "%"
                     }
@@ -230,6 +231,7 @@ Item {
                 // Дорожка во всю ширину строки: целиться в неё надо не глядя.
                 Rectangle {
                     id: track
+                    visible: !!lane.node
                     Layout.fillWidth: true
                     Layout.preferredHeight: lane.strong ? 7 : 5
                     radius: height / 2
@@ -343,7 +345,7 @@ Item {
             // понимал, чем нижние полосы отличаются от верхней (13 окт) — ничем, кроме имени.
             tint: JD.accentOrange
             title: mx.source ? mx.deviceName(mx.source, "Микрофон") : "Микрофона нет"
-            note: "Что слышат остальные"
+            note: mx.source ? "Что слышат остальные" : "Подключите микрофон — он появится здесь сам"
         }
 
         Rectangle {
