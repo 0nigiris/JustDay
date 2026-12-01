@@ -34,7 +34,7 @@ ClippingRectangle {
         anchors.fill: parent
         // MPRIS отдаёт обложку готовым адресом «file:///…». Здесь ему приклеивали второй
         // file://, картинка не грузилась, и у чужого плеера вместо обложки всегда была нота.
-        source: !art.src ? "" : /^(https?|file|data|image):/.test(art.src) ? art.src : "file://" + art.src
+        source: !art.src ? "" : JD.fileUrl(art.src)
         sourceSize.height: art.size * 2
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

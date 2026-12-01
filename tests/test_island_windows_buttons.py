@@ -211,3 +211,20 @@ def test_commands_from_the_island_reach_jarvis_over_tcp(tmp_path, monkeypatch):
     r = subprocess.run([sys.executable, str(f), str(Path(__file__).parent.parent / "island" / "host.py")],
                        env=env, capture_output=True, timeout=60, encoding="utf-8")
     assert r.returncode == 0 and r.stdout.strip() == "ответ", r.stdout + r.stderr
+
+
+def test_windows_paths_became_addresses_of_a_machine_named_c():
+    """«file://» + «C:\\…» — картинки, видео и снимки из буфера на Windows не открывались."""
+    from PySide6.QtCore import QCoreApplication, QUrl
+    from PySide6.QtQml import QJSEngine
+
+    app = QCoreApplication.instance() or QCoreApplication([])
+    src = (Path(__file__).parent.parent / "island/JD.qml").read_text(encoding="utf-8")
+    eng = QJSEngine(app)
+    eng.evaluate(src[src.index("    function fileUrl("):src.index("    function plainPaths(")])
+    for path, url in {r"C:\Users\я b.png": "file:///C:/Users/я b.png", "/a#?%.png": "file:///a%23%3F%25.png",
+                      r"\\nas\s\a.png": "file://nas/s/a.png", "https://a/b": "https://a/b", "": ""}.items():
+        got = eng.evaluate(f"fileUrl({json.dumps(path)})").toString()
+        assert QUrl(got) == QUrl(url), (path, got)
+        if url.startswith("file:"):
+            assert eng.evaluate(f"localPath({json.dumps(got)})").toString() == path.replace("\\", "/")

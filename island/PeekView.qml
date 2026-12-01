@@ -18,8 +18,7 @@ View {
     readonly property var spot: (JD.playerInPeek && JD.musicPlaying) ? JD.musicPlayer : null
     readonly property string spotArt: {
         const u = pv.spot && pv.spot.trackArtUrl ? String(pv.spot.trackArtUrl) : ""
-        if (u.indexOf("file://") === 0) return decodeURIComponent(u.slice(7))
-        return u
+        return JD.localPath(u)
     }
     readonly property string event: JD.workers > 0 ? JD.tr("Клод работает") + (JD.workers > 1 ? " ×" + JD.workers : "")
                                     : JD.runningJob ? JD.runningJob.title + " · " + JD.jobTime(JD.runningJob)

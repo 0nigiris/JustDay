@@ -1224,12 +1224,25 @@ Singleton {
         trashWaiting = true
     }
     property bool trashWaiting: false
+    // Путь ↔ адрес. «file://» + путь на Windows давал «file://C:\\…» — машину с именем «c», и картинки,
+    // видео и снимки из буфера там не открывались; «#» и «?» в имени ломали адрес и на Linux.
+    function fileUrl(path) {
+        const p = String(path || "")
+        if (p === "" || /^(file|https?|image|data|qrc):/.test(p)) return p
+        const enc = encodeURI(/^[A-Za-z]:|^\\\\/.test(p) ? p.replace(/\\/g, "/") : p).replace(/#/g, "%23").replace(/\?/g, "%3F")
+        return enc.startsWith("//") ? "file:" + enc : "file://" + (enc[0] === "/" ? "" : "/") + enc
+    }
+    function localPath(url) {
+        let s = String(url || "")
+        if (!s.startsWith("file:")) return s
+        s = decodeURIComponent(s.replace(/^file:(\/\/(?=\/))?/, ""))
+        return /^\/[A-Za-z]:/.test(s) ? s.slice(1) : s
+    }
     function plainPaths(urls) {
         const out = []
         for (const u of (urls || [])) {
-            let s = String(u)
-            if (s.startsWith("file://")) s = decodeURIComponent(s.slice(7))
-            if (s && s[0] === "/") out.push(s)
+            const s = localPath(u)
+            if (/^(\/|[A-Za-z]:)/.test(s)) out.push(s)
         }
         return out
     }
@@ -2095,7 +2108,9 @@ Singleton {
     readonly property string orbStyle: String(island.orb_style || (island.orbs === false ? "ring" : "dots"))
     readonly property bool orbsOn: orbStyle !== "ring"
     readonly property string orbFile: orbStyle === "dots" || orbStyle === "ring" ? ""
-        : "file://" + Quickshell.env("HOME") + "/.config/justday/orbs/" + orbStyle + ".qml"
+        : orbDir + "/" + orbStyle + ".qml"
+    readonly property string orbDir: fileUrl(Qt.platform.os === "windows" ? Quickshell.env("APPDATA") + "\\JustDay\\orbs"
+                                                                          : Quickshell.env("HOME") + "/.config/justday/orbs")
     readonly property bool sfxOn: island.ui_sounds !== false && !gameMode
     // Один «голос» на все звуки: прежде на каждый звук был свой pw-play, и щелчок, открытие и
     // «слушаю» накладывались друг на друга кашей. Теперь новый звук обрывает прежний, а наведение
@@ -2103,13 +2118,15 @@ Singleton {
     property string sfxNext: ""
     function sfx(name) {
         if (!sfxOn) return
+        const wav = localPath(Qt.resolvedUrl("sounds/" + name + ".wav"))
+        if (Qt.platform.os === "windows") { Quickshell.execDetached(["pw-play", wav]); return }  // host.py: winsound
         if (sfxVoice.running) {
             if (name === "hover") return
             sfxNext = name
             sfxVoice.running = false
             return
         }
-        sfxVoice.command = ["pw-play", "--volume=0.7", Qt.resolvedUrl("sounds/" + name + ".wav").toString().replace("file://", "")]
+        sfxVoice.command = ["pw-play", "--volume=0.7", wav]
         sfxVoice.running = true
     }
     Process {

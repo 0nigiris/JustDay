@@ -41,7 +41,7 @@ Item {
             anchors.fill: parent; anchors.margins: 10
             fillMode: Image.PreserveAspectFit
             asynchronous: true
-            source: tv.bigImage ? "file://" + tv.bigImage : ""
+            source: JD.fileUrl(tv.bigImage)
         }
     }
 
@@ -383,7 +383,7 @@ Item {
                             anchors.margins: 1
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
-                            source: row.modelData.file ? ("file://" + row.modelData.file) : ""
+                            source: JD.fileUrl(row.modelData.file)
                         }
                     }
                     Icon {

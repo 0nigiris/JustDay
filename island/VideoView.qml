@@ -41,7 +41,7 @@ View {
 
     MediaPlayer {
         id: player
-        source: vv.ready ? "file://" + vv.v.file : ""
+        source: vv.ready ? JD.fileUrl(vv.v.file) : ""
         videoOutput: screenOut
         playbackRate: JD.videoRate
         audioOutput: AudioOutput {
@@ -91,7 +91,7 @@ View {
         Image {
             anchors.fill: parent
             visible: !vv.ready
-            source: vv.v.thumb ? (vv.v.thumb.startsWith("http") ? vv.v.thumb : "file://" + vv.v.thumb) : ""
+            source: vv.v.thumb ? (JD.fileUrl(vv.v.thumb)) : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             opacity: 0.4

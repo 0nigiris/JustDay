@@ -96,8 +96,7 @@ Item {
         source: {
             if (ic.fileIcon && !ic.fileBroken) {
                 const n = String(ic.resolvedName || "")
-                if (n.startsWith("file:") || n.startsWith("image:")) return n
-                return "file://" + n
+                return JD.fileUrl(n)
             }
             const bare = ic.fileBroken ? String(ic.name || "").split("/").pop().replace(/\.(png|svgz?|xpm|ico)$/i, "")
                                        : ic.resolvedName

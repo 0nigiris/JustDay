@@ -58,7 +58,7 @@ View {
             Image {
                 id: preview
                 anchors.fill: parent
-                source: cv.c.thumb ? (cv.c.thumb.startsWith("http") ? cv.c.thumb : "file://" + cv.c.thumb) : ""
+                source: cv.c.thumb ? (JD.fileUrl(cv.c.thumb)) : ""
                 sourceSize.width: 1128
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true

@@ -1449,7 +1449,7 @@ Item {
                     }
                     FolderListModel {
                         id: ownOrbs
-                        folder: "file://" + Quickshell.env("HOME") + "/.config/justday/orbs"
+                        folder: JD.orbDir
                         nameFilters: ["*.qml"]
                         showDirs: false
                     }

@@ -775,6 +775,10 @@ def _on_windows(cmd: list[str]) -> bool:
     elif "systemsettings" in script or prog in _MS_SETTINGS:
         page = "ms-settings:network-wifi" if "kcm_networkmanagement" in cmd else "ms-settings:bluetooth" if "kcm_bluetooth" in cmd else ""
         _shell_open(page or _MS_SETTINGS.get(prog, "ms-settings:"))
+    elif prog == "pw-play":                           # JD.sfx: звуки интерфейса
+        import winsound
+
+        winsound.PlaySound(args[-1], winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
     elif prog == "spectacle":
         _shell_open("ms-screenclip:")
     elif prog in ("sh", "systemctl", "python3", "notify-send", "kwriteconfig6", "qdbus6"):

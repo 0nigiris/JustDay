@@ -224,7 +224,7 @@ ShellRoot {
             Image {
                 anchors.fill: parent
                 visible: Quickshell.env("JUSTDAY_ISLAND_WALLPAPER") !== "1"
-                source: visible ? "file://" + Quickshell.env("JUSTDAY_ISLAND_WALLPAPER") : ""
+                source: visible ? JD.fileUrl(Quickshell.env("JUSTDAY_ISLAND_WALLPAPER")) : ""
                 fillMode: Image.PreserveAspectCrop
             }
         }
@@ -661,7 +661,7 @@ ShellRoot {
                     let target = ""
                     if (drop.hasUrls && drop.urls.length) target = drop.urls[0].toString()
                     else if (drop.hasText) target = (drop.text || "").trim().split(/\s+/)[0]
-                    if (target.startsWith("file://")) target = decodeURIComponent(target.slice(7))
+                    target = JD.localPath(target)
                     if (!target) return
                     JD.videoDrop(target)
                     drop.accept(Qt.CopyAction)
