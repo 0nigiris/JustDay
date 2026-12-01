@@ -55,8 +55,7 @@ def call(method: str, params: dict | None = None, timeout: float = TIMEOUT) -> d
     """Вызвать метод бота. Возвращает `result` или бросает RuntimeError с текстом от телеграма."""
     key = token()
     if not key:
-        raise RuntimeError("нет токена бота: secret-tool store --label 'JustDay: telegram_token' "
-                           "service justday key telegram_token")
+        raise RuntimeError("нет токена бота: justday secret set telegram_token")
     params = dict(params or {})
     if method in ("sendMessage", "editMessageText"):
         # Превью ссылки телеграм строит сам, со своих серверов, едва сообщение отправлено. Текст

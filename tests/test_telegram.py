@@ -66,7 +66,7 @@ def test_the_assistant_stayed_silent_when_its_own_voice_failed(monkeypatch) -> N
 def test_sending_without_a_token_says_what_to_do(monkeypatch) -> None:
     """Токен живёт только в связке ключей. Если его там нет, это надо сказать словами."""
     monkeypatch.setattr(telegram, "token", lambda: "")
-    with pytest.raises(RuntimeError, match="secret-tool"):
+    with pytest.raises(RuntimeError, match="justday secret set"):
         telegram.call("getMe")
 
 

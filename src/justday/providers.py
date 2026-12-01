@@ -8,6 +8,7 @@ never in config files or in the assistant's memory.
 from __future__ import annotations
 
 import fnmatch
+import logging
 import os
 import re
 import shlex
@@ -90,7 +91,10 @@ def secret_get(name: str) -> str:
     if config.WINDOWS:  # связка Windows — «Диспетчер учётных данных»; secret-tool там нет
         import keyring
 
-        value = keyring.get_password("justday", name) or ""
+        try:
+            value = keyring.get_password("justday", name) or ""
+        except Exception:  # сеанс без хранилища (задача по расписанию, SSH): команда падала целиком
+            logging.getLogger(__name__).warning("Диспетчер учётных данных не ответил", exc_info=True)
     elif shutil.which("secret-tool") and not config.KEYRING_DEAD[0]:
         try:
             r = subprocess.run(["secret-tool", "lookup", *SECRET_ATTRS, "key", name], capture_output=True,

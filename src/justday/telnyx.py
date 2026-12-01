@@ -20,7 +20,7 @@
 Что нужно от человека один раз: `sudo dnf install cloudflared`, купить номер в портале Telnyx
 (~$1/мес), положить ключ в связку и поставить потолок трат.
 
-    secret-tool store --label 'JustDay: telnyx' service justday key telnyx
+    justday secret set telnyx
     justday config set phone.telnyx.from +1XXXXXXXXXX
     justday config set phone.telnyx.app_id XXXXXXXX
 """
@@ -68,8 +68,7 @@ def settings() -> dict:
 def ready() -> tuple[bool, str]:
     """Можно ли звонить и чего не хватает — словами, а не булевым нулём."""
     if not key():
-        return False, ("нет ключа: secret-tool store --label 'JustDay: telnyx' "
-                       "service justday key telnyx")
+        return False, "нет ключа: justday secret set telnyx"
     s = settings()
     if not s.get("from"):
         return False, "нет своего номера: justday config set phone.telnyx.from +1XXXXXXXXXX"

@@ -52,7 +52,7 @@ def test_it_says_what_is_missing_instead_of_failing_silently(monkeypatch) -> Non
     """
     monkeypatch.setattr(telnyx, "key", lambda: "")
     ok, why = telnyx.ready()
-    assert not ok and "secret-tool" in why, "про отсутствующий ключ никто не сказал"
+    assert not ok and "justday secret set telnyx" in why, "про отсутствующий ключ никто не сказал"
     monkeypatch.setattr(telnyx, "key", lambda: "KEY")
     monkeypatch.setattr(telnyx, "settings", dict)
     ok, why = telnyx.ready()

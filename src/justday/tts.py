@@ -349,7 +349,7 @@ class TTS:
 
         keys = [k for k in config.secrets("FISH_API_KEY") if self._eleven_dead.get(k, 0) < time.time()]
         if not keys:
-            raise OSError("no Fish Audio key (secret-tool store … key fish)")
+            raise OSError("no Fish Audio key (justday secret set fish)")
         req = {"text": sentence, "format": "pcm", "sample_rate": self.ELEVEN_RATE, "latency": "balanced",
                "chunk_length": 150, "prosody": {"speed": max(0.7, min(1.2, self.speed))}}
         if voice := str(self.cfg.get("fish_voice") or ""):

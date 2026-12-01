@@ -60,6 +60,12 @@ def t_mic(seconds: float = 3.0):
     from . import audio
 
     cfg = config.load()
+    if config.WINDOWS:
+        import sounddevice as sd
+
+        name = sd.query_devices(kind="input")["name"]  # нет микрофона — sounddevice скажет сам
+        pcm = sd.rec(int(seconds * 16000), samplerate=16000, channels=1, dtype="int16", blocking=True)
+        return f"source={name} samples={len(pcm)} rms={float(np.sqrt((pcm.astype(float) ** 2).mean())):.0f}"
     src = audio.find_node(cfg["audio"]["input"]) if cfg["audio"]["input"] else None
     if cfg["audio"]["input"] and not src:
         raise RuntimeError(f"no PipeWire source matching '{cfg['audio']['input']}'")
@@ -158,6 +164,8 @@ def t_desktop():
     """Чем управляем окнами и что рисует состояние — на каждом рабочем столе это разное."""
     from . import desktop
 
+    if config.WINDOWS:
+        return f"окна: {len(desktop.windows('list'))}"
     session = os.environ.get("XDG_SESSION_TYPE", "?")
     if desktop.backend() == "kwin":
         if not shutil.which("kwin-mcp"):
@@ -215,6 +223,12 @@ def t_files():
 
 
 def t_browser():
+    if config.WINDOWS:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations"
+                                                      r"\https\UserChoice") as k:
+            return f"default browser={winreg.QueryValueEx(k, 'ProgId')[0]}"
     if not shutil.which("xdg-open"):
         raise RuntimeError("xdg-open missing")
     default = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True).stdout.strip()
@@ -222,10 +236,16 @@ def t_browser():
 
 
 def t_claude():
-    from . import workers
+    from . import freellm, workers
 
+    cli = shutil.which(config.load()["brain"]["claude_cli"])
+    if not cli and config.WINDOWS:  # там он необязателен: думают бесплатные нейросети
+        ready = ", ".join(p["id"] for p in freellm.ready())
+        if not ready:
+            raise RuntimeError("думать нечем: нет ни Claude Code, ни ключа нейросети (Настройки → Модель)")
+        return f"Claude Code не ставили · думают: {ready}"
     a = workers.agents()
-    return f"claude {subprocess.run(['claude', '--version'], capture_output=True, text=True).stdout.strip()}, {len(a)} sessions visible"
+    return f"claude {subprocess.run([cli or 'claude', '--version'], capture_output=True, text=True).stdout.strip()}, {len(a)} sessions visible"
 
 
 def t_memory():
@@ -240,6 +260,8 @@ def t_local_llm():
     from . import localllm, providers
 
     cfg = config.load()
+    if config.WINDOWS and cfg["brain"].get("provider", "claude") != "ollama" and not localllm.available():
+        return "не ставили (необязательно)"
     if not localllm.available():
         raise RuntimeError(f"{cfg['local_llm']['model']} not served at {cfg['local_llm']['url']} "
                            "(systemctl --user status justday-ollama; scripts/setup-local-llm.sh)")
@@ -260,6 +282,8 @@ def t_mail():
 def t_software():
     import shutil
 
+    if config.WINDOWS:
+        return "программы ставит winget" if shutil.which("winget") else "winget не найден"
     if not shutil.which("jii"):
         return "JII not installed (optional, for «установи …»): https://github.com/0nigiris/JII"
     # Первая строка: с 0.1.21 jii печатает на --version ещё и шапку с адресами, и doctor её показывал.
@@ -276,6 +300,8 @@ def t_daemon():
 
 def t_hotkey():
     from .manage import hotkeys
+    if config.WINDOWS:
+        return ", ".join(f"{k}={v}" for k, v in hotkeys().items() if v)
     if not shutil.which("kreadconfig6") and not shutil.which("kreadconfig5"):
         # не KDE: сочетания живут в GNOME или в настройках самого окружения
         got = subprocess.run(["gsettings", "get", "org.gnome.settings-daemon.plugins.media-keys",
