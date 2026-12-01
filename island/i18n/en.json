@@ -1231,5 +1231,8 @@
   "Ключи хранятся в «Диспетчере учётных данных» Windows. Если один сервис упрётся в лимит, ответит другой. Текст просьб уходит тому, чей ключ отвечает.": "Keys are stored in Windows Credential Manager. If one service hits its limit, another answers. Your requests go to the service whose key answers.",
   "Он хранится в «Диспетчере учётных данных» Windows на этом компьютере и передаётся только серверу Google. Отозвать можно в любой момент на странице паролей приложений — остальной аккаунт он не открывает. ": "It is stored in Windows Credential Manager on this computer and is sent only to Google's server. You can revoke it any time on the app passwords page; it does not open the rest of the account. ",
   "Ссылка даёт только чтение и хранится в «Диспетчере учётных данных» Windows. Если она утекла — там же в настройках Google нажмите «Сбросить», старая перестанет работать.": "The link is read-only and is stored in Windows Credential Manager. If it leaks, press Reset in the same Google settings and the old one stops working.",
-  "Читает и пересказывает письма модель на этом компьютере: для этого нужна <a href='https://ollama.com'>Ollama</a>. Без неё работают уведомления о новых письмах и коды из них.": "Mail is read and summarised by a model on this computer, which needs <a href='https://ollama.com'>Ollama</a>. Without it, new-mail notifications and codes from mail still work."
+  "Читает и пересказывает письма модель на этом компьютере: для этого нужна <a href='https://ollama.com'>Ollama</a>. Без неё работают уведомления о новых письмах и коды из них.": "Mail is read and summarised by a model on this computer, which needs <a href='https://ollama.com'>Ollama</a>. Without it, new-mail notifications and codes from mail still work.",
+  "нет адаптера": "no adapter",
+  "Настройки Windows": "Windows settings",
+  "настройки Windows": "Windows settings"
 }

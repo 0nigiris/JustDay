@@ -20,9 +20,12 @@ import json
 import logging
 import os
 import shutil
+import struct
 import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 from . import config
 
@@ -39,6 +42,27 @@ PASTE_DELAY = 0.28
 _SET: dict | None = None
 
 
+def _font_chars(font: Path) -> set[int]:
+    """Символы, для которых в шрифте есть рисунок (таблица cmap, формат 12).
+
+    Набор новее шрифта Windows: свежие эмодзи показывались в сетке пустыми дырами, а вставленные —
+    квадратом. Пустой ответ (нет файла, другой формат) значит «не знаем» — тогда показываем всё."""
+    out: set[int] = set()
+    try:
+        b = font.read_bytes()
+        tabs = [struct.unpack_from(">4sLLL", b, 12 + 16 * i) for i in range(struct.unpack_from(">H", b, 4)[0])]
+        cmap = next(off for tag, _sum, off, _len in tabs if tag == b"cmap")
+        for i in range(struct.unpack_from(">H", b, cmap + 2)[0]):
+            at = cmap + struct.unpack_from(">L", b, cmap + 4 + 8 * i + 4)[0]
+            if struct.unpack_from(">H", b, at)[0] == 12:
+                for g in range(struct.unpack_from(">L", b, at + 12)[0]):
+                    lo, hi, _glyph = struct.unpack_from(">LLL", b, at + 16 + 12 * g)
+                    out.update(range(lo, hi + 1))
+    except (OSError, struct.error, StopIteration):
+        return set()
+    return out
+
+
 def load() -> dict:
     """Набор целиком: {"groups": [...], "items": [{c, n, g, k, e}]}. Читается один раз."""
     global _SET
@@ -47,6 +71,10 @@ def load() -> dict:
             _SET = json.loads(DATA.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             _SET = {"groups": [], "items": []}
+        if sys.platform == "win32":
+            have = _font_chars(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf")
+            if have:
+                _SET["items"] = [i for i in _SET["items"] if {ord(c) for c in i["c"]} - {0xFE0F, 0x200D} <= have]
         for i, item in enumerate(_SET["items"]):
             item["i"] = i        # канонический порядок: им же разрешаем ничьи в поиске
     return _SET

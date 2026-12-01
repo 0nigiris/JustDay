@@ -278,7 +278,8 @@ ShellRoot {
         readonly property bool big: ["expanded", "settings", "compose", "player", "tools"].includes(island.mode)
         // Мышь перехватывается на весь экран только там, где это нужно для закрытия щелчком мимо:
         // меню, настройки, поле ввода. Плеер и видео живут поверх окон, не отнимая ни панель, ни рабочий стол.
-        readonly property bool modal: ["expanded", "settings", "compose", "tools"].includes(island.mode)
+        // Медиатека без музыки — окно выбора: щелчок мимо её закрывает. Играющий плеер работать под собой не мешает.
+        readonly property bool modal: ["expanded", "settings", "compose", "tools"].includes(island.mode) || (island.mode === "player" && !JD.musicOn)
         Binding { target: JD; property: "screenWidth"; value: win.screen ? win.screen.width : 1920 }
         Binding { target: JD; property: "screenHeight"; value: win.screen ? win.screen.height : 1080 }
         // the text field takes the keyboard at once (it was opened by a shortcut); menus only on click

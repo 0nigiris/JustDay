@@ -69,6 +69,7 @@ View {
                     Repeater {
                         model: [{ l: JD.tr("Сейчас играет"), cur: JD.playerPage === "now", page: "now" },
                                 { l: JD.tr("Медиатека"), cur: JD.playerPage === "library", page: "library" }]
+                               .filter(t => t.page !== "now" || JD.musicOn)  // в тишине «сейчас» пусто и закрывало плеер
                         Rectangle {
                             required property var modelData
                             width: pageText.implicitWidth + 24; height: 24; radius: 12

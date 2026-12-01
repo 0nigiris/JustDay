@@ -51,6 +51,7 @@ def links() -> dict:
 $p = Get-NetConnectionProfile -ErrorAction SilentlyContinue | Select-Object -First 1
 $a = if ($p) { Get-NetAdapter -InterfaceIndex $p.InterfaceIndex -ErrorAction SilentlyContinue }
 @{ net = [bool]$p; wifiAdapter = [bool]($a -and $a.PhysicalMediaType -match '802\.11'); name = "$($p.Name)"
+   has_wifi = [bool]($radios | Where-Object { $_.Kind -eq 'WiFi' }); has_bt = [bool]($radios | Where-Object { $_.Kind -eq 'Bluetooth' })
    wifi = [bool]($radios | Where-Object { $_.Kind -eq 'WiFi' -and $_.State -eq 'On' })
    bt = [bool]($radios | Where-Object { $_.Kind -eq 'Bluetooth' -and $_.State -eq 'On' }) } | ConvertTo-Json -Compress
 """)
@@ -60,7 +61,8 @@ $a = if ($p) { Get-NetAdapter -InterfaceIndex $p.InterfaceIndex -ErrorAction Sil
         return {"net": False, "kind": "", "name": "", "vpn": "", "bt": False, "wifi": False}
     kind = "wifi" if o.get("wifiAdapter") else "ethernet" if o.get("net") else ""
     return {"net": bool(o.get("net")), "kind": kind, "name": o.get("name", "") if kind == "wifi" else "",
-            "vpn": "", "bt": bool(o.get("bt")), "wifi": bool(o.get("wifi"))}
+            "vpn": "", "bt": bool(o.get("bt")), "wifi": bool(o.get("wifi")),
+            "has_wifi": bool(o.get("has_wifi")), "has_bt": bool(o.get("has_bt"))}
 
 
 def power(kind: str, on: bool) -> dict:

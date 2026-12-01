@@ -738,6 +738,9 @@ Singleton {
     readonly property bool vpnOn: vpnName !== ""
     property bool btOn: false
     property bool wifiOn: false
+    // Адаптера может не быть вовсе (ПК на кабеле): плитка «включалась» и молча гасла.
+    property bool wifiThere: true
+    property bool btThere: true
     // Плитки Wi‑Fi и Bluetooth в пульте: переключили — сразу показываем новое, а через секунду
     // спрашиваем правду (радио может не включиться, если его держит rfkill).
     function setWifi(on) { wifiOn = on; Quickshell.execDetached(["nmcli", "radio", "wifi", on ? "on" : "off"]); linkLater.restart() }
@@ -773,6 +776,8 @@ Singleton {
                     jd.vpnName = o.vpn || ""
                     jd.btOn = !!o.bt
                     jd.wifiOn = !!o.wifi
+                    jd.wifiThere = o.has_wifi !== false
+                    jd.btThere = o.has_bt !== false
                 } catch (e) {}
             }
         }
@@ -1546,7 +1551,7 @@ Singleton {
         // «думаю…» и ответ идут строкой поверх кадра, как субтитры
         if (video && !videoMini) return "video"
         if (dstate === "listening") return answerOpen ? "answer" : "listening"
-        if (playerOpen && musicOn) return "player"
+        if (playerOpen && (musicOn || playerPage === "library")) return "player"  // «Моя музыка» открывается и в тишине
         // Уведомление — в углу (NotifToastWindow) или, если так выбрано, на месте самого островка.
         if (notification && notifPlace === "island") return "notification"
         if (flashText) return "flash"
@@ -1858,7 +1863,7 @@ Singleton {
             if (m.player && m.player.paused && was && !was.paused) { pauseGrace = true; graceTimer.restart() }
             player = m.player
             playerAt = Date.now()
-            if (!m.player) playerOpen = false
+            if (!m.player && playerPage !== "library") playerOpen = false
         }
         // размер кадра не сбрасывается: его выбрали руками. Новый ролик всегда открывается развёрнутым
         if (m.video !== undefined) { if (!!m.video !== !!video) videoMini = false; video = m.video }

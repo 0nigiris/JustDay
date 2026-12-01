@@ -58,7 +58,7 @@ if getattr(sys, "frozen", False) and len(sys.argv) > 1 and not sys.argv[1].start
             _s.flush()
     os._exit(_code)
 
-from PySide6.QtCore import Property, QFileSystemWatcher, QLockFile, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, QTimer, QUrl, Signal, Slot, qInstallMessageHandler
+from PySide6.QtCore import Property, QFileSystemWatcher, QLockFile, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, Qt, QTimer, QUrl, Signal, Slot, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication, QIcon, QImage, QPixmap, QRegion
 from PySide6.QtNetwork import QLocalSocket, QTcpSocket
 from PySide6.QtQml import QJSValue, QmlAttached, QmlElement, QmlSingleton, QQmlApplicationEngine, qmlRegisterSingletonType, qmlRegisterType
@@ -867,6 +867,9 @@ def main() -> int:
                 os.environ.setdefault("JUSTDAY_FIRST_RUN", "1")
     app = QGuiApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    # Окно чата тёмное всегда; без этого у него была безликая иконка и белая шапка Windows.
+    app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "brand" / "justday.ico")))
+    app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     _register_qml()
     eng = QQmlApplicationEngine()
     global ROOT

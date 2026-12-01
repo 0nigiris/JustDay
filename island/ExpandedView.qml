@@ -129,7 +129,7 @@ View {
         notifs: JD.tr("Уведомления"), recent: JD.tr("Недавнее"),
         w_clock: JD.tr("Часы"), w_weather: JD.tr("Погода"), w_load: JD.tr("Нагрузка"), w_note: JD.tr("Заметка"),
         a_shot: JD.tr("Снимок экрана"), a_emoji: JD.tr("Эмодзи"), a_clip: JD.tr("Буфер обмена"), a_mixer: JD.tr("Микшер"),
-        a_load: JD.tr("Диспетчер"), a_files: JD.tr("Файлы"), a_kde: JD.tr("Настройки KDE"), a_update: JD.tr("Обновление"),
+        a_load: JD.tr("Диспетчер"), a_files: JD.tr("Файлы"), a_kde: Qt.platform.os === "windows" ? JD.tr("Настройки Windows") : JD.tr("Настройки KDE"), a_update: JD.tr("Обновление"),
         top_chat: JD.tr("Кнопка чата"), top_tools: JD.tr("Кнопка инструментов"), top_settings: JD.tr("Кнопка настроек") })
     readonly property var topIds: ["top_chat", "top_tools", "top_settings"]
     // Верхняя кнопка: в правке нажатие прячет её (красный минус в углу), в обычном режиме — делает своё.
@@ -814,12 +814,12 @@ View {
                 on: JD.coffeeOn; tint: JD.accentOrange
                 onToggled: ev.setting("desktop.coffee", !JD.coffeeOn) }
         GTile { id: tWifi; bid: "t_wifi"; icon: JD.wifiOn ? "wifi" : "wifi-off"; title: "Wi‑Fi"
-                onText: JD.netKind === "wifi" && JD.netName ? JD.netName : JD.tr("включён"); offText: JD.tr("выключен")
-                on: JD.wifiOn; tint: JD.accentBlue; onToggled: JD.setWifi(!JD.wifiOn)
+                onText: JD.netKind === "wifi" && JD.netName ? JD.netName : JD.tr("включён"); offText: JD.wifiThere ? JD.tr("выключен") : JD.tr("нет адаптера")
+                on: JD.wifiOn; tint: JD.accentBlue; onToggled: if (JD.wifiThere) JD.setWifi(!JD.wifiOn)
                 holdable: true; onHeld: radioSheet.show("wifi") }
         GTile { id: tBt; bid: "t_bt"; icon: "bluetooth"; title: "Bluetooth"
-                onText: JD.tr("включён"); offText: JD.tr("выключен")
-                on: JD.btOn; tint: JD.accentBlue; onToggled: JD.setBt(!JD.btOn)
+                onText: JD.tr("включён"); offText: JD.btThere ? JD.tr("выключен") : JD.tr("нет адаптера")
+                on: JD.btOn; tint: JD.accentBlue; onToggled: if (JD.btThere) JD.setBt(!JD.btOn)
                 holdable: true; onHeld: radioSheet.show("bt") }
         GTile { id: tServer; bid: "t_server"; icon: "moon"; title: JD.tr("Режим сервера"); onText: JD.tr("экраны погашены"); offText: JD.tr("обычная работа")
                 on: JD.serverMode; tint: JD.accentPurple; onToggled: JD.toggleServerMode() }
@@ -914,7 +914,7 @@ View {
         ATile { id: aLoad; bid: "a_load"; icon: "cpu"; title: JD.tr("Диспетчер"); onText: JD.tr("что грузит машину"); onToggled: JD.openTools("load") }
         ATile { id: aFiles; bid: "a_files"; icon: "folder-open"; title: JD.tr("Файлы"); onText: JD.tr("домашняя папка")
                 onToggled: { JD.closeAll(); Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) } }
-        ATile { id: aKde; bid: "a_kde"; icon: "sliders-horizontal"; title: JD.tr("Система"); onText: JD.tr("настройки KDE")
+        ATile { id: aKde; bid: "a_kde"; icon: "sliders-horizontal"; title: JD.tr("Система"); onText: Qt.platform.os === "windows" ? JD.tr("настройки Windows") : JD.tr("настройки KDE")
                 onToggled: { JD.closeAll(); JD.systemSettings("") } }
         ATile { id: aUpdate; bid: "a_update"; icon: "download"; title: JD.tr("Обновление"); onText: JD.tr("проверить сейчас"); onToggled: JD.checkUpdate() }
 
@@ -1156,7 +1156,7 @@ View {
                         Text { font.family: JD.fontFamily; text: modelData.has ? JD.tr("ключ есть") : JD.tr("вставить ключ"); color: modelData.has ? JD.text3 : JD.accentBlue; font.pixelSize: 10; Layout.alignment: Qt.AlignHCenter }
                     }
                     HoverHandler { id: keyHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: JD.openTools("welcome") }
+                    TapHandler { onTapped: JD.openSettings("model") }
                 }
             }
             Repeater {
@@ -1469,7 +1469,7 @@ View {
     // крутить, и визуальный пример». Раньше спрятанное лежало строкой кнопок под пультом — и
     // выглядело как список текста, а не как выбор виджета.
     readonly property var galGroups: [
-        { name: JD.tr("Плитки"), ids: ["t_mic", "t_voice", "t_sounds", "t_notifs", "t_coffee", "t_wifi", "t_bt", "t_server"] },
+        { name: JD.tr("Плитки"), ids: ["t_mic", "t_voice", "t_sounds", "t_notifs", "t_coffee", "t_wifi", "t_bt"].concat(Qt.platform.os === "windows" ? [] : ["t_server"]) },  // сервер из спящего ПК делает systemd, на Windows его нет
         { name: JD.tr("Виджеты"), ids: ["w_clock", "w_weather", "w_load", "w_note", "player", "ask", "sound", "event", "model"] },
         { name: JD.tr("Действия"), ids: ["a_shot", "a_emoji", "a_clip", "a_mixer", "a_load", "a_files", "a_kde", "a_update"] },
         { name: JD.tr("Остальное"), ids: ["notifs", "recent", "top_chat", "top_tools", "top_settings"] }]
@@ -1483,7 +1483,7 @@ View {
         a_shot: ["camera", "tile", JD.tr("область экрана")], a_emoji: ["smile", "tile", JD.tr("найти и вставить")],
         a_clip: ["clipboard", "tile", JD.tr("что копировали")], a_mixer: ["volume-2", "tile", JD.tr("звук программ")],
         a_load: ["cpu", "tile", JD.tr("что грузит машину")], a_files: ["folder-open", "tile", JD.tr("домашняя папка")],
-        a_kde: ["sliders-horizontal", "tile", JD.tr("настройки KDE")], a_update: ["download", "tile", JD.tr("проверить сейчас")],
+        a_kde: ["sliders-horizontal", "tile", Qt.platform.os === "windows" ? JD.tr("настройки Windows") : JD.tr("настройки KDE")], a_update: ["download", "tile", JD.tr("проверить сейчас")],
         notifs: ["bell-ring", "lines", ""], recent: ["list", "lines", ""],
         top_chat: ["message-circle", "dot", ""], top_tools: ["wand-sparkles", "dot", ""], top_settings: ["settings", "dot", ""] })
     function onBoard(id) {

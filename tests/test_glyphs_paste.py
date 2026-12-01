@@ -157,3 +157,14 @@ def test_paste_chord_keys_for_terminal(monkeypatch):
     assert ran[-1] == ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"]
     assert all(glyphs.is_terminal(a) for a in ("kitty", "org.wezfurlong.wezterm", "footclient", "Alacritty"))
     assert not glyphs.is_terminal("firefox")
+
+
+def test_emoji_newer_than_the_windows_font_left_holes_in_the_grid(tmp_path):
+    import struct
+    head = struct.pack(">LHHHH", 0x00010000, 1, 0, 0, 0) + struct.pack(">4sLLL", b"cmap", 0, 28, 0)
+    cmap = struct.pack(">HHHHL", 0, 1, 3, 10, 12) + struct.pack(">HHLLL", 12, 0, 28, 0, 1) + struct.pack(">LLL", 0x1F600, 0x1F603, 5)
+    font = tmp_path / "f.ttf"
+    font.write_bytes(head + cmap)
+    assert glyphs._font_chars(font) == {0x1F600, 0x1F601, 0x1F602, 0x1F603}
+    font.write_bytes(b"broken")
+    assert glyphs._font_chars(font) == set()

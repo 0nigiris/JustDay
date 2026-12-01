@@ -38,7 +38,7 @@ jobs:
           # utf8=1: без него файлы и тексты без явной кодировки читались как cp1251/cp1252, и русское портилось.
           pyinstaller --noconfirm --windowed --name JustDay --icon brand/justday.ico --python-option "X utf8=1" \
             --add-data "island;island" \
-            --add-data "src/justday/brain;justday/brain" --add-data "data;data" --add-data "pyproject.toml;." \
+            --add-data "src/justday/brain;justday/brain" --add-data "data;data" --add-data "brand/justday.ico;brand" --add-data "pyproject.toml;." \
             --collect-submodules justday --collect-submodules keyring --collect-submodules pycaw \
             --collect-all faster_whisper --collect-all openwakeword --collect-all ctranslate2 --collect-all onnxruntime \
             --hidden-import PySide6.QtMultimedia --hidden-import PySide6.QtQuickControls2 \
