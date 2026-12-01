@@ -63,7 +63,7 @@ def test_the_clipboard_history_was_empty_on_windows(tmp_path, monkeypatch):
     assert glyphs.to_clipboard("привет 🙂 мир")
     assert winclip.text() == "привет 🙂 мир"
     assert clipboard.poll_once(seen)["ok"] and clipboard.poll_once(seen) is None
-    assert [i["text"] for i in clipboard.items()] == ["привет 🙂 мир"]
+    assert [i["preview"] for i in clipboard.items()] == ["привет 🙂 мир"]
 
 
 def test_a_copied_picture_survives_the_windows_clipboard(tmp_path):

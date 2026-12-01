@@ -180,7 +180,9 @@ def uptime() -> float:
         return 0.0
 
 
-def loadavg() -> list[float]:
+def loadavg() -> list[float] | None:
+    if config.WINDOWS:
+        return None
     parts = _read(PROC / "loadavg").split(" ")
     try:
         return [float(p) for p in parts[:3]]

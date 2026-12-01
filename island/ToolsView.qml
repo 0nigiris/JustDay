@@ -100,7 +100,7 @@ Item {
                             { id: "history", name: "История", icon: "message-circle" },
                             { id: "load", name: "Машина", icon: "activity" },
                             { id: "widgets", name: "Виджеты", icon: "plus" },
-                        ]
+                        ].filter(t => t.id !== "claude" || JD.hasClaude)
                         delegate: Rectangle {
                             required property var modelData
                             readonly property bool on: tv.page === modelData.id
@@ -642,8 +642,9 @@ Item {
                                     text: {
                                         if (!tv.load) return ""
                                         if (modelData.key === "cpu")
-                                            return (tv.load.cpu.count || 0) + " ядер · средняя "
-                                                   + (tv.load.load || [0])[0].toFixed(2)
+                                            return (tv.load.cpu.count || 0) + JD.tr(" ядер")
+                                                   // средней загрузки на Windows нет вовсе: писалось «средняя 0.00»
+                                                   + (tv.load.load ? JD.tr(" · средняя ") + tv.load.load[0].toFixed(2) : "")
                                         if (modelData.key === "mem")
                                             return (tv.load.memory.used / 1024).toFixed(1) + " из "
                                                    + (tv.load.memory.total / 1024).toFixed(0) + " ГБ"

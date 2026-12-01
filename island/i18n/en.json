@@ -1234,5 +1234,7 @@
   "Читает и пересказывает письма модель на этом компьютере: для этого нужна <a href='https://ollama.com'>Ollama</a>. Без неё работают уведомления о новых письмах и коды из них.": "Mail is read and summarised by a model on this computer, which needs <a href='https://ollama.com'>Ollama</a>. Without it, new-mail notifications and codes from mail still work.",
   "нет адаптера": "no adapter",
   "Настройки Windows": "Windows settings",
-  "настройки Windows": "Windows settings"
+  "настройки Windows": "Windows settings",
+  " ядер": " cores",
+  " · средняя ": " · average "
 }
