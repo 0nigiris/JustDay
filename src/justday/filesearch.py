@@ -30,6 +30,7 @@ SKIP_DIR_NAMES = {
     ".local", ".var", ".npm", ".yarn", ".pnpm-store", ".bun", ".cargo", ".rustup",
     ".spicetify", ".steam", ".thumbnails", ".Trash", "Trash",
     "Steam", "steamapps", "Proton", "lutris", "target",  # rust build
+    "AppData", "desktop.ini",
 }
 # Path fragments that mean "noise" even when plocate finds them under $HOME.
 NOISE_PATH_PARTS = (
@@ -43,6 +44,7 @@ COMMON_DIRS = (
     "Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music",
     "Projects", "projects", "src", "code", "dev", "Development", "repos", "git",
     "Work", "work", "Notes", "notes",
+    "OneDrive",  # Windows переносит туда «Рабочий стол» и «Документы»
 )
 
 _cache: dict | None = None
@@ -67,6 +69,8 @@ def _noisy(path: str) -> bool:
 
 
 def _icon_for(path: Path) -> str:
+    if config.WINDOWS:  # линуксовых имён значков там нет, зато Проводник знает значок любого файла
+        return desktop.win_icon(str(path))
     if path.is_dir():
         return "folder"
     ext = path.suffix.lower()
@@ -106,6 +110,8 @@ def _row(path: str, *, name: str = "", sub: str = "") -> dict | None:
 
 def _should_skip(name: str) -> bool:
     if name in SKIP_DIR_NAMES:
+        return True
+    if config.WINDOWS and name.lower().startswith("ntuser."):
         return True
     if name.startswith(SKIP_NAME_PREFIXES) and name not in {".config", ".local"}:
         # Still skip most dotdirs; .config / .local are handled by not walking them deep.
@@ -319,7 +325,7 @@ def search(query: str = "", limit: int = 24) -> list[dict]:
             return
         seen.add(row["id"])
         # Prefer common user dirs (Documents/Downloads/…) over deep src trees.
-        path_f = row["id"].replace(str(_home()), "~", 1)
+        path_f = row["id"].replace(str(_home()), "~", 1).replace(os.sep, "/")
         depth = path_f.count("/")
         prefer = 0
         for tip in ("~/Desktop", "~/Documents", "~/Downloads", "~/Pictures",
@@ -365,15 +371,9 @@ def open_path(path: str) -> dict:
     p = Path(path).expanduser()
     if not p.exists():
         return {"ok": False, "error": "файл не найден", "path": str(p)}
-    cmd = ["xdg-open", str(p)]
-    try:
-        subprocess.Popen(
-            desktop.detached(cmd), start_new_session=True,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+    if desktop.open_external(str(p)):
         return {"ok": True, "kind": "file", "id": str(p), "name": p.name}
-    except OSError as e:
-        return {"ok": False, "error": str(e), "path": str(p)}
+    return {"ok": False, "error": "система не знает, чем это открыть", "path": str(p)}
 
 
 def stats() -> dict:

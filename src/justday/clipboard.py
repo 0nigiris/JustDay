@@ -381,6 +381,10 @@ def put_back(which: str, *, paste: bool = True, ready=None, app: str = "") -> di
 def _copy_image(path: str) -> bool:
     from . import face
 
+    if config.WINDOWS:
+        from . import winclip
+
+        return winclip.put_image(path)
     cmd = (["wl-copy", "--type", "image/png"] if face.session() == "wayland" and shutil.which("wl-copy")
            else ["xclip", "-selection", "clipboard", "-t", "image/png"] if shutil.which("xclip") else [])
     if not cmd:
@@ -515,7 +519,19 @@ def store_watched(data: bytes, *, image: bool = False) -> dict:
 
 
 def poll_once(seen: dict) -> dict | None:
-    """Один взгляд на буфер для X11. `seen` — то, что демон помнит между вызовами."""
+    """Один взгляд на буфер для X11 и Windows. `seen` — то, что демон помнит между вызовами."""
+    if config.WINDOWS:
+        from . import winclip
+
+        now = winclip.sequence()
+        if now == seen.get("seq"):
+            return None
+        first, seen["seq"] = "seq" not in seen, now
+        if first or winclip.secret():  # лежавшее до нас не наше: мы не видели, пароль ли это
+            return None
+        if body := winclip.text():
+            return store(body)
+        return store(image=png) if (png := winclip.image()) else None
     if not shutil.which("xclip"):
         return None
     try:
@@ -560,5 +576,5 @@ def stats() -> dict:
     pinned = sum(1 for i in all_items if i.get("pinned"))
     return {"entries": len(all_items), "images": images, "pinned": pinned, "paused": paused(),
             "skipped": skipped()["count"],
-            "store": str(STORE), "watch": "wl-paste" if watch_argv() else "опрос xclip",
+            "store": str(STORE), "watch": "wl-paste" if watch_argv() else "user32" if config.WINDOWS else "опрос xclip",
             "size_kb": (STORE.stat().st_size // 1024 if STORE.is_file() else 0)}

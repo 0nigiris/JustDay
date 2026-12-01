@@ -39,6 +39,13 @@ def paste_image() -> str:
     Окно чата не умеет достать картинку из буфера само (QML видит в нём только текст), а мозгу нужен
     путь, а не байты: он смотрит картинку инструментом Read. Файл называется по содержимому, поэтому
     одна и та же вставка дважды не плодит копий."""
+    if config.WINDOWS:
+        from . import winclip
+
+        try:
+            return _keep_image(winclip.image(), "image/png")
+        except OSError:
+            return ""
     if shutil.which("wl-paste"):
         types_cmd, get_cmd = ["wl-paste", "--list-types"], ["wl-paste", "--type"]
     elif shutil.which("xclip"):
@@ -54,6 +61,10 @@ def paste_image() -> str:
         data = subprocess.run([*get_cmd, kind], capture_output=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
+    return _keep_image(data, kind)
+
+
+def _keep_image(data: bytes, kind: str) -> str:
     if not data or len(data) > MAX_IMAGE:
         return ""
     d = chats_dir() / "images"

@@ -15,14 +15,13 @@ import json
 import re
 import smtplib
 import ssl
-import subprocess
 import time
 import urllib.parse
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from html.parser import HTMLParser
 
-from . import config, contacts, events, localllm, providers
+from . import config, contacts, desktop, events, localllm, providers
 from .i18n import reply_language_hint, t
 
 MAIL_WORDS = re.compile(r"\b(почт\w*|письм\w*|писем|имейл\w*|емейл\w*|e-?mail\w*|мейл\w*|gmail|джимейл\w*|inbox|входящ\w*|mail|letters?)\b", re.I)
@@ -315,8 +314,7 @@ class MailAssistant:
                 url = web_link(letter)
                 if not url:
                     return t("Открыть в браузере умею только для Gmail."), False
-                subprocess.Popen(["xdg-open", url], start_new_session=True,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                desktop.open_external(url)
                 return t("Открыл в браузере."), False
             if action == "reply":
                 letter = letter or (self.letters[0] if len(self.letters) == 1 else None)

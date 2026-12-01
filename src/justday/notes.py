@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -22,6 +23,8 @@ DAY = re.compile(r"^##\s*(\d{4}-\d{2}-\d{2})")
 
 def _obsidian_config() -> Path:
     home = Path.home()
+    if config.WINDOWS:
+        return Path(os.environ.get("APPDATA") or home / "AppData/Roaming") / "obsidian/obsidian.json"
     return home / ".var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json"
 
 
@@ -42,14 +45,20 @@ def vault() -> Path | None:
             path = Path(str(item.get("path", "")))
             if path.is_dir():
                 return path
-    return None
+    return _own()  # Obsidian у человека нет: без этого «Добавить план» падал, а страница планов была пустой навсегда
+
+
+def _own() -> Path:
+    home = Path.home()
+    docs = next((d for d in (home / "Documents", home / "Документы") if d.is_dir()), config.DATA_DIR)
+    return docs / "JustDay"
 
 
 def plans_path() -> Path:
     """Файл с планами внутри хранилища (создаётся при первой записи)."""
     root = vault()
     if root is None:
-        raise RuntimeError("хранилище Obsidian не найдено: укажите [notes] vault в config.toml")
+        raise RuntimeError("папки из [notes] vault в config.toml нет на диске")
     name = str(config.load()["notes"].get("plans") or "Планы.md")
     path = (root / name).resolve()
     if root.resolve() not in path.parents and path != root.resolve():
@@ -208,6 +217,17 @@ def diary(day: str = "", extra: str = "") -> dict:
     path.write_text("\n".join(lines), encoding="utf-8")
     return {"ok": True, "file": str(path), "asked": len(asked), "closed": len(done_today),
             "left": len(left), "usd": round(spent, 2)}
+
+
+def open_plans() -> bool:
+    """Кнопка «Открыть файл»: в Obsidian, если планы лежат в его хранилище, иначе — чем открывает система."""
+    from . import desktop
+
+    file = plans_path()
+    if not file.is_file():
+        _write(["# Планы", ""])  # ещё ни одного плана: открывать было бы нечего
+    ours = vault() == _own()
+    return desktop.open_external(str(file) if ours else open_in_obsidian(str(file)))
 
 
 def open_in_obsidian(file: str = "") -> str:

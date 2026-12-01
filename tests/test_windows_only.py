@@ -51,3 +51,33 @@ def test_voice_key_went_to_a_plain_file_on_windows(monkeypatch, tmp_path):
     assert config.secret("ELEVENLABS_API_KEY") == "voice"
     config.set_secret("ELEVENLABS_API_KEY", "")
     assert not box and not config.secret("ELEVENLABS_API_KEY")
+
+
+def test_the_clipboard_history_was_empty_on_windows(tmp_path, monkeypatch):
+    from justday import clipboard, glyphs, winclip
+
+    monkeypatch.setattr(clipboard, "STORE", tmp_path / "clip.jsonl")
+    monkeypatch.setattr(clipboard, "BLOBS", tmp_path / "blobs")
+    seen: dict = {}
+    clipboard.poll_once(seen)
+    assert glyphs.to_clipboard("привет 🙂 мир")
+    assert winclip.text() == "привет 🙂 мир"
+    assert clipboard.poll_once(seen)["ok"] and clipboard.poll_once(seen) is None
+    assert [i["text"] for i in clipboard.items()] == ["привет 🙂 мир"]
+
+
+def test_a_copied_picture_survives_the_windows_clipboard(tmp_path):
+    from PySide6.QtGui import QColor, QImage
+
+    from justday import winclip
+
+    img = QImage(7, 5, QImage.Format.Format_RGB32)
+    img.fill(QColor("#336699"))
+    img.save(str(tmp_path / "a.png"))
+    assert winclip.put_image(str(tmp_path / "a.png"))
+    assert QImage.fromData(winclip.image()).pixelColor(3, 2) == QColor("#336699")
+    dib = winclip._bytes  # без готового PNG — из DIB, как кладут Paint и PrintScreen
+    with winclip._Open():
+        raw = dib(winclip.CF_DIB)
+    assert QImage.fromData(winclip._dib_to_png(raw)).pixelColor(3, 2) == QColor("#336699")
+    assert winclip.text() is None

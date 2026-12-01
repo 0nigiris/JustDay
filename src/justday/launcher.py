@@ -205,7 +205,7 @@ def _items(query: str, limit: int, *, windows: bool) -> list[dict]:
                     continue
                 rows.append((score, WINDOW, -1, _flat(title),
                              {"kind": "window", "id": str(win.get("id") or win.get("win") or ""),
-                              "name": title or app, "icon": "preferences-system-windows",
+                              "name": title or app, "icon": win.get("icon") or "preferences-system-windows",
                               "sub": "открыто · " + app}))
         except Exception:
             pass    # окнами может быть нечем управлять — это не повод ломать поиск программ

@@ -166,6 +166,20 @@ def detached(cmd: list[str]) -> list[str]:
 
 
 
+def open_external(target: str) -> bool:
+    """Открыть ссылку, файл или папку тем, чем их открывает система."""
+    if os.name == "nt":
+        from . import winaudio
+
+        return winaudio.run(["xdg-open", target])
+    try:
+        subprocess.Popen(detached(["xdg-open", target]), start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return False
+    return True
+
+
 # Как позвать программу в окне терминала: у каждого эмулятора своя форма записи. Раньше QML звал `kitty --hold …`
 # прямо в пяти местах — без kitty кнопки «Обновить» и «Установить голос» молча не делали ничего.
 _TERMINALS = {"kitty": (), "konsole": ("-e",), "alacritty": ("-e",), "foot": (), "wezterm": ("start", "--"),

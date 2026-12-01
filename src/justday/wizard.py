@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from . import config, manage, parts, providers
+from . import config, desktop, manage, parts, providers
 
 B, D, G, Y, C, R = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[36m", "\033[0m"
 
@@ -168,7 +168,7 @@ def step_model() -> None:
         if not acc["signed_in"] and acc.get("signin_url"):
             print("  " + W("Откроется ollama.com: создайте бесплатный аккаунт и подтвердите подключение компьютера."))
             print(f"  {B}{acc['signin_url']}{R}")
-            subprocess.run(["xdg-open", acc["signin_url"]], check=False)
+            desktop.open_external(acc["signin_url"])
             input(W("  Нажмите Enter, когда подтвердите… "))
         model = manage.MODELS["ollama_cloud"][0]
         providers.ensure_cloud_model(model)

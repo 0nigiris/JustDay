@@ -6,6 +6,8 @@
 которые слушает любой плеер Windows (Spotify, браузер, «Медиаплеер»)."""
 from __future__ import annotations
 
+import subprocess
+
 # Виртуальные мультимедийные клавиши Windows.
 # ponytail: play и pause обе жмут «играть/пауза» — без SMTC не узнать, играет ли сейчас; SMTC, если
 # «пауза» начнёт включать музыку.
@@ -53,7 +55,11 @@ def run(cmd: tuple[str, ...] | list[str]) -> bool:
         if cmd[0] == "xdg-open":  # «открой ютуб» из быстрого пути
             import os
 
-            os.startfile(cmd[1])
+            # .md и .toml на чистой Windows открыть нечем — вместо файла выскакивало «Чем открыть?».
+            if "://" not in cmd[1] and cmd[1].lower().endswith((".md", ".toml", ".log", ".jsonl")):
+                subprocess.Popen(["notepad.exe", cmd[1]])
+            else:
+                os.startfile(cmd[1])
             return True
         if tuple(cmd) == ("loginctl", "lock-session"):  # «заблокируй экран»
             import ctypes

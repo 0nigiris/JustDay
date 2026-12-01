@@ -104,9 +104,6 @@ class WatchersMixin:
         случается десятки раз.
         """
         loop = asyncio.get_running_loop()
-        if config.WINDOWS:
-            await self._watch_windows_win(loop)
-            return
         if desktop.backend() != "kwin":
             return
         self._layout = await loop.run_in_executor(None, desktop.layout_now)
@@ -177,6 +174,8 @@ class WatchersMixin:
             return False
 
         def back() -> bool:
+            if config.WINDOWS:  # список окон там — опрос раз в полсекунды, вставка его не дождётся
+                return bool(desktop.windows("active", wid=want))
             return any(w.get("id") == want and w.get("active") for w in self._windows or [] if isinstance(w, dict))
 
         time.sleep(0.015)  # событие о смене фокуса идёт чуть позже щелчка
@@ -205,7 +204,8 @@ class WatchersMixin:
         """
         loop = asyncio.get_running_loop()
         if config.WINDOWS:
-            return  # окна Windows даёт winwindows, KWin тут ни при чём
+            await self._watch_windows_win(loop)
+            return
         if desktop.backend() != "kwin":
             log.info("окна: KWin недоступен, док покажет только закреплённое")
             return

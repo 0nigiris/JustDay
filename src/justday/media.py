@@ -19,7 +19,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from . import config, palette
+from . import config, desktop, palette
 from .desktop import detached
 
 log = logging.getLogger("justday.media")
@@ -856,7 +856,7 @@ def playlist(query: str, limit: int = 100) -> tuple[str, list[dict]]:
 def open_browser(url: str, start: float = 0) -> None:
     if start > 3 and "youtube.com/watch" in url:
         url += f"&t={int(start)}s"
-    subprocess.Popen(detached(["xdg-open", url]), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    desktop.open_external(url)
 
 
 def open_window(target: str, start: float = 0, title: str = "", fullscreen: bool = False) -> None:

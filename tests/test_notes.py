@@ -76,3 +76,17 @@ def test_ссылка_для_obsidian(notes, vault) -> None:  # type: ignore[no-
     link = notes.open_in_obsidian(str(vault / "Планы.md"))
     assert link.startswith("obsidian://open?vault=")
     assert "file=" in link
+
+
+def test_без_obsidian_планы_всё_равно_работают(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """«Добавить план» падал у всех, у кого нет Obsidian, а «Открыть файл» не открывал ничего."""
+    from justday import desktop, notes
+
+    (tmp_path / "Documents").mkdir()
+    monkeypatch.setattr(notes.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(notes.config, "load", lambda: {"notes": {}})
+    opened: list[str] = []
+    monkeypatch.setattr(desktop, "open_external", lambda t: not opened.append(t))
+    notes.add("позвонить маме")
+    assert notes.open_plans() and opened == [str(tmp_path / "Documents/JustDay/Планы.md")]
+    assert [i["text"] for i in notes.items()] == ["позвонить маме"]

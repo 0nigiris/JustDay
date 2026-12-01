@@ -183,6 +183,13 @@ def remember(ch: str) -> None:
 
 def _clipboard_text() -> str | None:
     """Текст из буфера до того, как мы его займём. Нет текста (картинка, пусто) — None: вернуть нечего."""
+    if os.name == "nt":
+        from . import winclip
+
+        try:
+            return winclip.text()
+        except OSError:
+            return None
     if not shutil.which("wl-paste"):
         return None
     try:
@@ -199,8 +206,13 @@ def to_clipboard(text: str) -> bool:
     """Положить в буфер обмена. Wayland — wl-copy, X11 — xclip."""
     from . import face
 
-    if os.name == "nt":  # clip.exe есть на любой Windows; без BOM он читал бы кириллицу как кракозябры
-        return subprocess.run(["clip"], input=("\ufeff" + text).encode("utf-16-le"), timeout=5).returncode == 0
+    if os.name == "nt":
+        from . import winclip
+
+        try:
+            return winclip.put_text(text)
+        except OSError:
+            return False
     cmd = (["wl-copy", "--"] if face.session() == "wayland" and shutil.which("wl-copy")
            else ["xclip", "-selection", "clipboard"] if shutil.which("xclip") else [])
     if not cmd:
@@ -267,6 +279,10 @@ def type_out(text: str) -> tuple[bool, str]:
     говорит островок: «в буфере, вставьте Ctrl+V»."""
     from . import face
 
+    if os.name == "nt":
+        from . import winwindows
+
+        return bool(winwindows.type_text(text)["ok"]), "user32"
     tries: list[tuple[str, list[str]]] = []
     if face.session() == "wayland":
         if shutil.which("wtype") and not _kwin():
@@ -310,6 +326,10 @@ def paste_chord(terminal: bool = False) -> tuple[bool, str]:
     """
     from . import face
 
+    if os.name == "nt":
+        from . import winwindows
+
+        return bool(winwindows.keys("ctrl+v")["ok"]), "user32-ctrl-v"  # и консоль Windows вставляет по нему же
     name = "ctrl-shift-v" if terminal else "ctrl-v"
     tries: list[tuple[str, list[str]]] = []
     if face.session() == "wayland":

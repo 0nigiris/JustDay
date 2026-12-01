@@ -188,7 +188,7 @@ Item {
                       : pv.done.length ? JD.tr("Всё сделано") : ""
             }
             PillButton {
-                label: JD.tr("Открыть в Obsidian")
+                label: JD.tr("Открыть файл")
                 onClicked: JD.send({ cmd: "plan_open" })
             }
         }

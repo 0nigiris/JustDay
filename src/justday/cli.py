@@ -943,7 +943,9 @@ def main(argv: list[str] | None = None) -> None:
         elif a.action == "path":
             print(f"profile: {BRAIN_DIR / 'CLAUDE.md'}\nauto-memory: {mem}")
         elif a.action == "edit":
-            subprocess.Popen(["xdg-open", str(mem if mem.exists() else BRAIN_DIR)])
+            from . import desktop
+
+            desktop.open_external(str(mem if mem.exists() else BRAIN_DIR))
         else:
             print(f"# {BRAIN_DIR / 'CLAUDE.md'}\n")
             print((BRAIN_DIR / "CLAUDE.md").read_text() if (BRAIN_DIR / "CLAUDE.md").exists() else "(missing)")
@@ -1017,8 +1019,9 @@ def main(argv: list[str] | None = None) -> None:
             _print(notes.mark_done(text))
         elif a.action == "open":
             link = notes.open_in_obsidian(text or str(notes.plans_path()))
-            subprocess.Popen(["xdg-open", link], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            _print({"ok": bool(link), "link": link})
+            from . import desktop
+
+            _print({"ok": bool(link) and desktop.open_external(link), "link": link})
         else:
             _print({"file": str(notes.plans_path()), "items": notes.items(only_open=bool(text != "all"))})
     elif a.cmd == "promise":
@@ -1043,8 +1046,9 @@ def main(argv: list[str] | None = None) -> None:
 
         got = notes.diary(a.day, os.environ.get("JUSTDAY_TEXT", ""))
         if a.open:
-            subprocess.Popen(["xdg-open", notes.open_in_obsidian(got["file"])],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            from . import desktop
+
+            desktop.open_external(notes.open_in_obsidian(got["file"]))
         _print(got)
     elif a.cmd == "note":
         from . import notes
@@ -2164,7 +2168,9 @@ def _model_cmd(a) -> None:
             print(f"уже выполнен вход в Ollama: {acc.get('user') or ''}".strip())
         elif acc.get("signin_url"):
             print(f"Откройте и войдите (бесплатный аккаунт, карта не нужна):\n  {acc['signin_url']}")
-            subprocess.run(["xdg-open", acc["signin_url"]], check=False)
+            from . import desktop
+
+            desktop.open_external(acc["signin_url"])
         else:
             sys.exit(acc.get("error") or "Ollama не ответила")
     elif a.action == "status":

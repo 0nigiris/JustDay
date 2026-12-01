@@ -180,7 +180,7 @@ class BackgroundMixin:
                     spawn(self._clip_text_stream(proc))
             log.info("история буфера обмена: wl-paste, %d наблюдателя", len(self._clip_procs))
             return
-        log.info("история буфера обмена: опрос xclip")
+        log.info("история буфера обмена: опрос %s", "user32" if config.WINDOWS else "xclip")
         loop = asyncio.get_running_loop()
         while True:
             await asyncio.sleep(1.0)

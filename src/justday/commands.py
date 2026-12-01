@@ -393,11 +393,11 @@ class CommandsMixin:
         return {"ok": True, "sessions": got, "claudeLimits": sessions_mod.limits()}
 
     async def _cmd_plan_open(self, req: dict, writer: asyncio.StreamWriter) -> dict:
-        """«показать в Obsidian» со страницы планов"""
+        """«Открыть файл» со страницы планов"""
         from . import notes
 
-        await asyncio.get_running_loop().run_in_executor(None, notes.open_in_obsidian, "")
-        return {"ok": True}
+        # Раньше здесь только собирали ссылку obsidian://, а открыть её забыли: кнопка молчала.
+        return {"ok": await asyncio.get_running_loop().run_in_executor(None, notes.open_plans)}
 
     async def _cmd_plan_done(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         from . import notes
@@ -851,8 +851,7 @@ class CommandsMixin:
         path = str(req.get("path", "")).strip()
         if path:
             await asyncio.get_running_loop().run_in_executor(
-                None, lambda: subprocess.Popen(["xdg-open", path], start_new_session=True,
-                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                None, desktop.open_external, path)
         return {"ok": bool(path)}
 
     async def _cmd_trash_empty(self, req: dict, writer: asyncio.StreamWriter) -> dict:
