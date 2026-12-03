@@ -104,6 +104,9 @@ def latin_mode(cfg: dict) -> str:
     return "keep" if cfg.get("engine") in MULTILINGUAL else "translit"
 
 
+_SAPI_WARNED: set[str] = set()
+
+
 def sapi(sentence: str, speed: float, lang: str) -> np.ndarray:
     """Голос Windows (SAPI) в 22050 Гц моно — тот же формат, что у espeak-ng, ниже он так и пересчитывается."""
     import comtypes
@@ -119,7 +122,8 @@ def sapi(sentence: str, speed: float, lang: str) -> np.ndarray:
     voices = voice.GetVoices("Language=419" if lang == "ru" else "Language=409")
     if voices.Count:
         voice.Voice = voices.Item(0)
-    else:  # английский голос кириллицу пропускает молча — без этой строки не понять, почему тишина
+    elif lang not in _SAPI_WARNED:  # английский голос кириллицу пропускает молча — без этой строки не понять, почему тишина
+        _SAPI_WARNED.add(lang)  # по разу: doctor и каждая фраза твердили одно и то же
         log.warning("в Windows нет голоса для %s: Параметры → Время и язык → Речь → Добавить голоса", lang)
     voice.Rate = max(-10, min(10, round((speed - 1) * 10)))
     voice.Speak(sentence)

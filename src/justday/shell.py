@@ -298,13 +298,14 @@ def work(args: list[str] | None = None, *, force: str = "") -> int:
     только в Claude Code, а когда она кончилась, работать всё равно надо. Выбирать руками значит
     каждый раз сначала наткнуться на отказ. Поэтому выбирает команда, а человек просто садится.
     """
-    if force != "shell" and (force == "claude" or claude_answers()):
-        cli = shutil.which("claude")
-        if cli:
-            print("Claude отвечает — работаем в Claude Code.")
-            os.execve(cli, [cli, *(args or [])], dict(os.environ))
-            return 0
+    cli = shutil.which("claude")
+    # Без Claude Code проба тоже молчит, и человек читал «кончился лимит» там, где программы просто нет.
+    if force != "shell" and not cli:
         print("Claude Code не установлен — открываю оболочку.")
+    elif force != "shell" and (force == "claude" or claude_answers()):
+        print("Claude отвечает — работаем в Claude Code.")
+        os.execve(cli, [cli, *(args or [])], dict(os.environ))
+        return 0
     else:
         print("У Claude кончился лимит (или он не отвечает) — открываю оболочку.\n"
               "Прочитай ПЕРЕДАЧА.md: там что делалось до тебя и что дальше.")

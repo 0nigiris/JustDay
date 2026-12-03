@@ -67,3 +67,17 @@ def test_a_hung_daemon_showed_a_python_traceback(monkeypatch):
     r = cli.control("status")
     srv.close()
     assert r["ok"] is False and "завис" in r["error"]
+
+
+def test_mute_voice_got_a_green_tick(monkeypatch):
+    """В английской Windows без русского голоса doctor писал «✔ tts 0.0s audio», а Джарвис молчал."""
+    import numpy as np
+    import pytest
+
+    from justday import cli, tts
+
+    monkeypatch.setattr(tts.TTS, "synth", lambda self, text: np.zeros(0, dtype=np.int16))
+    monkeypatch.setattr(cli.config, "load", lambda: {"tts": {"engine": "silero", "sample_rate": 48000, "speaker": "x"},
+                                                      "audio": {"output": ""}})
+    with pytest.raises(RuntimeError, match="молчит"):
+        cli.t_tts()

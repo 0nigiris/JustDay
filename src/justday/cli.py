@@ -95,6 +95,9 @@ def t_tts(text: str = "Все системы в норме."):  # «сэр» о�
     if tts.cfg["engine"] == "none":  # «0.0s audio» с галочкой читалось как «голос работает»
         return f"выключен — молчит по выбору (вернуть: justday config set tts.engine {tts.cfg.get('previous_engine') or 'silero'})"
     pcm = tts.synth(normalize(text))
+    if not len(pcm):  # «0.0s audio» с галочкой: в английской Windows без русского голоса Джарвис нем
+        raise RuntimeError("голос молчит" + (": в Windows нет русского голоса — Параметры → Время и язык → Речь → "
+                                             "Добавить голоса, или justday parts add voice" if config.WINDOWS else ""))
     asyncio.run(audio.Player(config.load()["audio"]["output"]).play(pcm, tts.rate))
     fell_back = f" (нейросетевого голоса нет, звучит {'голос Windows' if config.WINDOWS else 'espeak-ng'} — justday parts add voice)" \
         if tts.cfg["engine"] == "silero" and not parts.have("voice") else ""
