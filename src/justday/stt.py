@@ -90,6 +90,11 @@ class STT:
         """
         import gc
 
+        # На Windows деструктор модели CTranslate2 виснет, держа GIL, и с ним вставал весь демон:
+        # через 15 минут тишины не отвечали ни островок, ни `justday status` (faster-whisper#71).
+        # Там модель живёт на процессоре и стоит полгигабайта памяти, а не видеопамять игры, — держим.
+        if config.WINDOWS:
+            return False
         with self._lock:
             if self._model is None:
                 return False

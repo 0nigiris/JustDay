@@ -46,3 +46,24 @@ def test_a_stranger_without_the_token_cannot_command_jarvis(tmp_path, monkeypatc
 
     asyncio.run(main())
     assert heard == [{"cmd": "status"}]
+
+
+def test_whisper_unload_froze_the_whole_daemon_on_windows(monkeypatch):
+    """На Windows деструктор CTranslate2 виснет с GIL: через 15 минут тишины демон вставал целиком."""
+    from justday.stt import STT
+    monkeypatch.setattr(config, "WINDOWS", True)
+    stt = STT({"language": "ru", "model": "x"})
+    stt._model = object()
+    assert stt.unload() is False and stt._model is not None
+
+
+def test_a_hung_daemon_showed_a_python_traceback(monkeypatch):
+    """`justday status` против зависшего демона печатал трассировку вместо понятной фразы."""
+    from justday import cli
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    monkeypatch.setattr(config, "control_socket", lambda t: socket.create_connection(srv.getsockname(), timeout=0.2))
+    r = cli.control("status")
+    srv.close()
+    assert r["ok"] is False and "завис" in r["error"]

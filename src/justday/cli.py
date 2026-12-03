@@ -32,13 +32,17 @@ def control(cmd: str, timeout: float | None = 10, **kw) -> dict:
     except (FileNotFoundError, ConnectionRefusedError):
         return {"ok": False, "error": ("daemon is not running: Джарвис ещё не запустился, подождите минуту или откройте JustDay" if config.WINDOWS
                                        else "daemon is not running (systemctl --user start justday)")}
-    s.sendall((json.dumps({"cmd": cmd, **kw}, ensure_ascii=False) + "\n").encode())
     buf = b""
-    while not buf.endswith(b"\n"):
-        chunk = s.recv(65536)
-        if not chunk:
-            break
-        buf += chunk
+    try:
+        s.sendall((json.dumps({"cmd": cmd, **kw}, ensure_ascii=False) + "\n").encode())
+        while not buf.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    except TimeoutError:
+        # Зависший демон показывал человеку трассировку питона вместо объяснения.
+        return {"ok": False, "error": "daemon is not responding: Джарвис завис, перезапустите JustDay"}
     return json.loads(buf.decode() or '{"ok": false}')
 
 
