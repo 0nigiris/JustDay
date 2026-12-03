@@ -112,6 +112,19 @@ def sd_notify(state: str) -> None:
         pass
 
 
+
+def _warm_stt(stt) -> None:
+    """Прогреть Whisper заранее — но только если есть чем слушать. На ноутбуке без микрофона (и в ВМ)
+    модель полгигабайта висела в памяти зря; при первой записи stt.load() всё равно её поднимет."""
+    try:
+        import sounddevice as sd
+
+        sd.query_devices(kind="input")
+    except Exception:  # нет устройства ввода или самой PortAudio
+        log.info("микрофона нет — Whisper не прогреваю")
+        return
+    stt.load()
+
 def _justday_on_path() -> None:
     """В JustDay.exe нет команды `justday`, а персона и навыки зовут именно её: мозг (Claude Code
     в Git Bash) и сцены получали «command not found». Две прокладки — для cmd/PowerShell и для bash.
@@ -1206,7 +1219,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         spawn(self._speech_worker())
         # Warm up models in the background so the first command is fast.
         if self.mic_on():  # keyboard-only setups never load speech recognition
-            loop.run_in_executor(None, self.stt.load)
+            loop.run_in_executor(None, _warm_stt, self.stt)
         elif self.cfg["audio"].get("microphone", True) and not parts.have("speech") and not config.WINDOWS:
             # Микрофон в настройках есть, а распознавания в окружении нет: молча превращаться
             # в «кнопка ничего не делает» нельзя — так и выглядела бы поломка.
