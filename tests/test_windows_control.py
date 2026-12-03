@@ -81,3 +81,18 @@ def test_mute_voice_got_a_green_tick(monkeypatch):
                                                       "audio": {"output": ""}})
     with pytest.raises(RuntimeError, match="молчит"):
         cli.t_tts()
+
+
+def test_tools_widgets_answered_no_such_panel():
+    """`justday tools widgets` предлагался в --help, а демон отвечал «нет такой панели» (3 дек., ВМ)."""
+    import ast
+    import re
+    from pathlib import Path
+
+    from justday import cli, commands
+    src = Path(cli.__file__).read_text(encoding="utf-8")
+    choices = ast.literal_eval(re.search(r'"which", nargs="\?", default="apps", choices=(\[.*?\])', src).group(1))
+    me = SimpleNamespace(publish=lambda **kw: None)
+    for which in choices:
+        got = asyncio.run(commands.CommandsMixin._cmd_panel(me, {"which": which}, None))
+        assert got["ok"], (which, got)

@@ -936,7 +936,7 @@ class CommandsMixin:
     async def _cmd_panel(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Открыть на островке нужную панель (горячая клавиша, `justday emoji`)"""
         which = str(req.get("which", ""))
-        if which not in ("emoji", "clip", "mixer", "plans", "claude", "load", "apps", ""):
+        if which not in ("emoji", "clip", "mixer", "plans", "claude", "load", "widgets", "apps", ""):
             resp = {"ok": False, "error": f"нет такой панели: {which}"}
         elif which == "apps":     # Alt+Space → Spotlight-поиск, не полное меню
             self.publish(menu="search")
