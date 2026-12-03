@@ -1012,7 +1012,7 @@ Item {
         // Много вариантов в одну строку вылезали за карточку и резались слева; длинные ряды переносятся.
         property real maxWidth: 520
         signal picked(var value)
-        readonly property real natural: segFlow.implicitWidth
+        readonly property real natural: segFlow.contentW
         implicitWidth: Math.min(natural, maxWidth) + 4
         implicitHeight: segFlow.height + 4
         width: implicitWidth
@@ -1024,7 +1024,7 @@ Item {
             x: 2; y: 2
             width: seg.width - 4
             spacing: 2
-            property real implicitWidth: { let w = 0; for (let i = 0; i < children.length; i++) w += children[i].implicitWidth + 2; return w }
+            property real contentW: { let w = 0; for (let i = 0; i < children.length; i++) w += children[i].implicitWidth + 2; return w }
             Repeater {
                 model: seg.options
                 Rectangle {

@@ -657,17 +657,17 @@ Item {
                                     id: spark
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    readonly property var data: history
-                                    onDataChanged: requestPaint()
+                                    readonly property var pts: history
+                                    onPtsChanged: requestPaint()
                                     onPaint: {
                                         const ctx = getContext("2d")
                                         ctx.reset()
-                                        if (data.length < 2) return
-                                        const stepX = width / Math.max(1, data.length - 1)
+                                        if (spark.pts.length < 2) return
+                                        const stepX = width / Math.max(1, spark.pts.length - 1)
                                         const y = (v) => height - Math.max(0, Math.min(100, v)) / 100 * height
                                         ctx.beginPath()
-                                        ctx.moveTo(0, y(data[0]))
-                                        for (let i = 1; i < data.length; i++) ctx.lineTo(i * stepX, y(data[i]))
+                                        ctx.moveTo(0, y(spark.pts[0]))
+                                        for (let i = 1; i < spark.pts.length; i++) ctx.lineTo(i * stepX, y(spark.pts[i]))
                                         ctx.strokeStyle = modelData.tint
                                         ctx.lineWidth = 1.6
                                         ctx.stroke()
