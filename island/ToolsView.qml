@@ -334,6 +334,13 @@ Item {
             model: tv.page === "clip" ? tv.items : []
             currentIndex: JD.toolsPick
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+            // Пустой буфер выглядел как сломанный лист: одни кнопки внизу и чернота сверху.
+            Label2 {
+                anchors.centerIn: parent
+                visible: clipList.count === 0
+                opacity: 0.55
+                text: "Пока пусто — скопируйте что-нибудь, и оно появится здесь"
+            }
             Connections {
                 target: JD
                 function onToolsPickChanged() {

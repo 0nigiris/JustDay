@@ -1309,7 +1309,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                     system_popups=want_popups,
                 ),
             )
-        events.emit("daemon_ready", socket=str(config.SOCKET_PATH), mic=self.mic.source, wakeword=bool(self._wake))
+        events.emit("daemon_ready", socket=f"127.0.0.1:{config.CONTROL_PORT}" if config.WINDOWS else str(config.SOCKET_PATH), mic=self.mic.source, wakeword=bool(self._wake))
         self._inbox_soon(delay=20)  # то, что оставили с телефона, пока компьютера не было
         stop = asyncio.Event()
         for sig in (signal.SIGTERM, signal.SIGINT):

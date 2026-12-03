@@ -472,7 +472,7 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("query", nargs="*")
     sp = sub.add_parser("radios", help="Windows: Wi‑Fi и Bluetooth для листов островка — links | wifi | bt | "
                                        "wifi-up SSID | wifi-power on|off | bt-power on|off")
-    sp.add_argument("args", nargs="*")
+    sp.add_argument("args", nargs="+")
     sp = sub.add_parser("windows", help="list/focus/close/minimize windows (KWin, на Windows — user32)")
     sp.add_argument("action", choices=["list", "focus", "close", "close-active", "minimize", "wake"])
     sp.add_argument("query", nargs="*")
