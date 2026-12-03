@@ -1814,7 +1814,10 @@ Singleton {
         Socket {
             property string payload
             path: jd.socketPath
-            onError: { console.warn("island: команда не дошла", JSON.parse(payload).cmd); destroy() }
+            property bool reached: false
+            // Демон, ответив, закрывает связь, и Quickshell зовёт это PeerClosedError: журнал был забит
+            // ложным «команда не дошла» (сотня за игру). Не дошла — только если связь так и не установилась.
+            onError: { if (!reached) console.warn("island: команда не дошла", JSON.parse(payload).cmd); destroy() }
             // Ответ на команду разбираем, а не выбрасываем. Раньше сокет умирал на первой строке,
             // и всё, что демон отвечает (сетка эмодзи, история буфера, нагрузка), не доходило вовсе:
             // островок узнавал только то, что демон присылает сам.
@@ -1829,7 +1832,7 @@ Singleton {
                     destroy()
                 }
             }
-            onConnectedChanged: if (connected) { write(payload + "\n"); flush() }
+            onConnectedChanged: if (connected) { reached = true; write(payload + "\n"); flush() }
             Component.onCompleted: connected = true
         }
     }
