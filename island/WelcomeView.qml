@@ -455,7 +455,7 @@ Item {
                            readonly property var part: JD.parts.music || {}
                            on: !part.error && (wl.musicAsked || !!part.done)
                            onPicked: if (!part.done && (!wl.musicAsked || part.error)) { wl.musicAsked = true; JD.installParts(["music"]) } }
-                    Card { width: parent.width
+                    Card { width: parent.width; visible: !part.nogpu
                            title: JD.tr("Студия на видеокарте")
                            hint: wl.partHint("studio", wl.studioAsked, JD.tr("картинки, увеличение, видео · ~25 ГБ · можно потом из настроек"),
                                              wl.win ? JD.tr("качается в фоне") : JD.tr("поставится после голоса, в фоне"))

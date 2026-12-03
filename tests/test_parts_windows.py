@@ -45,3 +45,16 @@ def test_config_is_never_half_written(monkeypatch, tmp_path):
     assert real.stat().st_ino != inode  # подменён целиком, а не переписан
     if not config.WINDOWS:
         assert real.stat().st_mode & 0o777 == 0o640
+
+
+def test_studio_not_offered_without_nvidia(monkeypatch):
+    """Знакомство на Windows без NVIDIA предлагало «Студию на видеокарте» — 25 ГБ, которые всё равно не встанут."""
+    from justday import parts
+
+    monkeypatch.setattr(config, "WINDOWS", True)
+    monkeypatch.setattr(modules, "_win_parts", {})
+    monkeypatch.setattr(parts, "have", lambda n: False)
+    monkeypatch.setattr(parts, "gpu", lambda: False)
+    assert modules.parts_state()["studio"] == {"nogpu": True}
+    monkeypatch.setattr(parts, "gpu", lambda: True)
+    assert modules.parts_state()["studio"] == {"done": False}

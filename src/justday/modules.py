@@ -186,7 +186,13 @@ def parts_state() -> dict:
     """Что с частями Windows: {"music": {"done": true}, "studio": {"error": …}}. На Linux пусто."""
     from . import parts
 
-    return {n: _win_parts.get(n) or {"done": parts.have(n)} for n in parts.PARTS} if config.WINDOWS else {}
+    if not config.WINDOWS:
+        return {}
+    got = {n: _win_parts.get(n) or {"done": parts.have(n)} for n in parts.PARTS}
+    # Без NVIDIA знакомство всё равно предлагало «Студию на видеокарте»: человек ждал 25 ГБ, а получал отказ.
+    if "studio" in got and "studio" not in _win_parts and not got["studio"]["done"] and not parts.gpu():
+        got["studio"] = {"nogpu": True}
+    return got
 
 
 def _parts_on_windows(names: list[str], changed=lambda: None) -> dict:
