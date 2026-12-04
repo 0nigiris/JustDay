@@ -137,8 +137,89 @@ def _scan_apps() -> list[dict]:
                 # окно — та самая закреплённая программа, и рисует её вторым значком.
                 "wmclass": e.get("StartupWMClass", ""),
             }
+    from .dock import find_icon  # dock сам импортирует этот модуль
+    for a in apps.values():
+        ic = a["icon"]
+        if ".appimage" in a["exec"].lower() and not (ic.startswith("/") and Path(ic).is_file()) and not (ic and find_icon(ic)):
+            a["icon"] = appimage_icon(a["exec"]) or ic
     _apps_cache = (time.monotonic(), list(apps.values()))
     return _apps_cache[1]
+
+
+_win_icons: dict[str, str] = {}
+
+
+def window_icons(wins: list, *, allow_slow: bool = True) -> bool:
+    """Подписать окна без своего .desktop значком их AppImage (по APPIMAGE в окружении процесса).
+
+    Без этого окно такой программы док искал в теме по appId и рисовал шестерёнку. Ответ помним по
+    appId: окружение читается один раз. allow_slow=False — только из памяти; True, если всё нашлось там.
+    """
+    done = True
+    for w in wins:
+        a = str(w.get("app") or "")
+        if not a:
+            continue
+        if a not in _win_icons:
+            if not allow_slow:
+                done = False
+                continue
+            icon = ""
+            try:
+                env = Path(f"/proc/{int(w.get('pid') or 0)}/environ").read_bytes().split(b"\0")
+                img = next((e[9:].decode() for e in env if e.startswith(b"APPIMAGE=")), "")
+                icon = appimage_icon(f'"{img}"') if img else ""
+            except (OSError, ValueError):
+                pass
+            _win_icons[a] = icon
+        if _win_icons[a]:
+            w["icon"] = _win_icons[a]
+    return done
+
+
+def appimage_icon(exec_line: str) -> str:
+    """Значок, зашитый внутрь AppImage.
+
+    Такие программы пишут в .desktop «Icon=имя», а сам значок в систему не ставят: док, меню и поиск
+    не находили его и рисовали шестерёнку (Millida Launcher, 4 дек.). Внутри образа он всегда есть как
+    .DirIcon — обычно ссылка на файл, поэтому идём по ссылкам. Достаём один раз на версию файла.
+    """
+    import shlex
+    import tempfile
+
+    from . import config  # лениво: desktop нарочно не тянет config при импорте
+    try:
+        img = Path(next(w for w in shlex.split(exec_line) if w.lower().endswith(".appimage")))
+        st = img.stat()
+    except (StopIteration, ValueError, OSError):
+        return ""
+    cache = config.STATE_DIR / "appimage-icons"
+    stem = f"{img.stem}-{st.st_size}-{int(st.st_mtime)}"
+    for got in cache.glob(stem + ".*"):
+        return str(got) if got.suffix != ".none" else ""
+    cache.mkdir(parents=True, exist_ok=True)
+    out = ""
+    with tempfile.TemporaryDirectory() as tmp:
+        root, name = Path(tmp) / "squashfs-root", ".DirIcon"
+        for _ in range(4):
+            try:
+                subprocess.run([str(img), "--appimage-extract", name], cwd=tmp, capture_output=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                break
+            f = root / name
+            if not f.is_symlink():
+                if f.is_file() and f.stat().st_size:
+                    head = f.read_bytes()[:256]
+                    ext = ".svg" if b"<svg" in head or head.lstrip().startswith(b"<?xml") else ".png"
+                    shutil.copyfile(f, cache / (stem + ext))
+                    out = str(cache / (stem + ext))
+                break
+            name = os.path.normpath(os.path.join(os.path.dirname(name), os.readlink(f)))
+            if name.startswith(".."):
+                break
+    if not out:
+        (cache / (stem + ".none")).touch()  # не дёргать образ на каждом обновлении списка
+    return out
 
 
 def find_apps(query: str, limit: int = 5) -> list[dict]:

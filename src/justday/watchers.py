@@ -228,6 +228,10 @@ class WatchersMixin:
                         got = json.loads(payload)
                     except ValueError:
                         continue
+                    # Новая программа — читаем её окружение и, может быть, распаковываем значок: это
+                    # секунды, поэтому не в цикле событий. Знакомые подписываются из памяти сразу.
+                    if isinstance(got, list) and not desktop.window_icons(got, allow_slow=False):
+                        await loop.run_in_executor(None, desktop.window_icons, got)
                     if got == self._windows or got == self._windows_pending:
                         continue
                     # Бурю геометрии (окно тянут за угол) надо сглаживать, иначе док
