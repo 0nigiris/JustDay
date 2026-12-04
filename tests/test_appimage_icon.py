@@ -1,6 +1,7 @@
 """AppImage пишет в .desktop «Icon=имя», а значок в систему не ставит: док рисовал шестерёнку (4 дек.)."""
 
 import stat
+from pathlib import Path
 
 from justday import config, desktop
 
@@ -23,7 +24,7 @@ def test_appimage_without_installed_icon_gets_its_own(tmp_path, monkeypatch):
     img.chmod(img.stat().st_mode | stat.S_IEXEC)
     got = desktop.appimage_icon(f'"{img}" %u')
     assert got.endswith(".png")
-    assert open(got, "rb").read().startswith(b"\x89PNG")
+    assert Path(got).read_bytes().startswith(b"\x89PNG")
     # Второй раз — из запаса, образ не трогаем.
     img.chmod(0o600)
     assert desktop.appimage_icon(f'"{img}" %u') == got
