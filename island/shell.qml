@@ -275,6 +275,18 @@ ShellRoot {
         exclusiveZone: 0
         WlrLayershell.layer: JD.island.above === false ? WlrLayer.Top : WlrLayer.Overlay
         WlrLayershell.namespace: "justday-island"
+        // Когда монитор засыпает или переподключается, KWin закрывает слой, и Quickshell ставит окну
+        // visible=false навсегда: процесс жив, а островка нет до перезапуска UI. Док этого не знает,
+        // его окна пересоздаются на каждый экран. Здесь окно одно, поэтому возвращаем его сами.
+        onVisibleChanged: if (!visible) reopen.restart()
+        Timer {
+            id: reopen
+            interval: 1000
+            onTriggered: {
+                win.visible = true
+                if (!win.visible) restart()
+            }
+        }
         readonly property bool big: ["expanded", "settings", "compose", "player", "tools"].includes(island.mode)
         // Мышь перехватывается на весь экран только там, где это нужно для закрытия щелчком мимо:
         // меню, настройки, поле ввода. Плеер и видео живут поверх окон, не отнимая ни панель, ни рабочий стол.
