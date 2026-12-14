@@ -1813,14 +1813,8 @@ def _persona_cmd(args: list[str]) -> None:
     on = lambda v: v.lower() in ("1", "on", "true", "yes", "да", "вкл")  # noqa: E731
     changed = False
     for arg in args:
-        if arg in persona.PRESETS:
-            config.set_value("persona", "character", arg)
-            # the preset brings its own manner of address, unless the person chose one by hand
-            u = config.load()["user"]
-            if (u.get("address_as") or "") in persona.DEFAULT_ADDRESS:
-                en = u.get("language") == "en"
-                config.set_value("user", "address_as", {"jarvis": "sir" if en else "сэр",
-                                                        "friend": "bro" if en else "брат"}.get(arg, ""))
+        if arg in persona.presets():
+            persona.pick(arg)
             changed = True
         elif "=" in arg:
             k, v = arg.split("=", 1)
@@ -1830,7 +1824,7 @@ def _persona_cmd(args: list[str]) -> None:
             config.set_value("persona", key, on(v))
             changed = True
         else:
-            sys.exit(f"unknown character {arg!r}: {', '.join(persona.PRESETS)}")
+            sys.exit(f"unknown character {arg!r}: {', '.join(persona.presets())}")
     if changed:
         control("reload_settings", timeout=5)
     p = config.load()["persona"]

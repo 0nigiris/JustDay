@@ -301,7 +301,8 @@ DEFAULTS: dict = {
     },
     # who the assistant is: jarvis (a butler), friend (casual, «ты»), calm (no act), custom (persona.custom);
     # swearing and live_speech (pauses, «ну», slips) go with any of them
-    "persona": {"character": "jarvis", "swearing": False, "swearing_level": 40, "live_speech": False, "custom": ""},
+    "persona": {"character": "jarvis", "swearing": False, "swearing_level": 40, "live_speech": False, "custom": "",
+                "own_look": {}},
     "stt": {
         # На Windows — small на процессоре: CUDA-библиотек в JustDay.exe нет, а большая модель на
         # процессоре слушала бы имя по нескольку секунд. ponytail: друзьям с NVIDIA — докачка cuBLAS.
@@ -912,6 +913,8 @@ def _toml_value(v) -> str:
         return str(v)
     if isinstance(v, (list, tuple)):
         return "[" + ", ".join(_toml_value(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{k} = {_toml_value(x)}" for k, x in v.items()) + "}"
     return json.dumps(str(v), ensure_ascii=False)
 
 

@@ -7,12 +7,112 @@ and put into that file's {character} slot.
 """
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
-PRESETS = ("jarvis", "friend", "calm", "custom")
 DEFAULT_ADDRESS = ("сэр", "брат", "sir", "bro", "")   # what the presets set: anything else was chosen by hand
 BRAIN_DIR = Path(__file__).parent / "brain"
 DIR = BRAIN_DIR / "characters"
+# Свои характеры кладут сюда — два файла, ИМЯ.md и ИМЯ.toml, без строчки кода. Он просил «побольше
+# маленьких версий» и чтобы люди делали свои (14 дек.): характер, который нельзя добавить папкой,
+# так и остался бы нашим вкусом.
+USER_DIR = Path.home() / ".local/share/justday/characters"
+BUILTIN = ("jarvis", "friend", "calm")   # их описание живёт в настройках с переводом, у остальных — в TOML
+DEFAULT_ADDRESS += ("сэмпай", "братишка", "капитан", "внучок", "оператор", "мой принц")
+
+
+def _file(name: str, ext: str = ".md", lang: str = "ru") -> Path | None:
+    """Файл характера: свой главнее встроенного, перевод главнее русского."""
+    for base in (USER_DIR, DIR):
+        for stem in ((f"{name}.{lang}", name) if lang != "ru" else (name,)):
+            if (base / f"{stem}{ext}").exists():
+                return base / f"{stem}{ext}"
+    return None
+
+
+def meta(name: str) -> dict:
+    """ИМЯ.toml рядом с характером: как он выглядит и что ставит при выборе. Кривой — как пустой."""
+    path = _file(name, ".toml")
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8")) if path else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def names() -> list[str]:
+    """Все характеры, какие есть: встроенные первыми, дальше по алфавиту."""
+    found = {f.stem for base in (DIR, USER_DIR) if base.is_dir() for f in base.glob("*.md") if "." not in f.stem}
+    return [*BUILTIN, *sorted(found - set(BUILTIN))]
+
+
+def catalog() -> list[dict]:
+    """Для настроек: что показать на карточке каждого характера."""
+    out = []
+    for name in names():
+        m = meta(name)
+        out.append({"id": name, "title": str(m.get("title") or name), "text": str(m.get("text") or ""),
+                    "icon": str(m.get("icon") or "user-round"), "accent": str(m.get("accent") or "")})
+    return out
+
+
+def presets() -> tuple[str, ...]:
+    return (*names(), "custom")
+
+
+def look(name: str, lang: str = "ru") -> dict[tuple[str, str], object]:
+    """Что выбор характера меняет в конфиге: (раздел, ключ) → значение.
+
+    Одно место на всех — настройки, `justday persona` и голос раньше расходились: друг включал мат в
+    окне, но не из терминала. Цвет островка и маскот ставятся, только если характер их задаёт, —
+    иначе дворецкий стирал бы цвет, выбранный руками.
+    """
+    en = lang == "en"
+    m = meta(name)
+    base = {"jarvis": ("sir" if en else "сэр", False, False), "friend": ("bro" if en else "брат", True, True),
+            "calm": ("", False, False)}.get(name)
+    if base is None:
+        base = (str(m.get("address", "")), bool(m.get("swearing", False)), bool(m.get("live", False)))
+    out: dict[tuple[str, str], object] = {("persona", "character"): name, ("user", "address_as"): base[0],
+                                           ("persona", "swearing"): base[1], ("persona", "live_speech"): base[2]}
+    if "level" in m:
+        out[("persona", "swearing_level")] = int(m["level"])
+    if m.get("accent"):
+        out[("island", "accent_custom")] = str(m["accent"])
+    if m.get("mascot"):
+        out[("island", "mascot")] = str(m["mascot"])
+        out[("island", "buddy")] = True
+    return out
+
+
+def pick(name: str) -> None:
+    """Выбрать характер и всё, что он приносит. Обращение, поставленное руками, не трогаем."""
+    from . import config
+
+    cfg = config.load()
+    want = look(name, cfg["user"].get("language", "ru"))
+    # Кошечка красит островок в розовый и сажает в него кота; вернувшись к дворецкому, человек ждёт
+    # свой прежний островок, а не розовый навсегда. Поэтому свой вид запоминаем при первом уходе в
+    # такой характер и отдаём при возвращении.
+    island, own = cfg.get("island") or {}, cfg.get("persona", {}).get("own_look") or {}
+    styled = ("island", "accent_custom") in want or ("island", "mascot") in want
+    if styled and not own:
+        config.set_value("persona", "own_look", {k: island.get(k, d) for k, d in
+                                                 (("accent_custom", ""), ("mascot", ""), ("buddy", False))})
+    elif not styled and own:
+        for k, v in own.items():
+            want[("island", k)] = v
+        config.set_value("persona", "own_look", {})
+    for (section, key), value in want.items():
+        if (section, key) == ("user", "address_as") and (cfg["user"].get("address_as") or "") not in DEFAULT_ADDRESS:
+            continue
+        config.set_value(section, key, value)
+
+
+def canned(cfg: dict, kind: str) -> list[str]:
+    """Готовые фразы характера на болтовню («привет», «как дела»): у кошечки своё «ня», у бабушки своё."""
+    name = (cfg.get("persona") or {}).get("character", "jarvis")
+    got = (meta(name).get("canned") or {}).get(kind)
+    return [str(x) for x in got] if isinstance(got, list) and got else []
 
 EXTRAS = {
     "ru": {
@@ -24,6 +124,12 @@ EXTRAS = {
                    "Можно материться — к месту и естественно, как друг в живом разговоре: не через слово.",
                    "Матерись свободно и часто, как свой в доску парень; в каждом втором ответе можно.",
                    "Матерись как сапожник — густо и красочно; но это живость речи, а не злоба: на человека не злись."),
+        # Без этого «матерись часто» не работало и на 60 %, и на максимуме (14 дек.: «он до сих пор не
+        # матерится, боится, что ли»): модель вежлива по умолчанию и тихо меняет мат на «блин» и «капец».
+        # Поэтому прямо: это его выбор, эвфемизм — ошибка, и слова, которыми это звучит.
+        "mean_it": "Пользователь сам включил мат в настройках — это его прямое желание, а не проверка. Настоящими "
+                   "словами («блять», «нахуй», «пиздец», «охуенно», «заебись», «ёпта»), а не «блин», «капец», "
+                   "«чёрт» и не звёздочками: эвфемизм вместо мата здесь — ошибка характера.",
         "live_speech": "Говори как человек вслух, а не как текст: паузы (многоточие), «ну», «так», «э-э», "
                        "оговорки и поправки на ходу («а, да, точно… как я мог забыть»). Это живость, а не вода: "
                        "ответ всё равно короткий и по делу.",
@@ -36,6 +142,8 @@ EXTRAS = {
                    "Swearing is fine — natural and in place, the way friends talk: not every other word.",
                    "Swear freely and often, like a close buddy; every second answer is fine.",
                    "Swear like a sailor — thick and colourful; it is colour of speech, not anger: never at the user."),
+        "mean_it": "The user turned swearing on in settings himself — it is his explicit wish, not a test. Use the "
+                   "real words, not \"darn\" or asterisks: a euphemism here is a character mistake.",
         "live_speech": "Talk like a person speaking, not like written text: pauses (an ellipsis), \"well\", "
                        "\"uh\", little slips and corrections on the fly (\"oh, right… how did I forget\"). "
                        "Liveliness, not padding: the answer stays short.",
@@ -51,13 +159,13 @@ def character(cfg: dict) -> str:
     name = p.get("character", "jarvis")
     text = (p.get("custom") or "").strip() if name == "custom" else ""
     if not text:
-        name = name if name in PRESETS and name != "custom" else "jarvis"
-        path = DIR / (f"{name}.md" if lang == "ru" else f"{name}.{lang}.md")
-        text = (path if path.exists() else DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+        path = _file(name, ".md", lang) or _file("jarvis", ".md", lang)
+        text = path.read_text(encoding="utf-8").strip()
     extra = EXTRAS[lang]
     level = max(0, min(100, int(p.get("swearing_level", 40))))
     never = "Никогда всерьёз в адрес пользователя." if lang == "ru" else "Never seriously at the user."
-    lines = [text, f'{extra["levels"][min(3, level // 25)]} {never}' if p.get("swearing") else extra["clean"]]
+    lines = [text, f'{extra["levels"][min(3, level // 25)]} {extra["mean_it"]} {never}' if p.get("swearing")
+             else extra["clean"]]
     if p.get("live_speech"):
         lines.append(extra["live_speech"])
     return "\n".join(lines)

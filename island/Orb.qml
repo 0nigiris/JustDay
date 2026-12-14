@@ -22,7 +22,8 @@ Item {
     property real clock: 1.0
     implicitWidth: size
     implicitHeight: size
-    readonly property bool live: visible && JD.animOn && JD.orbFile === ""
+    readonly property bool pet: JD.orbStyle === "mascot"
+    readonly property bool live: visible && JD.animOn && JD.orbFile === "" && !pet
 
     // Свой шар: получает то же, что и встроенный, — состояние, размер и громкость голоса.
     Loader {
@@ -51,9 +52,21 @@ Item {
     Component.onCompleted: if (main) orbState = mainState
     onLiveChanged: cv.requestPaint()
 
+    // Маскот вместо точек: везде, где были точки (слушаю, думаю, ответ), сидит зверь с тем же
+    // настроением. Состояние точек переводится в его словарь; главный значок берёт общее из JD.
+    Loader {
+        anchors.centerIn: parent
+        active: orb.pet && orb.visible
+        sourceComponent: JD.mascotSkin ? petSkin : petCode
+    }
+    readonly property string petMood: orb.main ? JD.buddyMood
+        : ({ listening: "listening", searching: "searching", working: "working" })[orb.orbState] || "thinking"
+    Component { id: petSkin; Mascot { skin: JD.mascotSkin; size: Math.round(orb.size * 1.4 * JD.mascotZoom); mood: orb.petMood; voice: JD.level; lookX: JD.pointerX; lookY: JD.pointerY } }
+    Component { id: petCode; Buddy { size: Math.round(orb.size * 1.2); mood: orb.petMood; voice: JD.level; lookX: JD.pointerX; lookY: JD.pointerY } }
+
     Canvas {
         id: cv
-        visible: JD.orbFile === ""
+        visible: JD.orbFile === "" && !orb.pet
         // Холст втрое больше шара: раздутый шар выходит за свои 20 px, а раскладку не двигает.
         anchors.centerIn: parent
         width: orb.size * 3; height: orb.size * 3

@@ -14,7 +14,7 @@ import logging
 import random
 import re
 
-from . import fastpath, localllm
+from . import fastpath, localllm, persona
 from .i18n import t
 
 log = logging.getLogger("justday")
@@ -88,6 +88,10 @@ def _sane(answer: str, heard: str, what: str = "") -> str:
 
 def reply(what: str, text: str, cfg: dict) -> str:
     """Что сказать на болтовню рода `what`. Блокирующий вызов: зовут из потока."""
+    # У характера с готовыми фразами они главнее крошечной модели: та знает «вежливого помощника» и
+    # на «привет» кошечке отвечала бы «Здравствуйте» вместо «Ня!».
+    if own := persona.canned(cfg, what):
+        return random.choice(own)
     model = str(cfg.get("brain", {}).get("tiny_model") or "").strip()
     if model:
         try:

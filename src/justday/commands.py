@@ -35,6 +35,7 @@ from . import (
     mascot,
     media,
     notifications,
+    persona,
     providers,
     reminders,
     scenes,
@@ -840,6 +841,21 @@ class CommandsMixin:
         """Какие маскоты есть и какой выбран"""
         got = await asyncio.get_running_loop().run_in_executor(None, mascot.catalog)
         return {"ok": True, "mascots": got}
+
+    async def _cmd_characters(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Какие характеры есть: встроенные и свои из ~/.local/share/justday/characters"""
+        got = await asyncio.get_running_loop().run_in_executor(None, persona.catalog)
+        return {"ok": True, "characters": got}
+
+    async def _cmd_persona_pick(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Выбрать характер со всем, что он приносит: обращение, мат, цвет островка, маскот"""
+        if self._peer_is_ai(writer):
+            return {"ok": False, "error": "характер меняет только человек"}
+        name = str(req.get("id", ""))
+        if name not in persona.presets():
+            return {"ok": False, "error": f"нет характера {name!r}"}
+        await asyncio.get_running_loop().run_in_executor(None, persona.pick, name)
+        return {"ok": True, "restart_needed": self.reload_settings()}
 
     async def _cmd_folder_list(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Что внутри закреплённой папки"""

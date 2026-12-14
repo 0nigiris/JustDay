@@ -154,11 +154,15 @@ Singleton {
     // нарисованное лицо, и знание это нужно ещё в двух местах. Само существо только показывает.
     // Как в config.py: по умолчанию выключен. Без демона (Windows) настроек нет, и «!== false» включал
     // другу кота вместо шарика — «на острове старый маскот» (issue #6).
-    readonly property bool buddyOn: island.buddy === true
+    // Маскот встаёт туда же, где точки: он такой же значок состояния, только живой (14 дек.: «на место
+    // точек поставить маскота»). Старый переключатель island.buddy тоже работает.
+    readonly property bool buddyOn: island.buddy === true || orbStyle === "mascot"
     // Скины маскота: список от демона и выбранный. Пусто — рисуем своего, кодом.
     property var mascots: ({})
     readonly property var mascotSkin: mascots.picked || null
     function mascotRefresh() { send({ cmd: "mascots" }) }
+    // Характеры: встроенные и свои из папки. Список берётся у демона, потому что QML не читает TOML.
+    property var characters: []
     // Сменили скин в настройках — список надо перечитать: выбранного в нём ещё нет, и островок
     // продолжал бы рисовать прежнего. Сравниваем с тем, что демон сам считает выбранным.
     onSettingsChanged: {
@@ -1694,7 +1698,7 @@ Singleton {
         "smile", "clipboard", "memory-stick", "hard-drive", "thermometer", "network", "wifi", "bluetooth", "gauge",
         "trash-2", "grip-vertical", "camera", "minus", "star", "wifi-off", "list-plus", "arrow-left", "pencil", "minimize-2",
         "mic-off", "sliders-horizontal", "volume-1", "lock", "star",
-        "arrow-right", "circle-stop", "coffee"
+        "arrow-right", "circle-stop", "coffee", "anchor", "cat", "drama"
     ]
     // "" when the island has no glyph of its own for this name
     function glyph(name) { return name ? (glyphs[name] || (localIcons.indexOf(name) >= 0 ? name : "")) : "" }
@@ -1958,6 +1962,7 @@ Singleton {
             _brightPrimed = true
         }
         if (m.mascots !== undefined) mascots = m.mascots
+        if (m.characters !== undefined) characters = m.characters
         if (m.dock !== undefined) {
             const incoming = m.dock || {}
             const hasItems = !!(incoming.items && incoming.items.length)
@@ -2111,7 +2116,7 @@ Singleton {
     // ~/.config/justday/orbs/ИМЯ.qml (пример — island/orbs-example.qml). Старое island.orbs=false = кольцо.
     readonly property string orbStyle: String(island.orb_style || (island.orbs === false ? "ring" : "dots"))
     readonly property bool orbsOn: orbStyle !== "ring"
-    readonly property string orbFile: orbStyle === "dots" || orbStyle === "ring" ? ""
+    readonly property string orbFile: ["dots", "ring", "mascot"].includes(orbStyle) ? ""
         : orbDir + "/" + orbStyle + ".qml"
     readonly property string orbDir: fileUrl(Qt.platform.os === "windows" ? Quickshell.env("APPDATA") + "\\JustDay\\orbs"
                                                                           : Quickshell.env("HOME") + "/.config/justday/orbs")

@@ -1223,18 +1223,13 @@ Item {
             id: cp
             spacing: 6
             readonly property string current: win.get("persona.character") || "jarvis"
-            readonly property var defaults: ["сэр", "брат", "sir", "bro", ""]
+            // Выбор целиком у демона (persona.pick): там же и `justday persona`, и характеры из папки
+            // со своим обращением, матом, цветом островка и маскотом — два списка правил разошлись бы.
             function pick(v) {
-                const en = win.get("user.language") === "en"
-                win.set("persona.character", v)
-                // the preset brings its own manner; what the person set by hand is left alone
-                const addr = win.get("user.address_as") || ""
-                if (cp.defaults.includes(addr))
-                    win.set("user.address_as", ({ jarvis: en ? "sir" : "сэр", friend: en ? "bro" : "брат" })[v] || "")
-                if (v === "friend") { win.set("persona.swearing", true); win.set("persona.live_speech", true) }
-                if (v === "jarvis" || v === "calm") { win.set("persona.swearing", false); win.set("persona.live_speech", false) }
+                JD.send({ cmd: "persona_pick", id: v })
                 win.notify(JD.tr("Характер сменится через пару секунд"))
             }
+            Component.onCompleted: JD.send({ cmd: "characters" })
             PageTitle { title: JD.tr("Характер"); subtitle: JD.tr("Каким будет ассистент: как говорит, как к вам обращается, как его зовут") }
             GroupTitle { text: JD.tr("ОБРАЗ") }
             GridLayout {
@@ -1246,9 +1241,9 @@ Item {
                     model: [
                         { id: "jarvis", title: JD.tr("Дворецкий"), text: JD.tr("На «вы», вежливо, с сухим британским юмором — как Джарвис"), icon: "sparkles" },
                         { id: "friend", title: JD.tr("Друг"), text: JD.tr("На «ты», по-свойски: подколет, поспорит, может и выругаться"), icon: "message-circle" },
-                        { id: "calm", title: JD.tr("Спокойный"), text: JD.tr("Без образа: тепло, нейтрально и по делу"), icon: "user-round" },
-                        { id: "custom", title: JD.tr("Свой"), text: JD.tr("Опишите характер своими словами"), icon: "wand-sparkles" }
-                    ]
+                        { id: "calm", title: JD.tr("Спокойный"), text: JD.tr("Без образа: тепло, нейтрально и по делу"), icon: "user-round" }
+                    ].concat((JD.characters || []).filter(c => !["jarvis", "friend", "calm"].includes(c.id)))
+                     .concat([{ id: "custom", title: JD.tr("Свой"), text: JD.tr("Опишите характер своими словами"), icon: "wand-sparkles" }])
                     Rectangle {
                         required property var modelData
                         readonly property bool chosen: cp.current === modelData.id
@@ -1442,7 +1437,7 @@ Item {
                     title: JD.tr("Значок состояния")
                     subtitle: win.onWin ? JD.tr("Слушаю, думаю, ищу") : JD.tr("Слушаю, думаю, ищу. Свой — файл QML в ~/.config/justday/orbs/")
                     Segmented {
-                        options: [{ value: "dots", label: JD.tr("Точки") }, { value: "ring", label: JD.tr("Шарик Джарвиса") }]
+                        options: [{ value: "dots", label: JD.tr("Точки") }, { value: "mascot", label: JD.tr("Маскот") }, { value: "ring", label: JD.tr("Шарик Джарвиса") }]
                                  .concat(Array.from({ length: ownOrbs.count }, (_, i) => ({ value: String(ownOrbs.get(i, "fileBaseName")), label: String(ownOrbs.get(i, "fileBaseName")) })))
                         current: JD.orbStyle
                         onPicked: v => win.set("island.orb_style", v)
