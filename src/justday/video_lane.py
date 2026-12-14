@@ -25,6 +25,17 @@ class VideoMixin:
                              ("window", re.compile(r"окн|окош|отдельн|плеер|window|весь экран|fullscreen", re.I)),
                              ("island", re.compile(r"остров|здесь|тут|сверху|island|here", re.I))]
     AUDIO_SUFFIXES: ClassVar = (".mp3", ".flac", ".ogg", ".opus", ".wav", ".m4a", ".aac", ".wma")
+    STREAM_AFTER: ClassVar = 300  # секунд: короткий ролик качается за секунды и остаётся в кэше
+    _stream = None
+
+    def _stop_stream(self) -> None:
+        if self._stream and self._stream.poll() is None:
+            self._stream.kill()
+        self._stream = None
+
+    def video_pos(self, pos: float) -> float:
+        """Настоящая секунда ролика: живой поток считает от места, с которого начат."""
+        return float(pos or 0) + float((self.island_video or {}).get("offset") or 0)
 
     def _pause_videos(self) -> None:
         if self.island_video:
@@ -76,6 +87,8 @@ class VideoMixin:
                 e = secrets.choice(found) if random else found[0]
         except Exception as ex:
             return {"ok": False, "error": str(ex)}
+        if not start and media.is_url(query):
+            start = media.url_start(query)
         if not where and asked and not self.cfg["media"].get("video_where_strict"):
             where = asked
         where = where or self.cfg["media"]["video_where"]
@@ -95,7 +108,24 @@ class VideoMixin:
                                  "thumb": e.get("thumb_url", ""), "file": e.get("file", ""), "progress": 0.0,
                                  "start": max(0.0, start)}
             self.publish(video=self.island_video)
-            if not e.get("file"):
+            if not e.get("file") and (start > 1 or (e.get("duration") or 0) > self.STREAM_AFTER):
+                # Длинное или с середины — играть сразу из сети, а не ждать загрузки целиком.
+                try:
+                    url, proc = await loop.run_in_executor(None, media.stream_video, e["url"], start)
+                except Exception as ex:
+                    self.island_video = None
+                    self.publish(video=None)
+                    return {"ok": False, "error": str(ex)}
+                self._stop_stream()
+                self._stream = proc
+                if not self.island_video or self.island_video.get("url") != e["url"]:
+                    self._stop_stream()
+                    return {"ok": False, "error": "cancelled", "result": "the user closed the video while it loaded"}
+                # Живой поток уже начинается с нужной секунды, поэтому start у островка 0, а offset
+                # возвращает настоящую секунду тому, кто запомнит место или вынесет ролик в окно.
+                self.island_video.update(file=url, start=0.0, offset=start, live=True, progress=1.0)
+                self.publish(video=self.island_video)
+            elif not e.get("file"):
                 def progress(v: dict) -> None:
                     if self.island_video and self.island_video.get("url") == e["url"]:
                         self.island_video["progress"] = v["progress"]
@@ -121,7 +151,7 @@ class VideoMixin:
         if not v or not (v.get("file") or v.get("url")):
             return
         self.last_video = {"title": v.get("title", ""), "channel": v.get("channel", ""), "url": v.get("url", ""),
-                           "file": v.get("file", ""), "thumb": v.get("thumb", ""),
+                           "file": "" if v.get("live") else v.get("file", ""), "thumb": v.get("thumb", ""),
                            "pos": max(0.0, pos or float(v.get("pos") or 0)), "at": time.time(),
                            "in_window": in_window}
 

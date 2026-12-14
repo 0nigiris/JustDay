@@ -284,6 +284,18 @@ def is_url(q: str) -> bool:
     return bool(re.match(r"^https?://", q.strip()))
 
 
+def url_start(url: str) -> float:
+    """Секунда из ссылки: `t=346`, `t=346s`, `t=5m46s`, `start=346`.
+
+    Беда 14 дек.: «включи это в островке с этим таймкодом» по ссылке с `?t=346` — таймкод нигде не читался,
+    и ролик начинался бы с нуля."""
+    m = re.search(r"[?&#](?:t|start)=((?:\d+h)?(?:\d+m)?\d+s?)(?:&|$)", url)
+    if not m:
+        return 0.0
+    h, mi, se = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(\d+)s?", m.group(1)).groups()
+    return float(int(h or 0) * 3600 + int(mi or 0) * 60 + int(se))
+
+
 def parse_youtube(url: str) -> dict | None:
     """{video, list, kind} ссылки на YouTube; kind: track | playlist | mix | track_in_playlist | track_in_mix.
 
@@ -658,6 +670,42 @@ def stream_track(entry: dict) -> dict:
 
 def download_audio(entry: dict, progress=None) -> dict:
     return _download(entry, "music", progress)
+
+
+def stream_video(url: str, start: float = 0) -> tuple[str, subprocess.Popen]:
+    """Ролик для островка без ожидания: ffmpeg склеивает видео и звук прямо из YouTube и отдаёт живой поток
+    на 127.0.0.1, островок начинает играть через пару секунд.
+
+    Беда 14 дек.: полуторачасовое интервью с 5:46 островок сначала качал целиком, минуты без конца и без
+    процента, — человек так и не посмотрел. YouTube отдаёт видео и звук порознь, а плеер островка берёт
+    один адрес и растущий HLS-плейлист не перечитывает; живой поток он играет.
+    ponytail: поток без перемотки (Qt не перематывает живое), перемотка — перезапуском с новой секунды."""
+    import socket
+
+    r = _ytdlp("-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/b[height<=720][ext=mp4]/bv*[height<=720]+ba/b",
+               "--no-playlist", "-g", url, timeout=40)
+    urls = (r.stdout or "").split()
+    if r.returncode or not urls:
+        raise RuntimeError((r.stderr.strip().splitlines() or ["cannot open the stream"])[-1][:300])
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error"]
+    for u in urls[:2]:
+        cmd += ["-ss", str(int(start)), "-i", u]
+    cmd += ["-map", "0:v:0?", "-map", f"{len(urls[:2]) - 1}:a:0?", "-c", "copy",
+            "-f", "mpegts", "-listen", "1", f"http://127.0.0.1:{port}/v.ts"]
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Островок, пришедший раньше, чем ffmpeg начнёт слушать, получил бы отказ. Пробное подключение
+    # нельзя: -listen 1 отдаёт поток одному клиенту, и им стала бы проверка. Смотрим таблицу сокетов.
+    listen = f"0100007F:{port:04X} 00000000:0000 0A"
+    for _ in range(300):
+        if listen in Path("/proc/net/tcp").read_text():
+            break
+        if proc.poll() is not None:
+            raise RuntimeError("ffmpeg could not open the stream")
+        time.sleep(0.1)
+    return f"http://127.0.0.1:{port}/v.ts", proc
 
 
 def download_video(entry: dict, progress=None) -> dict:

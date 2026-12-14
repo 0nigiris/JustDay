@@ -643,7 +643,8 @@ class CommandsMixin:
     async def _cmd_video_state(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """The island reports its video (playing / position / closed)"""
         if req.get("closed"):
-            self.remember_video(float(req.get("pos") or 0))
+            self.remember_video(self.video_pos(req.get("pos")))
+            self._stop_stream()
             self.island_video = None
             self.publish(video=None, video_last=self.last_video)
         elif self.island_video:
@@ -665,9 +666,12 @@ class CommandsMixin:
     async def _cmd_video_popout(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Island video → its own window, from the same second"""
         v = self.island_video or {}
+        pos = self.video_pos(req.get("pos"))
         if v.get("file"):
-            media.open_window(v["file"], float(req.get("pos") or 0), v.get("title", ""), bool(req.get("fullscreen")))
-        self.remember_video(float(req.get("pos") or 0), in_window=True)
+            # Живой поток отдаётся одному клиенту — его держит островок; окну своя ссылка на ролик.
+            media.open_window(v["url"] if v.get("live") else v["file"], pos, v.get("title", ""), bool(req.get("fullscreen")))
+        self.remember_video(pos, in_window=True)
+        self._stop_stream()
         self.island_video = None
         self.publish(video=None, video_last=self.last_video)
         return {"ok": True}
