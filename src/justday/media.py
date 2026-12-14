@@ -536,7 +536,6 @@ def _download(entry: dict, kind: str, progress: Callable[[float], None] | None =
     key = f"{kind}:{entry['id']}"
     old = idx.get(key)
     if old and Path(old.get("file", "")).exists():
-        old["played"] = time.time()
         if not Path(old.get("thumb") or "").exists():  # the cover was lost or never saved: fetch it again
             old["thumb"] = fetch_thumb(entry)
             old["color"] = thumb_color(old["thumb"]) if old["thumb"] else ""
@@ -587,11 +586,26 @@ def _download(entry: dict, kind: str, progress: Callable[[float], None] | None =
         album_art(thumb, title, artist)
     track = {"id": got["id"], "kind": kind, "title": title, "artist": artist, "duration": int(got.get("duration") or 0),
              "file": got["filepath"], "thumb": str(thumb) if thumb.exists() else "",
-             "url": got.get("webpage_url") or entry["url"], "played": time.time()}
+             "url": got.get("webpage_url") or entry["url"], "played": (old or {}).get("played", 0)}
     track["color"] = thumb_color(track["thumb"]) if track["thumb"] else ""
     idx[key] = track
     _save_index(idx)
     return track
+
+
+def mark_played(track: dict) -> bool:
+    """«Играло» — когда трек действительно заиграл, а не когда скачался.
+
+    Беда 14 дек.: радио-микс скачал фоном 50 песен за две минуты, и история («включи то, что я слушал»)
+    показала их все как прослушанные в 19:09–19:11. False — записи ещё нет (поток, загрузка не кончилась)."""
+    idx = _load_index()
+    key = next((k for k, r in idx.items() if (track.get("id") and k == f"{track.get('kind') or 'music'}:{track['id']}")
+                or (track.get("file") and r.get("file") == track["file"])), None)
+    if not key:
+        return False
+    idx[key]["played"] = time.time()
+    _save_index(idx)
+    return True
 
 
 def cached_track(entry: dict, kind: str = "music") -> dict | None:
@@ -1005,6 +1019,7 @@ class MusicPlayer:
         self._props: dict = {}
         self._tracks: dict[str, dict] = {}
         self._last_pub: tuple = ()
+        self._marked = ""  # трек, который уже записан в историю как игравший
         self._task: asyncio.Task | None = None
         self.loading: dict | None = None  # {"title", "progress"} while a song downloads
         self.shuffle = False
@@ -1181,6 +1196,10 @@ class MusicPlayer:
         if force or key != self._last_pub:
             self._last_pub = key
             self.on_change(s)
+        if s and s["file"] and not s["paused"] and s["file"] != self._marked:
+            t = self._tracks.get(s["file"]) or track_for(s["file"])
+            if mark_played(t) or not t.get("id"):  # без id и без записи — не песня фонотеки, не ждём её
+                self._marked = s["file"]
 
     @property
     def repeat(self) -> str:
