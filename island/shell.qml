@@ -118,6 +118,8 @@ ShellRoot {
                                         art: p.trackArtUrl, length: p.length, position: p.position, canSeek: p.canSeek,
                                         volume: p.volume, volumeSupported: p.volumeSupported, stream: st ? st.name : null } : null)
         }
+        // Большой плеер без мыши: открыть, снять snapshot, закрыть. page — now или library.
+        function playerShow(page: string): void { JD.playerPage = page || "now"; JD.playerOpen = page !== "off" }
         function spotlight(on: bool): void { if (on) JD.openSearch(); else JD.closeMenu() }
         // То же для полного меню: полку снизу (питание, инструменты) Spotlight не показывает.
         function menu(on: bool): void { if (on) JD.openMenu(); else JD.closeMenu() }

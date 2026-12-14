@@ -1,6 +1,8 @@
 // Вынесено из shell.qml (Р-80).
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
+import Quickshell.Widgets
 
 // the big player: cover, title, progress, shuffle · prev · play · next · repeat, the queue
 View {
@@ -35,12 +37,37 @@ View {
     // the cover's colour glows through from the top
     // Скругление то же, что у острова (30): подложка была прямоугольной, и её верхние углы торчали
     // из-под дуги карточки (Р-46). `clip` у острова обрезает по прямоугольнику, а не по дуге.
-    Rectangle {
+    // Под карточкой — сама обложка, сильно размытая (п.46, как у Apple Music): плеер окрашен песней,
+    // а не одним средним цветом. Без обложки остаётся прежнее свечение цветом трека.
+    ClippingRectangle {
         anchors.fill: parent
         radius: 30
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(pl.tint.r, pl.tint.g, pl.tint.b, 0.26) }
-            GradientStop { position: 0.6; color: "transparent" }
+        color: "transparent"
+        Image {
+            id: backdrop
+            anchors.centerIn: parent
+            width: parent.width * 1.3; height: width
+            source: pl.p.thumb ? JD.fileUrl(pl.p.thumb) : ""
+            sourceSize.width: 96          // размытию хватает крошечной картинки, а память и время — не тратим
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            visible: false
+        }
+        MultiEffect {
+            anchors.fill: backdrop
+            source: backdrop
+            visible: backdrop.status === Image.Ready && JD.playerPage !== "library"
+            blurEnabled: true; blur: 1.0; blurMax: 64
+            saturation: 0.25
+            opacity: 0.55
+        }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.rgba(pl.tint.r, pl.tint.g, pl.tint.b, 0.22) }
+                GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.35) }
+                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.6) }
+            }
         }
     }
     // колесо над плеером — громкость, как над любым плеером
@@ -126,8 +153,11 @@ View {
         RowLayout {
             spacing: 14
             Art {
-                size: 84; tint: pl.tint; src: pl.p.thumb || ""
+                size: 124; tint: pl.tint; src: pl.p.thumb || ""
                 visible: !JD.artOpen
+                // тень от обложки: она лежит над размытым фоном, а не впечатана в него
+                layer.enabled: true
+                layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.8; shadowOpacity: 0.55; shadowVerticalOffset: 6 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: JD.artOpen = true }
             }
@@ -140,8 +170,16 @@ View {
                     color: pl.tint; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 0.6
                     Layout.fillWidth: true
                 }
-                Label1 { text: pl.p.title || ""; TextSwap on text {} font.pixelSize: 18; wrapMode: Text.Wrap; maximumLineCount: 2; Layout.fillWidth: true }
-                Label2 { text: pl.p.artist || ""; TextSwap on text {} font.pixelSize: 13; Layout.fillWidth: true }
+                Label1 { text: pl.p.title || ""; TextSwap on text {} font.pixelSize: 20; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 2; Layout.fillWidth: true }
+                Label2 { text: pl.p.artist || ""; TextSwap on text {} font.pixelSize: 14; Layout.fillWidth: true }
+                Spectrum {
+                    visible: !JD.artOpen
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 30
+                    Layout.topMargin: 8
+                    tint: Qt.lighter(pl.tint, 1.25)
+                    playing: !pl.p.paused
+                }
             }
             IconButton { icon: "house"; size: 26; Layout.alignment: Qt.AlignTop; onClicked: { JD.playerOpen = false; JD.expanded = true } }   // П13: в меню
             IconButton { icon: "go-up"; size: 26; Layout.alignment: Qt.AlignTop; Layout.rightMargin: -5; onClicked: JD.playerOpen = false }
