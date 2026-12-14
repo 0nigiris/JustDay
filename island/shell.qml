@@ -416,6 +416,13 @@ ShellRoot {
             // быстро тянулись, чтобы нажать.
             property real fastAt: 0
             property real enterAt: 0
+            property real enterY: 0
+            Timer {
+                id: yieldWait
+                interval: 110
+                onTriggered: if (revealPad.containsMouse && win.canYield && !revealPad.flung()) win.yielded = true
+                             else if (revealPad.containsMouse) { JD.islandHovered = true; JD.revealFromEdge() }
+            }
             // Скорость не меряем: HoverHandler внутри этой зоны съедал нажатия, и остров переставал
             // кликаться вовсе (проверено настоящим кликом). Рывком считается подлёт к самой кромке
             // быстрее чем за 90 мс после входа в зону; медленный подход тянется дольше.
@@ -435,12 +442,15 @@ ShellRoot {
                     // Qt на входе не шлёт positionChanged: мышь, упёршаяся в край, островок не звала.
                     if (flick > 0) edgeFast(mouseY)
                     if (suppressEnter) return
-                    if (!parked && win.canYield && !flung()) { win.yielded = true; return }
+                    // Над окном решаем не сразу: рывок ещё не успел упереться в кромку, и островок
+                    // уходил даже от удара «со всей дури» (14 дек.). Ждём 110 мс и смотрим скорость.
+                    if (!parked && win.canYield && !flung()) { enterY = mouseY; yieldWait.restart(); return }
                     // Спрятанный островок на медленном заходе не трогаем; рывок поймает edgeFast.
                     if (parked && !flung()) return
                     JD.islandHovered = true
                     JD.revealFromEdge()
                 } else {
+                    yieldWait.stop()
                     suppressEnter = false
                     JD.islandHovered = false
                     JD.kickIslandHide()
@@ -451,6 +461,16 @@ ShellRoot {
                 JD.pointerX = p.x
                 JD.pointerY = p.y
                 if (containsMouse && flick > 0) edgeFast(mouseY)
+                if (yieldWait.running) {
+                    // Вдвое быстрее reveal_flick (точек в секунду: целясь во вкладку, рука тормозит) или упёрся в кромку — ему нужен островок.
+                    const dt = Date.now() - enterAt
+                    if (flung() || (dt > 0 && Math.abs(mouseY - enterY) * 1000 / dt > flick * 2)) {
+                        yieldWait.stop()
+                        JD.islandHovered = true
+                        JD.revealFromEdge()
+                    }
+                    return
+                }
                 if (!revealPad.enabled || !containsMouse || !parked || suppressEnter || !flung()) return
                 JD.revealFromEdge()
             }
