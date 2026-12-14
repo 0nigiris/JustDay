@@ -485,6 +485,18 @@ ShellRoot {
                 }
             }
         }
+        // Щелчок в зазоре над островком — это щелчок по островку. Рывок к нему упирается в потолок
+        // экрана, и раньше приходилось ещё спускаться на пилюлю (14 дек.). Наведение не трогаем:
+        // без hoverEnabled оно проходит в revealPad под этой зоной.
+        MouseArea {
+            z: 4
+            enabled: JD.atTop && island.mode !== "hidden" && island.tapOk && !win.yielded && !win.modal
+            x: island.x
+            y: 0
+            width: island.width
+            height: Math.max(0, island.y)
+            onClicked: island.tap()
+        }
         // Если сигнал ухода потерялся, зона всё равно скажет правду.
         Timer {
             interval: 200
@@ -755,21 +767,25 @@ ShellRoot {
                 // На капсуле карточка и есть островок, поэтому там нажатие по-прежнему не гасит её.
                 // В режиме правки нажатие по кнопкам на полоске («+ Виджеты», «Готово», крестики)
                 // всплывало сюда и раскрывало главное меню поверх только что открытых виджетов.
-                enabled: !JD.editMode && ((JD.islandStyle === "bar" && ["expanded", "settings", "tools"].includes(island.mode))
-                         || !["expanded", "settings", "approval", "card", "compose", "player", "video", "notification", "alarm"].includes(island.mode))
+                enabled: island.tapOk
                 onTapped: {
                     if (statusHover.hovered) return
-                    barStatus.page = ""
-                    peekView.bump()
-                    if (JD.islandStyle === "bar" && (island.mode === "expanded" || island.mode === "settings" || island.mode === "tools")) {
-                        JD.closeAll()
-                        return
-                    }
-                    if (island.mode === "music") { JD.playerOpen = true; return }
-                    if (island.mode === "videopill") { JD.videoMini = false; return }   // кадр обратно на экран
-                    if (island.mode === "answer") { JD.answerOpen = false; return }
-                    JD.expanded = true
+                    island.tap()
                 }
+            }
+            readonly property bool tapOk: !JD.editMode && ((JD.islandStyle === "bar" && ["expanded", "settings", "tools"].includes(island.mode))
+                         || !["expanded", "settings", "approval", "card", "compose", "player", "video", "notification", "alarm"].includes(island.mode))
+            function tap() {
+                barStatus.page = ""
+                peekView.bump()
+                if (JD.islandStyle === "bar" && (island.mode === "expanded" || island.mode === "settings" || island.mode === "tools")) {
+                    JD.closeAll()
+                    return
+                }
+                if (island.mode === "music") { JD.playerOpen = true; return }
+                if (island.mode === "videopill") { JD.videoMini = false; return }   // кадр обратно на экран
+                if (island.mode === "answer") { JD.answerOpen = false; return }
+                JD.expanded = true
             }
             TapHandler {
                 // Двойное нажатие по островку — выход из любого вида, как Escape, но мышью:
