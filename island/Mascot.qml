@@ -33,6 +33,11 @@ Item {
     readonly property var face: (skin && skin.face) || ({})
     readonly property var whisk: (skin && skin.whiskers) || ({})
     readonly property var eyeCfg: (skin && skin.eyes) || ({})
+    // Нарисованные кадры (п.14.12: «чтобы люди сами делали анимации легко»): своя картинка или
+    // GIF/WebP на состояние. Есть кадр — играет он, а движок только подбрасывает и мнёт его.
+    readonly property var frames: (skin && skin.frames) || ({})
+    readonly property string frame: frames[dizzy ? "dizzy" : mood] || frames.idle || ""
+    readonly property bool framed: frame !== ""
 
     implicitWidth: size
     implicitHeight: size
@@ -302,13 +307,24 @@ Item {
             NumberAnimation { target: wobble; property: "value"; to: 0; duration: 180; easing.type: Easing.InOutSine }
         }
 
+        AnimatedImage {
+            visible: me.framed
+            anchors.centerIn: parent
+            width: ball.width; height: ball.height
+            source: me.framed ? JD.fileUrl(me.frame) : ""
+            sourceSize.height: me.size * 2
+            fillMode: Image.PreserveAspectFit
+            playing: me.visible && JD.animOn
+            asynchronous: true
+        }
+
         // ───────────── хвост ─────────────
         //
         // Растёт из бока шара и вращается вокруг своего основания — так виляние выглядит движением
         // хвоста, а не ездой картинки. Пушистый у лисы и тонкий у кота — одна фигура разной толщины.
         Item {
             id: tailRoot
-            visible: (me.tail.shape || "none") !== "none"
+            visible: !me.framed && (me.tail.shape || "none") !== "none"
             z: -1
             readonly property bool bushy: (me.tail.shape || "thin") === "bushy"
             width: me.size * 0.72 * (me.tail.size === undefined ? 1 : me.tail.size)
@@ -402,6 +418,7 @@ Item {
         // ───────────── шар ─────────────
         Rectangle {
             id: ball
+            visible: !me.framed
             anchors.centerIn: parent
             // Мнётся по ширине и высоте врозь — это и есть «мягкое». Одинаковый масштаб по обеим
             // осям читается как «отъехало», а не как «сжалось».

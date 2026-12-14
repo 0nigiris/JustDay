@@ -80,7 +80,7 @@ def look(name: str, lang: str = "ru") -> dict[tuple[str, str], object]:
         out[("island", "accent_custom")] = str(m["accent"])
     if m.get("mascot"):
         out[("island", "mascot")] = str(m["mascot"])
-        out[("island", "buddy")] = True
+        out[("island", "orb_style")] = "mascot"   # на место точек: «вместо точек — свой маскот» (14.12)
     return out
 
 
@@ -97,7 +97,7 @@ def pick(name: str) -> None:
     styled = ("island", "accent_custom") in want or ("island", "mascot") in want
     if styled and not own:
         config.set_value("persona", "own_look", {k: island.get(k, d) for k, d in
-                                                 (("accent_custom", ""), ("mascot", ""), ("buddy", False))})
+                                                 (("accent_custom", ""), ("mascot", ""), ("orb_style", "dots"))})
     elif not styled and own:
         for k, v in own.items():
             want[("island", k)] = v

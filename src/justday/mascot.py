@@ -86,6 +86,14 @@ def read(folder) -> dict | None:
             "ink": str(eyes.get("ink") or "#2b1d14"),
         },
     }
+    # Кадры: картинка на состояние. `image` — одна на всё; [frames] — свои для отдельных состояний.
+    # Файла нет — состояния нет: островок возьмёт кадр idle, а без него — нарисует кодом.
+    frames = {}
+    wanted = {"idle": raw.get("image")} | part("frames")
+    for state, name in wanted.items():
+        if state in STATES and isinstance(name, str) and (folder / name).is_file():
+            frames[state] = str((folder / name).resolve())
+    out["frames"] = frames
     return out
 
 

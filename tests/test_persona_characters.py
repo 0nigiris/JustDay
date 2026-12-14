@@ -23,16 +23,17 @@ def test_swearing_on_max_asks_for_real_words_not_euphemisms():
 
 def test_neko_turns_the_island_pink_and_jarvis_gives_it_back(tmp_path, monkeypatch):
     """Кошечка красит островок и сажает кота; вернувшись к дворецкому, он ждёт свой островок обратно."""
-    _cfg(tmp_path, monkeypatch, '[island]\naccent_custom = "#0060df"\nbuddy = false\nmascot = ""\n')
+    _cfg(tmp_path, monkeypatch, '[island]\naccent_custom = "#0060df"\norb_style = "dots"\nmascot = ""\n')
     persona.pick("neko")
     c = config.load()
     assert (c["persona"]["character"], c["island"]["accent_custom"], c["island"]["mascot"]) == ("neko", "#ff6fae", "cat")
+    assert c["island"]["orb_style"] == "mascot"
     assert c["user"]["address_as"] == "сэмпай"
     persona.pick("baryga")   # из одного наряженного в другой — свой вид не перезаписывается чужим
     assert config.load()["persona"]["swearing"] is True
     persona.pick("jarvis")
     c = config.load()
-    assert (c["island"]["accent_custom"], c["island"]["mascot"], c["island"]["buddy"]) == ("#0060df", "", False)
+    assert (c["island"]["accent_custom"], c["island"]["mascot"], c["island"]["orb_style"]) == ("#0060df", "", "dots")
     assert c["user"]["address_as"] == "сэр"
 
 
@@ -45,3 +46,24 @@ def test_own_character_is_just_two_files(tmp_path, monkeypatch):
     assert "kapri" in persona.presets()
     assert persona.character({"user": {"language": "ru"}, "persona": {"character": "kapri"}}).startswith("Ты — Капри.")
     assert chitchat.reply("greet", "привет", {"persona": {"character": "kapri"}}) == "Йоу."
+
+
+def test_own_mascot_is_a_folder_with_pictures(tmp_path):
+    """Свой маскот (Капри вместо кота) — папка с картинками, без единой строчки кода.
+
+    Кадр на состояние, которого нет на диске, не должен появиться: островок показал бы пустое место
+    вместо зверя. Без кадров скин остаётся нарисованным кодом, как кот.
+    """
+    from justday import mascot
+
+    skin = tmp_path / "capri"
+    skin.mkdir()
+    (skin / "idle.webp").write_bytes(b"x")
+    (skin / "talk.gif").write_bytes(b"x")
+    (skin / "skin.toml").write_text(
+        'name = "Капри"\nimage = "idle.webp"\n[frames]\ntalking = "talk.gif"\nthinking = "нет.gif"\nwhatever = "talk.gif"\n'
+    )
+    got = mascot.read(skin)
+    assert set(got["frames"]) == {"idle", "talking"}
+    assert got["frames"]["talking"].endswith("talk.gif")
+    assert mascot.read(mascot.DIRS[1] / "cat")["frames"] == {}
