@@ -77,7 +77,8 @@ ShellRoot {
         // Для отладки «не кликается»: почему нажатие по острову могло не сработать.
         function probe(): string {
             return JSON.stringify({ edit: JD.editMode, mode: island.mode, style: JD.islandStyle, peeking: JD.peeking,
-                                    modal: win.modal, big: win.big, expanded: JD.expanded, tools: JD.toolsPage, settingsOpen: JD.settingsOpen, px: JD.pointerX, py: JD.pointerY, hov: JD.islandHovered })
+                                    modal: win.modal, big: win.big, expanded: JD.expanded, tools: JD.toolsPage, settingsOpen: JD.settingsOpen, px: JD.pointerX, py: JD.pointerY, hov: JD.islandHovered,
+                                    under: win.underWindow, canYield: win.canYield, yielded: win.yielded })
         }
         function settingsPage(page: string): void { JD.openSettings(page) }
         function peek(): void { JD.peeking = true; JD.islandHovered = false }
@@ -328,13 +329,47 @@ ShellRoot {
         // Пока он спрятан, полоска наведения — только его ширина, не весь край:
         // иначе курсор над пустой полосой запрещает бросить значок на стол.
         // Сплошная полоса по-прежнему занимает всю ширину. Развёрнутое меню берёт весь фон.
+        // Музыка и прочие пилюли висят поверх вкладок и заголовков развёрнутых окон, и щелчок по
+        // вкладке под островком доставался островку (14 дек.). Поэтому медленный подход к островку,
+        // под которым лежит окно, — это «мне надо под тебя»: островок растворяется и пропускает
+        // щелчки, пока курсор не выйдет за его край. Взмах к кромке, как и раньше, открывает его.
+        readonly property bool underWindow: {
+            const s = win.screen
+            if (!s || island.width < 2) return false
+            const l = s.x + island.x, r = l + island.width
+            const t = s.y + island.y, b = t + island.height
+            return (JD.windowRects || []).some(w => w && !w.minimized && !w.full
+                                                   && w.x < r && w.x + w.w > l && w.y < b && w.y + w.h > t)
+        }
+        readonly property bool canYield: island.compact && island.mode !== "listening" && !JD.editMode
+            && JD.islandStyle !== "bar" && !win.modal && win.underWindow
+        property bool yielded: false
+        onCanYieldChanged: if (!canYield) yielded = false
+        // Курсор может проскочить полосу вокруг островка одним рывком — тогда вернуться по времени.
+        Timer { running: win.yielded; interval: 6000; onTriggered: win.yielded = false }
         mask: Region {
             item: win.modal ? backdrop
+                : win.yielded ? yieldBand
                 // Вместе с зазором до края: курсор, упёршийся в кромку, стоит выше островка, и маска по
                 // самому островку считала его ушедшим — островок раскрывался и сразу прятался.
                 : win.edgeReveal ? revealPad
                 : island
+            Region { item: win.yielded ? island : null; intersection: Intersection.Subtract }
             Region { item: barStatus.page === "tray" ? trayPop : barStatus.page !== "" ? linkPop : null }
+        }
+
+        // Пока островок уступил место, маска — только эта рамка вокруг него: курсор, вышедший за
+        // островок, проходит через неё, и островок возвращается. Внутри рамки щелчки идут окну.
+        MouseArea {
+            id: yieldBand
+            enabled: win.yielded
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+            x: island.x - 16
+            y: 0
+            width: island.width + 32
+            height: island.y + island.height + 16
+            onContainsMouseChanged: if (containsMouse) win.yielded = false
         }
 
         MouseArea {
@@ -400,6 +435,7 @@ ShellRoot {
                     // Qt на входе не шлёт positionChanged: мышь, упёршаяся в край, островок не звала.
                     if (flick > 0) edgeFast(mouseY)
                     if (suppressEnter) return
+                    if (!parked && win.canYield && !flung()) { win.yielded = true; return }
                     // Спрятанный островок на медленном заходе не трогаем; рывок поймает edgeFast.
                     if (parked && !flung()) return
                     JD.islandHovered = true
@@ -539,7 +575,7 @@ ShellRoot {
             y: !JD.atTop ? parent.height - height
                : JD.islandStyle === "island" ? JD.topMargin
                : win.barBleed
-            opacity: mode === "hidden" || (JD.introOn && mode !== "tools") ? 0 : 1
+            opacity: mode === "hidden" || win.yielded || (JD.introOn && mode !== "tools") ? 0 : 1
             scale: 1
             color: JD.ink
             clip: true
