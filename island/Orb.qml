@@ -61,7 +61,7 @@ Item {
     }
     readonly property string petMood: orb.main ? JD.buddyMood
         : ({ listening: "listening", searching: "searching", working: "working" })[orb.orbState] || "thinking"
-    Component { id: petSkin; Mascot { skin: JD.mascotSkin; size: Math.round(orb.size * 1.4 * JD.mascotZoom); mood: orb.petMood; voice: JD.level; lookX: JD.pointerX; lookY: JD.pointerY } }
+    Component { id: petSkin; Mascot { skin: JD.mascotSkin; size: Math.round(orb.size * (orb.size < 30 ? 1.4 : 0.8) * JD.mascotZoom); mood: orb.petMood; voice: JD.level; lookX: JD.pointerX; lookY: JD.pointerY } }
     Component { id: petCode; Buddy { size: Math.round(orb.size * 1.2); mood: orb.petMood; voice: JD.level; lookX: JD.pointerX; lookY: JD.pointerY } }
 
     Canvas {
