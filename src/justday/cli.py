@@ -724,6 +724,8 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("action", nargs="?", default="show", choices=["show", "free"])
     sp = sub.add_parser("menu", help="меню приложений в островке (клавиша Windows)")
     sp.add_argument("action", nargs="?", default="toggle", choices=["toggle", "open", "close"])
+    sp = sub.add_parser("conference", help="режим конференции: кнопка вызова отвечает на вопрос из созвона (toggle | on | off)")
+    sp.add_argument("action", nargs="?", default="toggle", choices=["toggle", "on", "off"])
     sp = sub.add_parser("edit", help="режим правки: значки дрожат и переставляются (toggle | on | off); pult — правка пульта")
     sp.add_argument("action", nargs="?", default="toggle", choices=["toggle", "on", "off", "pult"])
     sp = sub.add_parser("popups", help="чьи всплывашки с уведомлениями: island (только остров) | system (ещё и плазмы)")
@@ -867,6 +869,8 @@ def main(argv: list[str] | None = None) -> None:
         got = control("menu", open=a.action != "close", toggle=a.action == "toggle", timeout=5)
         if not got.get("ok"):
             sys.exit(got.get("error") or "островок не отвечает")
+    elif a.cmd == "conference":
+        print(control("conference", on=a.action == "on", toggle=a.action == "toggle").get("result", ""))
     elif a.cmd == "edit":
         got = control("edit", on=a.action != "off", toggle=a.action == "toggle", pult=a.action == "pult", timeout=5)
         if not got.get("ok"):

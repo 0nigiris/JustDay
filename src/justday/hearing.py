@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
 import os
 import time
@@ -12,6 +13,7 @@ import numpy as np
 
 from . import (
     audio,
+    config,
     events,
     fastpath,
     namespot,
@@ -25,7 +27,54 @@ from .i18n import t
 log = logging.getLogger("justday.daemon")
 
 
+CONF_SECONDS = 30
+CONF_PROMPT = ("Он на созвоне и нажал кнопку: ответь на последний вопрос, который прозвучал в разговоре. "
+               "Ответ слышит только он, в наушниках: две-три фразы, без вступлений. Не спрашивай в ответ. "
+               "Последние полминуты разговора (распознано автоматически, могут быть ошибки): «{heard}»")
+
+
 class HearingMixin:
+    _conf_mic = None
+    _conf_task = None
+
+    # ---------------- conference ----------------
+    def conference(self, on: bool) -> str:
+        """Режим конференции (п. 37, его заказ 10 нояб.): его спрашивают на созвоне, он жмёт кнопку
+        вызова, и Джарвис отвечает не на его слова, а на вопрос, прозвучавший в динамиках. Последние
+        полминуты звука ПК лежат только в памяти и исчезают с выключением режима. Текст ответа на
+        островок не выводится: экран в это время показывают собеседникам."""
+        if config.WINDOWS:
+            return t("На Windows слушать динамики пока не умею.")
+        if on and not self._conf_mic:
+            self._conf_buf = collections.deque(maxlen=int(CONF_SECONDS * audio.RATE / audio.FRAME))
+            self._conf_mic = audio.Microphone(speakers=True)
+            self._conf_mic.subscribe(self._conf_buf.append)
+            self._conf_mic.start()
+        elif not on and self._conf_mic:
+            mic, self._conf_mic = self._conf_mic, None
+            mic.stop()
+            self._conf_buf.clear()
+        self.publish(conference=bool(self._conf_mic))
+        return t("Режим конференции включён: кнопка вызова ответит на вопрос из созвона.") if on \
+            else t("Режим конференции выключен.")
+
+    async def _conference_answer(self) -> None:
+        pcm = np.concatenate(list(self._conf_buf)) if self._conf_buf else np.zeros(0, dtype=np.int16)
+        if len(pcm) < audio.RATE:
+            await self.say(t("В созвоне пока тихо."))
+            return
+        self.state = "transcribing"
+        try:
+            heard = (await blocking(self.stt.transcribe, pcm)).strip()
+        except Exception:
+            log.exception("conference: transcription failed")
+            heard = ""
+        self.state = "idle"
+        if not heard:
+            await self.say(t("Не разобрал, что говорили."))
+            return
+        await self.run_turn(CONF_PROMPT.format(heard=heard), source="conference")
+
     # ---------------- listening ----------------
     async def toggle(self, source: str = "button") -> str:
         """Hotkey handler. Tap (auto-stop on silence, tap again to finish), double tap (cancel all) and hold:
@@ -40,6 +89,12 @@ class HearingMixin:
             self._last_toggle = 0.0
             await self.cancel_all()
             return "cancel"
+        if self._conf_mic:  # конференция: кнопка — «ответь на то, что сейчас спросили»
+            if self._conf_task and not self._conf_task.done():
+                return "busy"
+            self.stop_speaking()
+            self._conf_task = spawn(self._conference_answer())
+            return "conference"
         if self.state == "listening" and self._listen_cancel:
             if gap < 1.0:
                 if not self._holding:

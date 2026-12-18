@@ -38,8 +38,9 @@ class Microphone:
 
     RESTART_DELAY = 2.0   # первая пауза перед перезапуском pw-record; дальше удваивается до 30 с
 
-    def __init__(self, source_substring: str = ""):
+    def __init__(self, source_substring: str = "", speakers: bool = False):
         self.source = find_node(source_substring) if source_substring and not config.WINDOWS else None
+        self.speakers = speakers  # слушать то, что играет в динамиках (режим конференции), а не микрофон
         self._proc: subprocess.Popen | None = None
         self._thread: threading.Thread | None = None
         self._subscribers: list = []
@@ -75,6 +76,8 @@ class Microphone:
         cmd = ["pw-record", "--rate", str(RATE), "--channels", "1", "--format", "s16", "--raw"]
         if self.source:
             cmd += ["--target", self.source]
+        if self.speakers:
+            cmd += ["-P", "{ stream.capture.sink=true }"]
         cmd.append("-")
         log.info("mic start: %s", " ".join(cmd))
         self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

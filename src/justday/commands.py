@@ -129,6 +129,10 @@ class CommandsMixin:
             return {"ok": True, "result": "cancelled"}
         return {"ok": True, "result": await self.toggle()}
 
+    async def _cmd_conference(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        on = not self._conf_mic if req.get("toggle") else bool(req.get("on"))
+        return {"ok": True, "result": self.conference(on)}
+
     async def _cmd_listen(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         self.stop_speaking()
         self.listen()

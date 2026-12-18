@@ -338,6 +338,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         """Journal event → Dynamic Island message (full texts, icons, cards)."""
         if kind == "turn_done":
             self._preapproved_until = 0.0  # an approved draft covers only the task it was made for
+        if self._conf_mic and kind in ("heard", "say", "draft", "tool", "fast"):
+            return  # режим конференции: экран видят собеседники, ответ — только в наушниках
         if kind == "tool":  # one line, always: a pasted script must not stretch the island
             msg = {"kind": "tool", "detail": brain_mod.one_line(data.get("label") or data.get("desc", "")),
                    "icon": island.tool_icon(data.get("name", ""), data.get("input", ""))}
@@ -511,6 +513,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             return t("голос включён") if on else t("голос выключен")
         if (on := fastpath.owl_switch(text)) is not None:
             return await self.owl(on, text)
+        if m := re.search(r"\b(включи|выключи|отключи|сними)\w*\s+режим\w*\s+конференци", text.lower()):
+            return self.conference(m.group(1).startswith("вкл"))
         if fastpath.wants_fresh_session(text):
             await self.brain.new_session()
             return t("Начинаю заново.")

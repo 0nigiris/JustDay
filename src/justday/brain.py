@@ -406,7 +406,8 @@ class Brain:
                 events.emit("brain_fresh", context=self._context,
                             idle_s=round(time.monotonic() - self._last_active))
                 await self.new_session()
-            events.emit("request", source=source, text=text, **({} if self.persist else {"lane": "side"}))
+            # Слова собеседников из созвона в журнал не пишем: это чужая речь (режим конференции).
+            events.emit("request", source=source, text="" if source == "conference" else text, **({} if self.persist else {"lane": "side"}))
             self.request = text
             self._turn_done.clear()
             self._begin_turn()
