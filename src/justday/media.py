@@ -610,6 +610,9 @@ def mark_played(track: dict) -> bool:
 
 def cached_track(entry: dict, kind: str = "music") -> dict | None:
     """The already downloaded track for this video, if the file is still there."""
+    if entry.get("want") and not entry.get("id"):  # песня из чужого плейлиста: может, она уже скачана
+        near = find_local(entry["want"], kind, limit=1)
+        return near[0] if near and near[0]["score"] >= 0.95 and Path(near[0].get("file", "")).exists() else None
     got = _load_index().get(f"{kind}:{entry['id']}")
     return got if got and Path(got.get("file", "")).exists() else None
 
@@ -670,6 +673,7 @@ def stream_track(entry: dict) -> dict:
     """A track mpv can play straight away: one yt-dlp call for the audio URL, no download and no wait.
 
     The link is short-lived (a few hours) — enough to listen now, while _download fills the library."""
+    resolve(entry)  # из чужого плейлиста: сначала найти, какое видео это вообще
     r = _ytdlp("-f", "bestaudio[ext=m4a]/bestaudio", "--no-playlist", "-g", entry["url"], timeout=25)
     url = (r.stdout or "").strip().splitlines()
     if r.returncode or not url:
@@ -892,9 +896,114 @@ def search_playlists(query: str, n: int = 6) -> list[dict]:
             for e in json.loads(r.stdout).get("entries") or [] if e.get("id")]
 
 
+# Плейлисты чужих сервисов. Он хотел (18 дек.) «закинуть свой плейлист — неважно откуда, Tidal, YouTube,
+# Spotify — и пользоваться как обычным плеером». Ключи и входы этих сервисов не нужны: список песен у всех
+# четырёх отдаётся открытой страницей (встраиваемый плеер, публичный API Deezer). Звук берём не у них —
+# каждую песню ищем на YouTube (официальная загрузка «… - Topic» в лучшем качестве, иначе что есть).
+# ponytail: страницы встраивания — не API, разметка может смениться; тогда чинить здесь.
+FOREIGN = re.compile(r"https?://(?:open\.spotify\.com|(?:www\.|link\.)?deezer\.(?:com|page\.link)|"
+                     r"music\.apple\.com|(?:listen\.|www\.)?tidal\.com)/", re.I)
+
+
+def _get(url: str, timeout: float = 20) -> tuple[str, str]:
+    """(текст, конечный адрес после переадресаций) — короткие ссылки Deezer ведут через редирект."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace"), r.geturl()
+
+
+def _wanted(title: str, artist: str, seconds: float) -> dict:
+    return {"id": "", "title": title, "channel": artist, "duration": int(seconds), "views": 0, "live": False,
+            "url": "", "thumb_url": "", "want": f"{artist} - {title}" if artist else title}
+
+
+def foreign_playlist(url: str, limit: int = 100) -> tuple[str, list[dict]]:
+    """(name, песни) по ссылке Spotify / Deezer / Apple Music / Tidal. У песни нет видео — есть `want`,
+    по нему `resolve` найдёт звук, когда до неё дойдёт очередь (искать сотню сразу — минута тишины)."""
+    import html as _html
+    if "deezer" in url:
+        _txt, url = _get(url) if "link." in url or "page.link" in url else ("", url)
+        m = re.search(r"/(playlist|album)/(\d+)", url)
+        if not m:
+            raise RuntimeError("это не плейлист и не альбом Deezer")
+        d = json.loads(_get(f"https://api.deezer.com/{m.group(1)}/{m.group(2)}")[0])
+        if d.get("error"):
+            raise RuntimeError(d["error"].get("message", "Deezer не отдал список"))
+        page, songs = d.get("tracks") or {}, []
+        while True:
+            songs += [_wanted(t["title"], t["artist"]["name"], t.get("duration", 0)) for t in page.get("data", [])]
+            if len(songs) >= limit or not page.get("next"):
+                break
+            page = json.loads(_get(page["next"])[0])
+        return d.get("title") or "Deezer", songs[:limit]
+    if "spotify" in url:
+        m = re.search(r"/(playlist|album|track)/(\w+)", url)
+        if not m:
+            raise RuntimeError("это не плейлист Spotify")
+        s = _get(f"https://open.spotify.com/embed/{m.group(1)}/{m.group(2)}")[0]
+        e = json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', s, re.S).group(1))
+        e = e["props"]["pageProps"]["state"]["data"]["entity"]
+        # ponytail: встраиваемая страница отдаёт только первые 50 песен; больше — только через вход в Spotify
+        tracks = e.get("trackList") or [{"title": e.get("name") or e.get("title"), "subtitle": ", ".join(
+            a.get("name", "") for a in e.get("artists", [])), "duration": e.get("duration", 0)}]
+        return e.get("name") or e.get("title") or "Spotify", [
+            _wanted(t["title"], t.get("subtitle", "").split(",")[0].strip(), t.get("duration", 0) / 1000)
+            for t in tracks[:limit]]
+    if "apple" in url:
+        s = _get(url)[0]
+        d = json.loads(re.search(r'<script[^>]*id="serialized-server-data"[^>]*>(.*?)</script>', s, re.S).group(1))
+        songs, seen = [], set()
+
+        def walk(o):
+            if isinstance(o, dict):
+                if o.get("artistName") and o.get("title") and o.get("duration") and o.get("id") not in seen:
+                    seen.add(o.get("id"))
+                    songs.append(_wanted(o["title"], o["artistName"], o["duration"] / 1000))
+                for v in o.values():
+                    walk(v)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v)
+        walk(d)
+        name = re.search(r'<meta property="og:title" content="([^"]*)"', s)
+        return re.sub(r" on Apple Music$", "", _html.unescape(name.group(1))) if name else "Apple Music", songs[:limit]
+    m = re.search(r"/(playlist|album)s?/([\w-]+)", url)
+    if not m:
+        raise RuntimeError("это не плейлист и не альбом Tidal")
+    s = _get(f"https://embed.tidal.com/{m.group(1)}s/{m.group(2)}")[0]
+    q = r'"((?:[^"\\]|\\.)*)"'  # строка JSON, кавычки внутри экранированы
+    info = {i: (json.loads(f'"{t}"'), json.loads(f'"{a}"').split(",")[0].strip()) for i, _al, a, t in re.findall(
+        rf'"(\d+)":\{{"album":{q},"artist":{q},"artwork":\[[^\]]*\],"title":{q}', s)}
+    order = list(dict.fromkeys(re.findall(r'product-id="(\d+)" product-type="track"', s))) or list(info)
+    name = re.search(r'og:title" content="([^"]*)', _get(url)[0])  # у встраиваемой страницы имя — «TIDAL Embed Player»
+    return (_html.unescape(name.group(1)) if name else "Tidal"), [
+        _wanted(*info[i], 0) for i in order if i in info][:limit]
+
+
+def resolve(entry: dict) -> dict:
+    """Песня из чужого плейлиста → видео YouTube с её звуком; без `want` вернёт как есть.
+
+    Лучшее качество, какое есть бесплатно, — официальная загрузка «Артист - Topic» (её pick_song и так
+    ставит выше), а сверх того сверяем длину: кавер и концертная запись короче или длиннее оригинала.
+    Ничего похожего — играет первое найденное: тишина хуже неточной версии."""
+    if not entry.get("want") or entry.get("id"):
+        return entry
+    found = search(entry["want"], 8)
+    if not found:
+        raise RuntimeError(f"не нашёл «{entry['want']}»")
+    ranked = pick_song(found, entry["want"])
+    if entry["duration"]:
+        ranked.sort(key=lambda e: abs(e["duration"] - entry["duration"]) > 8)  # стабильно: порядок pick_song внутри
+    entry.update({k: v for k, v in ranked[0].items() if k not in ("title", "channel")})
+    return entry
+
+
 def playlist(query: str, limit: int = 100) -> tuple[str, list[dict]]:
     """(name, songs) of a playlist: a link, or the best playlist found for an album / artist / mood.
     Official uploads (the artist's own channel or «… - Topic») win over fan compilations."""
+    if FOREIGN.match(query.strip()):
+        return foreign_playlist(query.strip(), limit)
     if is_url(query):
         url = query
     else:

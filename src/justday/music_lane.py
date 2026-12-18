@@ -271,7 +271,7 @@ class MusicMixin:
                     query = f"https://www.youtube.com/watch?v={yt['video']}"
             self.music.set_loading({"title": query, "progress": 0})
             source = ""
-            if playlist or (media.is_url(query) and "list=" in query):  # an album / playlist / "best of"
+            if playlist or (media.is_url(query) and "list=" in query) or media.FOREIGN.match(query):  # an album / playlist / "best of"
                 source, entries = await loop.run_in_executor(None, media.playlist, query, 50 if yt and "mix" in yt["kind"] else 100)
             else:
                 entries = await loop.run_in_executor(None, media.find, query, "music", max(1, min(25, count)))

@@ -120,7 +120,8 @@ def items(query: str = "", limit: int = 40, *, windows: bool = True) -> list[dic
 
     Ничего не нашлось — пробуем ту же строку в другой раскладке, и только потом отвечаем пустотой."""
     # Вставленная ссылка YouTube — одна строка «Включить по ссылке», выше всего остального (Р2-33).
-    if media.parse_youtube(query):
+    # Так же и плейлист Spotify / Deezer / Apple Music / Tidal: песни найдутся на YouTube (media.resolve).
+    if media.parse_youtube(query) or media.FOREIGN.match(query.strip()):
         return [{"kind": "link", "id": query.strip(), "name": "Включить по ссылке", "icon": "media-playback-start",
                  "sub": query.strip()}]
     got = _items(query, limit, windows=windows)
