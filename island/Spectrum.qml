@@ -23,9 +23,10 @@ Item {
         spacing: 3
         Repeater {
             model: sp.bars
+            // корень: тихие частоты (верх спектра) иначе лежат у дна, и спектр выглядел мёртвым
             Rectangle {
                 required property int index
-                readonly property real v: sp.lv.length === sp.bars ? sp.lv[index] / 100 : 0.1 + 0.07 * Math.sin(index * 0.6)
+                readonly property real v: sp.lv.length === sp.bars ? Math.sqrt(sp.lv[index] / 100) : 0.1 + 0.07 * Math.sin(index * 0.6)
                 width: (sp.width - (sp.bars - 1) * 3) / sp.bars
                 height: Math.max(3, sp.height * v)
                 anchors.bottom: parent.bottom

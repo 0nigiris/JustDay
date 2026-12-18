@@ -35,7 +35,7 @@ Item {
                 radius: 1.5
                 color: eq.tint
                 anchors.verticalCenter: parent.verticalCenter
-                height: eq.playing ? (eq.lv.length === 4 ? 4 + eq.lv[index] : 4 + 13 * Math.abs(Math.sin(eq.t * (3.1 + index * 1.7) + index * 1.9) * Math.sin(eq.t * (1.3 + index * 0.6) + index)))
+                height: eq.playing ? (eq.lv.length === 4 ? 4 + 13 * Math.sqrt(eq.lv[index] / 13) : 4 + 13 * Math.abs(Math.sin(eq.t * (3.1 + index * 1.7) + index * 1.9) * Math.sin(eq.t * (1.3 + index * 0.6) + index)))
                                    : 3 + (index % 2)
                 Behavior on height { enabled: !eq.playing && JD.animOn; NumberAnimation { duration: JD.durBase; easing.type: JD.easeOut } }
             }
