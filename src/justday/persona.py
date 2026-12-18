@@ -7,6 +7,7 @@ and put into that file's {character} slot.
 """
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -53,6 +54,27 @@ def catalog() -> list[dict]:
         out.append({"id": name, "title": str(m.get("title") or name), "text": str(m.get("text") or ""),
                     "icon": str(m.get("icon") or "user-round"), "accent": str(m.get("accent") or "")})
     return out
+
+
+# У встроенных нет TOML с названием, а голосом их зовут по-разному.
+_SPOKEN = {"jarvis": ("джарвис", "дворецк", "обычн"), "friend": ("друга ", "дружищ"), "calm": ("спокойн", "без характер")}
+
+
+def asked(text: str) -> str | None:
+    """«Стань нэко», «включи режим барыги», «будь пиратом», «верни Джарвиса» → имя характера.
+
+    Он просил режимы «по приколу» (14 дек.), а выбрать их можно было только мышью в настройках."""
+    low = text.lower().replace("ё", "е")
+    m = re.search(r"\b(?:стань|будь|говори как|переключись на|верни|включи (?:режим|характер)|режим)\s+(.+)", low)
+    if not m:
+        return None
+    said = m.group(1) + " "  # «будь другом» — просьба, а не характер; «режим друга» — характер
+    for name in names():
+        keys = _SPOKEN.get(name) or tuple(w[:4] for w in re.findall(r"\w{3,}", str(meta(name).get("title") or name).lower()
+                                                               .replace("ё", "е")))
+        if any(re.search(rf"\b{re.escape(k)}", said) for k in (*keys, name)):
+            return name
+    return None
 
 
 def presets() -> tuple[str, ...]:

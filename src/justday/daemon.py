@@ -47,6 +47,7 @@ from . import (
     observer,
     offline,
     parts,
+    persona,
     providers,
     scenes,
     session,
@@ -515,6 +516,10 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             return await self.owl(on, text)
         if m := re.search(r"\b(включи|выключи|отключи|сними)\w*\s+режим\w*\s+конференци", text.lower()):
             return self.conference(m.group(1).startswith("вкл"))
+        if (who := persona.asked(text)) is not None:
+            await asyncio.get_running_loop().run_in_executor(None, persona.pick, who)
+            self.reload_settings()
+            return t("Готово, теперь я — {who}.", who=persona.meta(who).get("title") or who)
         if fastpath.wants_fresh_session(text):
             await self.brain.new_session()
             return t("Начинаю заново.")

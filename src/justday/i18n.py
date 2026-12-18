@@ -87,6 +87,7 @@ EN = {
     "Филин включён. Через пятнадцать секунд первое касание запрёт экран и снимет лицо.":
         "Filin is on. In fifteen seconds the first touch locks the screen and takes a photo.",
     "Филин снят.": "Filin is off.",
+    "Готово, теперь я — {who}.": "Done, I am {who} now.",
     "голос выключен": "voice off — answers stay on the island", "голос включён": "voice on",
     "экран заблокирован": "screen locked", "громкость {n}%": "volume {n}%", "открыл {what}": "opened {what}",
     "запустил {what}": "launched {what}", "закрыл {what}": "closed {what}", "свернул {what}": "minimized {what}",
