@@ -5,6 +5,7 @@ desktop entry behind it is a small matching problem of its own."""
 from __future__ import annotations
 
 import logging
+import os
 import re
 import subprocess
 from datetime import datetime, timedelta
@@ -28,6 +29,49 @@ def parse_notification(raw: str) -> dict | None:
     unq = lambda s: s.replace('\\"', '"')  # noqa: E731
     return {"app": unq(m["app"]), "icon": (d.group(1) if d else "") or m["icon"], "summary": unq(m["summary"]),
             "desktop": d.group(1) if d else "", "body": re.sub(r"<[^>]+>", "", unq(m["body"]))[:4000]}
+
+
+def toast_app(primary_id: str) -> str:
+    """Чей тост, словами: AUMID `Telegram.TelegramDesktop`, `Microsoft.WindowsTerminal_8wekyb3d8bbwe!App`
+    или путь к exe → `TelegramDesktop`, `WindowsTerminal`, `chrome`."""
+    s = primary_id.split("!")[0]
+    if "\\" in s or s.lower().endswith(".exe"):
+        return re.sub(r"(?i)\.exe$", "", s.replace("/", "\\").rsplit("\\", 1)[-1])
+    return s.split("_")[0].rsplit(".", 1)[-1]
+
+
+def parse_toast(primary_id: str, payload: bytes | str) -> dict | None:
+    """Тост Windows (XML из базы уведомлений) → то же {app, icon, summary, body}, что и на Linux."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError:
+        return None
+    texts = [t.text.strip() for t in root.iter("text") if t.text and t.text.strip()]
+    if root.tag != "toast" or not texts:
+        return None
+    return {"app": toast_app(primary_id), "icon": "", "desktop": "", "summary": texts[0][:400],
+            "body": "\n".join(texts[1:])[:4000]}
+
+
+def windows_toasts(after: int) -> tuple[int, list[dict]]:
+    """Новые тосты Windows после записи `after`. UserNotificationListener отдаёт их только упакованным
+    (MSIX) программам, а наш exe не упакован. Но сама Windows кладёт каждый тост в свою SQLite-базу, и
+    читать её может сам пользователь, без прав и без пакета. after < 0 — первый взгляд: старые не
+    показываем, только запоминаем, где конец."""
+    import sqlite3
+    db = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db")
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+    try:
+        if after < 0:
+            return con.execute("select coalesce(max([Order]), 0) from Notification").fetchone()[0], []
+        rows = con.execute("select n.[Order], h.PrimaryId, n.Payload from Notification n join NotificationHandler h"
+                           " on h.RecordId = n.HandlerId where n.[Order] > ? and n.Type = 'toast' order by n.[Order]",
+                           (after,)).fetchall()
+        last = con.execute("select coalesce(max([Order]), 0) from Notification").fetchone()[0]
+    finally:
+        con.close()
+    return max(last, after), [n for _, pid, p in rows if "justday" not in pid.lower() and (n := parse_toast(pid, p))]
 
 
 # parts of a desktop id or an app name that match half the desktop: never search windows by these

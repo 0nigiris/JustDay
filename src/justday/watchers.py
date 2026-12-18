@@ -270,6 +270,21 @@ class WatchersMixin:
                 self._publish_windows_now()
             await asyncio.sleep(0.5)
 
+    async def _watch_toasts_win(self) -> None:
+        """Windows: тосты чужих программ — на островок. Опрос базы уведомлений раз в 2 с (см. windows_toasts)."""
+        loop = asyncio.get_running_loop()
+        last = -1
+        while True:
+            try:
+                last, got = await loop.run_in_executor(None, notifications.windows_toasts, last)
+            except Exception as e:  # база занята или её нет — попробуем позже, остров без тостов не сломан
+                log.debug("toasts: %s", e)
+                got = []
+            if self._notify_watch and self.cfg["island"].get("show_notifications", True):
+                for n in got:
+                    self.publish(kind="notification", notification=n)
+            await asyncio.sleep(2)
+
     def _emit_notification(self, raw: str) -> None:
         if "member=Notify" not in raw or not self.cfg["island"].get("show_notifications", True):
             return

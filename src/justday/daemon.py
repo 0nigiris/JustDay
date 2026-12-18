@@ -1264,6 +1264,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                 spawn(self._watch_notifications())
             spawn(self._watch_layout())
             spawn(self._watch_brightness())
+        elif config.WINDOWS:
+            spawn(self._watch_toasts_win())
         # Каталог дока уходит по живому сокету. Перезапускать ради него оболочку не надо.
         async def _warm_dock() -> None:
             # Пробуем, пока не опознаются закреплённые значки: пустой док поверх острова не шлём.
