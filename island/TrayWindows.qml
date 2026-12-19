@@ -125,7 +125,7 @@ Loader {
                 autohide: JD.trayAutohide
                 overlapRaw: false
                 // Stay up while the tray menu is open (same idea as dock keepVisible).
-                keepVisible: !!JD.trayMenu
+                keepVisible: !!JD.trayMenu || JD.trayPeekFiles
                 edge: trayWin.atRight ? "right" : "left"
                 // Full-screen paint: only the edge strip summons — body hover must not
                 // reveal from anywhere on the screen (mask already limits input).

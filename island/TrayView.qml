@@ -117,7 +117,7 @@ Item {
     // ведёт человек, и каждый значок в нём виден в настройках.
     readonly property var items: SystemTray.items.values.filter(i => !!i && JD.trayShows(i))
         .map((i, n) => ({ i, n, r: JD.trayRank(i) })).sort((a, b) => a.r - b.r || a.n - b.n).map(x => x.i)
-    readonly property bool empty: items.length === 0
+    readonly property bool empty: items.length === 0 && !showFiles
 
     // ───────────── увеличение, как в доке ─────────────
     //
@@ -165,7 +165,10 @@ Item {
     // Раскладка — такая же ячейка полосы, как значок: она стоит первой и живёт по тем же правилам,
     // включая увеличение под курсором. Отдельная плашка сбоку выглядела бы приклеенной.
     readonly property bool showLayout: JD.trayCfg.layout !== false && !!JD.layoutShort
-    readonly property int extras: showLayout ? 1 : 0
+    // Копирование файлов — вторая своя ячейка: появляется с первой задачей и уходит следом за галочкой.
+    readonly property bool showFiles: JD.trayCfg.files !== false && JD.fileJobs.length > 0
+    readonly property int filesCell: showLayout ? 1 : 0
+    readonly property int extras: filesCell + (showFiles ? 1 : 0)
     readonly property int cells: items.length + extras
 
     readonly property real restLength: pad * 2 + cells * cell
@@ -401,6 +404,36 @@ Item {
                     onTapped: JD.layoutNext()
                 }
                 WheelHandler { onWheel: event => { JD.layoutNext(); event.accepted = true } }
+            }
+
+            Item {
+                id: filesSlot
+                visible: tv.showFiles
+                readonly property var g: tv.geom[tv.filesCell] || ({ y: tv.pad, h: tv.cell, k: 1 })
+                x: (parent.width - tv.cell) / 2
+                y: g.y
+                width: tv.cell
+                height: g.h
+                FileJobCell {
+                    id: filesRing
+                    anchors.centerIn: parent
+                    size: tv.icon + 8
+                    scale: filesTap.pressed ? JD.pressScaleSmall : 1
+                    onHintChanged: if (filesHover.hovered) tv.hint = hint
+                }
+                HoverHandler {
+                    id: filesHover
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: {
+                        tv.hint = hovered ? filesRing.hint : ""
+                        tv.hintY = filesSlot.y + filesSlot.height / 2
+                    }
+                }
+                TapHandler {
+                    id: filesTap
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
+                    onTapped: JD.fileJobOpen()
+                }
             }
 
             Repeater {
@@ -651,7 +684,11 @@ Item {
     // Подпись появляется не мгновенно: курсор проходит мимо полосы по сто раз на дню, и подпись,
     // выскакивающая на каждое касание, — это мигание на краю зрения, а не подсказка.
     Timer { id: hintWait; interval: 380; onTriggered: hintBox.ready = true }
-    onHintChanged: { hintBox.ready = false; if (tv.hint !== "") hintWait.restart(); else hintWait.stop() }
+    // Текст меняется и под стоящим курсором (проценты копирования): уже показанную подпись это не гасит.
+    onHintChanged: {
+        if (tv.hint === "") { hintBox.ready = false; hintWait.stop() }
+        else if (!hintBox.ready && !hintWait.running) hintWait.start()
+    }
 
     // Подпись приходит от самой программы и бывает какой угодно: у qBittorrent это две строки со
     // скоростями, у других — разметка с тегами. Поэтому коробка меряется по тексту, а не наоборот:

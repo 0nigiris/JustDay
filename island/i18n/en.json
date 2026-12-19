@@ -1237,5 +1237,19 @@
   "настройки Windows": "Windows settings",
   " ядер": " cores",
   " · средняя ": " · average ",
-  "Пока пусто — скопируйте что-нибудь, и оно появится здесь": "Nothing yet: copy something and it shows up here"
+  "Пока пусто — скопируйте что-нибудь, и оно появится здесь": "Nothing yet: copy something and it shows up here",
+  "Б": "B",
+  "КБ": "KB",
+  "МБ": "MB",
+  "ГБ": "GB",
+  "ТБ": "TB",
+  "с": "s",
+  "мин": "min",
+  "ч": "h",
+  "пауза": "paused",
+  "идёт": "running",
+  "из": "of",
+  "осталось": "left:",
+  "Копирование файлов": "File copying",
+  "Кольцо с процентами, пока файлы копируются или переносятся. Нажатие открывает папку": "A ring with the percentage while files are copied or moved. Click it to open the folder"
 }

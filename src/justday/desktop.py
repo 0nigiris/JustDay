@@ -620,10 +620,10 @@ const tag = "JustDayDOCK ";
 // Emitting a multi-KB journal line each time made the dock stutter and burned CPU in qs+daemon.
 var _last = "";
 var _timer = null;
-function build() {
+function build(gone) {
   const out = [];
   for (const w of workspace.windowList()) {
-    if (!w.normalWindow || w.skipTaskbar) continue;
+    if (w === gone || !w.normalWindow || w.skipTaskbar) continue;
     const g = w.frameGeometry;
     let screen = "", ox = 0, oy = 0, ow = 0, oh = 0;
     try {
@@ -643,8 +643,8 @@ function build() {
   }
   return JSON.stringify(out);
 }
-function flush() {
-  const payload = build();
+function flush(gone) {
+  const payload = build(gone);
   if (payload === _last) return;
   _last = payload;
   console.warn(tag + payload);
@@ -672,23 +672,26 @@ function snap() {
   }
   armTimer();
 }
-function snapNow() {
+function snapNow(gone) {
   if (_timer) {
     try { _timer.stop(); } catch (e) {}
     _timer = null;
   }
-  flush();
+  flush(gone);
 }
 function hook(w) {
   if (!w) return;
   try { if (w.minimizedChanged) w.minimizedChanged.connect(snap); } catch (e) {}
   try { if (w.fullScreenChanged) w.fullScreenChanged.connect(snap); } catch (e) {}
+  try { if (w.skipTaskbarChanged) w.skipTaskbarChanged.connect(snap); } catch (e) {}
   try { if (w.maximizedChanged) w.maximizedChanged.connect(snap); } catch (e) {}
   // Borderless resize / drag to edges — without this, dock only learns on focus change.
   try { if (w.frameGeometryChanged) w.frameGeometryChanged.connect(snap); } catch (e) {}
 }
 workspace.windowAdded.connect(function (w) { hook(w); snap(); });
-workspace.windowRemoved.connect(snap);
+// Закрытие не ждёт сглаживания: snap откладывается каждым новым событием, и пока рядом что-то
+// двигалось, закрытая программа оставалась в доке.
+workspace.windowRemoved.connect(function (w) { snapNow(w); });
 workspace.windowActivated.connect(snap);
 for (const w of workspace.windowList()) hook(w);
 snapNow();

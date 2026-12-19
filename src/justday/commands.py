@@ -27,6 +27,7 @@ from . import (
     desktop,
     dock,
     events,
+    filejobs,
     glyphs,
     inbox,
     island,
@@ -101,10 +102,14 @@ class CommandsMixin:
                  "history": island.recent_history(), "weather": self.weather, "update": self.update_info,
                  "player": self._player_state, "video": self.island_video, "video_last": self.last_video,
                  "reminders": self._reminders_state(), "jobs": self.jobs.state(),
-                 "dock": dock_hello or {}, "windows": self._windows, "focus": self._focus_now(),
+                 "file_jobs": self._file_jobs.state(),
+                 "dock": dock_hello or {}, "focus": self._focus_now(),
                  "game": getattr(self, "_game_seen", "") or "",
                  "hasClaude": bool(shutil.which(self.cfg["brain"]["claude_cli"])),
                  "crash": {"count": crashlog.count(), "new": crashlog.unseen(), **crashlog.latest()}}
+        # Пока KWin не ответил ни разу, список не «пуст», а неизвестен: пустой гасил бы док при каждом перезапуске.
+        if self._windows_sent:
+            hello["windows"] = self._windows
         # В подписчики — только сейчас: пока док читался в потоке, рассылка успела бы прислать
         # островку частичное обновление раньше полного кадра.
         self._subs.add(writer)
@@ -773,7 +778,7 @@ class CommandsMixin:
         got = await asyncio.get_running_loop().run_in_executor(None, dock.catalog)
         if isinstance(got, dict) and (got.get("items") or []):
             self._dock = got
-        return {"ok": True, "dock": got, "windows": self._windows}
+        return {"ok": True, "dock": got, **({"windows": self._windows} if self._windows_sent else {})}
 
     async def _cmd_window_do(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Поднять, свернуть или закрыть окно по его номеру"""
@@ -878,6 +883,14 @@ class CommandsMixin:
             await asyncio.get_running_loop().run_in_executor(
                 None, desktop.open_external, path)
         return {"ok": bool(path)}
+
+    async def _cmd_file_job_open(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Нажали на кольцо копирования: открыть папку, куда едут файлы"""
+        dest = next((j["dest"] for j in self._file_jobs.state() if j["id"] == req.get("id")), "")
+        folder = await asyncio.get_running_loop().run_in_executor(None, filejobs.folder_of, dest)
+        if folder:
+            await asyncio.get_running_loop().run_in_executor(None, desktop.open_external, folder)
+        return {"ok": bool(folder)}
 
     async def _cmd_trash_empty(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Очистить корзину: подтверждение спрашивает тот, кто просит"""

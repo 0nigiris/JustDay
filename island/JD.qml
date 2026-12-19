@@ -132,6 +132,7 @@ Singleton {
     }
     property var alarm: null          // the timer or alarm ringing right now
     property var reminders: []        // timers, alarms and reminders still waiting, soonest first
+    property var fileJobs: []         // копирование и перенос файлов (filejobs.py)
     property var jobs: []             // background jobs: {id, title, state, started, ended, code}
     readonly property var runningJob: jobs.find(j => j.state === "running") || null
     function jobTime(j) { return j ? fmtTime(((j.ended || tick) - j.started)) : "" }
@@ -1263,6 +1264,13 @@ Singleton {
     property string folderPath: ""
     property int folderMore: 0
     function folderList(path) { send({ cmd: "folder_list", path: String(path) }) }
+    function fileJobOpen() { if (fileJobs.length) send({ cmd: "file_job_open", id: fileJobs[0].id }) }
+    // Спрятанный лоток выглядывает, когда копирование началось и когда кончилось, а не висит всё время:
+    // большой перенос идёт десятки минут, и полоса поверх окна надоела бы раньше.
+    property bool trayPeekFiles: false
+    readonly property string fileJobsMark: fileJobs.map(j => j.id + (j.state === "run" || j.state === "paused" ? "" : j.state)).join()
+    onFileJobsMarkChanged: if (fileJobsMark !== "" && trayCfg.files !== false && !fullscreen) { trayPeekFiles = true; trayPeekFilesOff.restart() }
+    Timer { id: trayPeekFilesOff; interval: 3500; onTriggered: jd.trayPeekFiles = false }
     function folderOpen(path) { send({ cmd: "folder_open", path: String(path) }) }
     function windowDo(action, id) { if (id) send({ cmd: "window_do", action: action, id: id }) }
 
@@ -1892,6 +1900,7 @@ Singleton {
         if (m.video_last !== undefined) videoLast = m.video_last
         if (m.reminders !== undefined) reminders = m.reminders
         if (m.jobs !== undefined) jobs = m.jobs || []
+        if (m.file_jobs !== undefined) fileJobs = m.file_jobs || []
         // ── панель инструментов ──
         if (m.panel !== undefined) { if (m.panel) openTools(m.panel); else closeTools() }
         // Режим правки командой `justday edit`: без неё включить его можно только удержанием мыши,
@@ -1987,9 +1996,8 @@ Singleton {
         if (m.trash_full !== undefined) trashFull = m.trash_full
         if (m.windows !== undefined) {
             const next = m.windows || []
-            // Watch restart / journal gap briefly publishes []; blanking the dock then
-            // repainting every icon looked like icons "vanishing". Keep the last list
-            // for a short grace unless we really have zero windows for a while.
+            // Короткая отсрочка пустого списка: закрыл последнее окно и тут же открыл другое — док не
+            // мигает. Длиннее нельзя: закрытая программа, по которой ещё можно попасть, — это враньё.
             if (next.length === 0 && windows.length > 0) {
                 _pendingEmptyWindows = true
                 emptyWinGrace.restart()
@@ -2160,7 +2168,7 @@ Singleton {
     property bool _pendingEmptyWindows: false
     Timer {
         id: emptyWinGrace
-        interval: 900
+        interval: 200
         onTriggered: {
             if (jd._pendingEmptyWindows) {
                 jd._pendingEmptyWindows = false

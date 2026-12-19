@@ -183,7 +183,7 @@ ShellRoot {
             // Attach beside the nth icon using trayRect (screen-local), not hardcoded 60,400.
             // Use x/y even while autohidden — live only means the strip is currently shown.
             const tr = JD.trayRect || ({})
-            const extras = (JD.trayCfg.layout !== false && !!JD.layoutShort) ? 1 : 0
+            const extras = (JD.trayCfg.layout !== false && !!JD.layoutShort ? 1 : 0) + (JD.trayCfg.files !== false && JD.fileJobs.length ? 1 : 0)
             const cell = JD.trayIconSize + 14
             const idx = Math.max(0, Math.min(items.length - 1, n)) + extras
             const baseY = (tr.y !== undefined ? tr.y : Math.round((JD.screenHeight - (tr.h || 0)) / 2))
@@ -874,7 +874,7 @@ ShellRoot {
                 function inBar(it) { return JD.barTray && BarTray.inBar(SystemTray.items.values, it, trayShown, trayMax) }
                 readonly property int trayHiddenCount: !JD.barTray ? 0 : BarTray.overflow(SystemTray.items.values, trayShown, trayMax)
                 readonly property int trayCount: SystemTray.items.values.filter(i => !!i && inBar(i)).length
-                visible: island.barDock && (showLang || showBt || showNet || trayCount > 0 || trayHiddenCount > 0)
+                visible: island.barDock && ((JD.trayCfg.files !== false && JD.fileJobs.length > 0) || showLang || showBt || showNet || trayCount > 0 || trayHiddenCount > 0)
                 z: 4
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
                 width: statusRow.implicitWidth + 12
@@ -935,6 +935,14 @@ ShellRoot {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: barStatus.page = barStatus.page === "tray" ? "" : "tray"
                         }
+                    }
+                    Item {
+                        visible: JD.trayCfg.files !== false && JD.fileJobs.length > 0
+                        implicitWidth: 28
+                        implicitHeight: 26
+                        FileJobCell { anchors.centerIn: parent; size: 24 }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: JD.fileJobOpen() }
                     }
                     Repeater {
                         model: SystemTray.items

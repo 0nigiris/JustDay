@@ -35,6 +35,7 @@ from . import (
     events,
     fallback,
     fastpath,
+    filejobs,
     focus,
     geo,
     island,
@@ -187,6 +188,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         self._layout: dict = {}
         self._layout_proc: asyncio.subprocess.Process | None = None
         self._windows_proc: asyncio.subprocess.Process | None = None
+        self._file_jobs = filejobs.FileJobs()
+        self._file_jobs_proc: asyncio.subprocess.Process | None = None
         self._windows: list[dict] = []
         self._last_active_id = ""
         self._dock: dict = {}
@@ -1272,6 +1275,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             if shutil.which("dbus-monitor"):
                 spawn(self._watch_notifications())
             spawn(self._watch_layout())
+            if shutil.which("busctl"):
+                spawn(self._watch_file_jobs())
             spawn(self._watch_brightness())
         elif config.WINDOWS:
             spawn(self._watch_toasts_win())
@@ -1335,6 +1340,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             w.close()
         if self._notify_proc and self._notify_proc.returncode is None:
             self._notify_proc.kill()
+        if self._file_jobs_proc and self._file_jobs_proc.returncode is None:
+            self._file_jobs_proc.kill()
         if self._windows_proc and self._windows_proc.returncode is None:
             self._windows_proc.kill()
         desktop.watch_stop()

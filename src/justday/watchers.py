@@ -14,6 +14,7 @@ import time
 from . import (
     config,
     desktop,
+    filejobs,
     notifications,
 )
 from .aio import die_with_daemon
@@ -127,25 +128,70 @@ class WatchersMixin:
                 return
             await asyncio.sleep(5)
 
+    async def _watch_file_jobs(self) -> None:
+        """Копирование и перенос файлов — в лоток (filejobs.py). В покое не стоит ничего: шина молчит."""
+        if desktop.backend() != "kwin":
+            return
+        work = self._file_jobs
+        while True:
+            try:
+                proc = self._file_jobs_proc = await asyncio.create_subprocess_exec(
+                    *filejobs.COMMAND, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                    preexec_fn=die_with_daemon, limit=1 << 20)
+                sent = heard = 0.0
+                dirty = False
+                line = asyncio.ensure_future(proc.stdout.readline())
+                while True:
+                    # Ждать с пределом надо, только пока есть что показывать: иначе демон просыпался бы впустую.
+                    wait = 0.25 if dirty else 1.0 if work.items else None
+                    await asyncio.wait({line}, timeout=wait)
+                    now = time.monotonic()
+                    if line.done():
+                        raw = line.result()
+                        if not raw:
+                            break
+                        heard = now
+                        try:
+                            dirty |= work.feed(json.loads(raw))
+                        except (ValueError, TypeError, KeyError, AttributeError, IndexError) as e:
+                            log.debug("перенос файлов: %s", e)
+                        line = asyncio.ensure_future(proc.stdout.readline())
+                    elif work.senders() and now - heard > 10:
+                        heard = now   # молчит: жива ли программа вообще?
+                        gone = {s for s in work.senders() if not await self._bus_alive(s)}
+                        dirty |= work.drop_senders(gone)
+                    dirty |= work.expire()
+                    # Проценты сыплются десятками в секунду, а кольцу хватает четырёх.
+                    if dirty and now - sent >= 0.25:
+                        sent, dirty = now, False
+                        self.publish(file_jobs=work.state())
+                await proc.wait()
+            except (OSError, asyncio.CancelledError):
+                return
+            except ValueError as e:   # строка длиннее предела: начинаем слушать заново
+                log.warning("перенос файлов: %s", e)
+                if proc.returncode is None:
+                    proc.kill()
+            if work.items:
+                work.items.clear()
+                self.publish(file_jobs=[])
+            await asyncio.sleep(5)
+
+    @staticmethod
+    async def _bus_alive(name: str) -> bool:
+        proc = await asyncio.create_subprocess_exec(
+            "busctl", "--user", "status", name, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        return await proc.wait() == 0
+
     def _publish_windows_now(self) -> bool:
         """Отправить накопленный список окон. True — отправили."""
         got = self._windows_pending
         self._windows_pending = None
-        if got is None or got == self._windows:
+        if got is None or (got == self._windows and self._windows_sent):
             return False
-        # Empty flash during KWin script reload blanked the dock; keep last list
-        # for ~1s, then accept a real empty desktop.
-        if isinstance(got, list) and len(got) == 0 and self._windows:
-            started = getattr(self, "_empty_windows_since", None)
-            now = time.monotonic()
-            if started is None:
-                self._empty_windows_since = now
-                return False
-            if now - started < 1.0:
-                return False
-            self._empty_windows_since = None
-        else:
-            self._empty_windows_since = None
+        # Пустой список уходит сразу, как любой другой. Раньше его тут придерживали на секунду — и второй
+        # раз никто не присылал: KWin об одном и том же не повторяет. Закрытое последнее окно висело в доке,
+        # пока не откроется что-нибудь ещё (жалоба 19 дек.).
         self._windows = got
         # Окно, где человек печатал: когда он кликнет по панели эмодзи, фокус на миг уйдёт к ней,
         # и вставке нужно знать, куда возвращаться.
@@ -232,7 +278,12 @@ class WatchersMixin:
                     # секунды, поэтому не в цикле событий. Знакомые подписываются из памяти сразу.
                     if isinstance(got, list) and not desktop.window_icons(got, allow_slow=False):
                         await loop.run_in_executor(None, desktop.window_icons, got)
-                    if got == self._windows or got == self._windows_pending:
+                    if got == self._windows and self._windows_sent:
+                        # Вернулось то, что уже показано: накопленное устарело. Иначе окно, мелькнувшее
+                        # и закрытое за время сглаживания, уходило в док уже мёртвым и там и оставалось.
+                        self._windows_pending = None
+                        continue
+                    if got == self._windows_pending:
                         continue
                     # Бурю геометрии (окно тянут за угол) надо сглаживать, иначе док
                     # перерисовывается десятки раз в секунду. Но платить этой паузой за каждое
@@ -265,7 +316,7 @@ class WatchersMixin:
                 got = await loop.run_in_executor(None, winwindows.windows)
             except OSError:
                 got = self._windows
-            if got != self._windows:
+            if got != self._windows or not self._windows_sent:
                 self._windows_pending = got
                 self._publish_windows_now()
             await asyncio.sleep(0.5)

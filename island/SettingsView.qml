@@ -1889,6 +1889,11 @@ Item {
                     Toggle { checked: win.get("tray.layout") !== false; onToggled: v => win.set("tray.layout", v) }
                 }
                 Row {
+                    title: JD.tr("Копирование файлов")
+                    subtitle: JD.tr("Кольцо с процентами, пока файлы копируются или переносятся. Нажатие открывает папку")
+                    Toggle { checked: win.get("tray.files") !== false; onToggled: v => win.set("tray.files", v) }
+                }
+                Row {
                     title: JD.tr("На рабочем столе")
                     subtitle: JD.tr("Выключите, если сеть, Bluetooth и язык уже на сплошной полосе и лоток у края не нужен")
                     Toggle { checked: win.get("tray.on_desktop") !== false; onToggled: v => win.set("tray.on_desktop", v) }
