@@ -15,9 +15,10 @@ from . import (
     config,
     desktop,
     filejobs,
+    mousekeys,
     notifications,
 )
-from .aio import die_with_daemon
+from .aio import die_with_daemon, spawn
 
 log = logging.getLogger("justday.daemon")
 
@@ -127,6 +128,30 @@ class WatchersMixin:
             except (OSError, asyncio.CancelledError):
                 return
             await asyncio.sleep(5)
+
+    async def _watch_mouse_buttons(self) -> None:
+        """Боковые кнопки мыши → музыка (mousekeys.py). Настройку слушаем на ходу, без перезапуска."""
+        if desktop.backend() != "kwin":
+            return
+        self._side_buttons = keys = mousekeys.SideButtons(
+            mousekeys.Gestures(asyncio.get_running_loop().call_later, self._mouse_action))
+        while True:
+            if self.cfg["media"].get("mouse_buttons"):
+                keys.scan()
+            else:
+                keys.close()
+            try:
+                await asyncio.to_thread(keys.mute)
+            except (OSError, subprocess.SubprocessError) as e:
+                log.warning("боковые кнопки: %s", e)
+            await asyncio.sleep(2)
+
+    def _mouse_action(self, action: str, step: int) -> None:
+        value = None
+        if action == "volume":
+            now = self.music.volume
+            value = max(0, min(max(100, now), now + step))   # выше 100 % кнопкой не уходим, но и не сбрасываем
+        spawn(self.media_control(action, value))
 
     async def _watch_file_jobs(self) -> None:
         """Копирование и перенос файлов — в лоток (filejobs.py). В покое не стоит ничего: шина молчит."""

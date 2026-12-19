@@ -870,7 +870,8 @@ DEFAULTS: dict = {
     # ("включи в островке" is honoured by default, whatever video_where says)
     # never: words that must not be in a track's title ("lofi") — such results are dropped, not played
     "media": {"video_where": "ask", "video_where_strict": False, "volume": 70, "duck": True, "show_player": True,
-              "color": "theme", "color_web": True, "normalize": False, "never": []},
+              "color": "theme", "color_web": True, "normalize": False, "never": [],
+              "mouse_buttons": False},
     # Spoken name → desktop id, checked first by the instant path (e.g. "дискорд" = "org.equicord.equibop").
     "apps": {"aliases": {}},
 }

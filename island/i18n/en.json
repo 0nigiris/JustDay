@@ -426,6 +426,8 @@
   "Окно": "Window",
   "Плеер на острове": "Player on the island",
   "Пока играет музыка — обложка и эквалайзер сверху экрана, клик открывает плеер": "While music plays: the cover and bars at the top of the screen, a click opens the player",
+  "Боковые кнопки мыши": "Side mouse buttons",
+  "Передняя — громче, дважды — следующий трек, держать — плавно. Задняя — наоборот. Обе сразу — пауза. «Назад» и «вперёд» в браузере с мыши отключатся": "Front: louder, twice for the next track, hold to glide. Back: the reverse. Both together: pause. The mouse's back and forward stop working in the browser",
   "Приглушать музыку": "Lower the music",
   "Тише, пока ассистент слушает и отвечает": "Quieter while the assistant listens and answers",
   "Громкость плеера": "Player volume",

@@ -2621,6 +2621,11 @@ Item {
                     Toggle { checked: win.get("media.duck") !== false; onToggled: v => win.set("media.duck", v) }
                 }
                 Row {
+                    title: JD.tr("Боковые кнопки мыши")
+                    subtitle: JD.tr("Передняя — громче, дважды — следующий трек, держать — плавно. Задняя — наоборот. Обе сразу — пауза. «Назад» и «вперёд» в браузере с мыши отключатся")
+                    Toggle { checked: !!win.get("media.mouse_buttons"); onToggled: v => win.set("media.mouse_buttons", v) }
+                }
+                Row {
                     title: JD.tr("Выравнивать громкость")
                     subtitle: JD.tr("Тихие треки поднимаются без хрипа; вступает со следующим запуском плеера")
                     Toggle { checked: !!win.get("media.normalize"); onToggled: v => win.set("media.normalize", v) }
