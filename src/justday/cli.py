@@ -702,8 +702,9 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("args", nargs="*")
     sp = sub.add_parser("parts", help="необязательные части окружения (речь, голос, CUDA): "
                                      "`justday parts` показывает, что стоит; add/remove доставляет и убирает")
-    sp.add_argument("action", nargs="?", default="list", choices=["list", "add", "remove", "json"])
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "add", "remove", "json", "clean"])
     sp.add_argument("names", nargs="*", help="speech | voice | cuda")
+    sp.add_argument("--yes", action="store_true", help="clean: удалить, а не только показать")
     # ─── панель управления: эмодзи, буфер обмена, нагрузка ───
     sp = sub.add_parser("emoji", help="выбиралка эмодзи: поиск по-русски, вставка в то окно, где курсор "
                                      "(без запроса открывает сетку на островке)")
@@ -836,7 +837,7 @@ def main(argv: list[str] | None = None) -> None:
         _print(r)
         sys.exit(0 if r.get("ok") else 1)
     elif a.cmd == "parts":
-        sys.exit(_parts_cmd(a.action, a.names))
+        sys.exit(_parts_clean(a.yes) if a.action == "clean" else _parts_cmd(a.action, a.names))
     elif a.cmd == "emoji":
         sys.exit(_emoji_cmd(" ".join(a.query), show=a.list, copy_only=a.copy))
     elif a.cmd == "clip":
@@ -2065,6 +2066,25 @@ def _load_cmd(*, as_json: bool = False, watch: bool = False) -> int:
                 print(f"  {proc['cpu']:>5.1f}%  {proc['mem_mb']:>5} МБ  {proc['name']}")
         if not watch:
             return 0
+
+
+def _parts_clean(yes: bool) -> int:
+    from . import parts
+
+    items = parts.leftovers(config.load())
+    if not items:
+        print("лишнего нет")
+        return 0
+    for x in items:
+        print(f"  {x.size / 1e9:5.1f} ГБ  {x.what} — вернуть: {x.back}")
+        for p in x.paths:
+            print(f"            {p}")
+    if yes:
+        parts.clean(items)
+        print("удалено")
+    else:
+        print("Ничего не удалено. Удалить: justday parts clean --yes")
+    return 0
 
 
 def _parts_cmd(action: str, names: list[str]) -> int:

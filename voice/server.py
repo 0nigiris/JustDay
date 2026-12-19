@@ -43,15 +43,26 @@ def _light_python() -> Path | None:
     return venv / "bin/python" if any(venv.glob("lib/python3*/site-packages/torch")) else None
 
 
+def _full_python() -> Path | None:
+    """Окружение Qwen (шесть гигабайт). Его может и не быть: Silero обходится без него."""
+    py = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "justday/voice/.venv/bin/python"
+    return py if py.exists() else None
+
+
+def _pick(engine: str, light: Path | None, full: Path | None, request: bool) -> Path | None:
+    """Каким питоном говорить. Полный — только когда Qwen выбран или его прямо сейчас попросили."""
+    return full or light if request or engine == "qwen" or not light else light
+
+
 # Голос Silero сидел в одном процессе с Qwen и держал CUDA-сборку torch: 1,3 ГБ памяти при 145 МБ
 # модели. С обычным torch — вдвое меньше. Пересаживаемся через exec: PID тот же, гнездо systemd
-# остаётся. Понадобится Qwen — handle() тем же путём вернёт полный питон.
-LIGHT = os.environ.get("JUSTDAY_VOICE_LIGHT") == "1"
-if __name__ == "__main__" and not LIGHT and "JUSTDAY_VOICE_REQUEST" not in os.environ and _engine() != "qwen":
-    _py = _light_python()
+# остаётся. Понадобится Qwen — handle() тем же путём возьмёт полный питон.
+if __name__ == "__main__" and "JUSTDAY_VOICE_LIGHT" not in os.environ:
+    _light = _light_python()
+    _py = _pick(_engine(), _light, _full_python(), "JUSTDAY_VOICE_REQUEST" in os.environ)
     if _py:
-        os.execve(_py, [str(_py), __file__],
-                  {**os.environ, "JUSTDAY_VOICE_LIGHT": "1", "JUSTDAY_VOICE_FULL": sys.executable})
+        os.execve(_py, [str(_py), __file__], {**os.environ, "JUSTDAY_VOICE_LIGHT": "1" if _py == _light else "0"})
+LIGHT = os.environ.get("JUSTDAY_VOICE_LIGHT") == "1"
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
@@ -341,9 +352,11 @@ def _needs_full(req: dict) -> bool:
 
 def to_full(conn: socket.socket, req: dict) -> None:
     """Просят то, чего лёгкий питон не умеет: становимся полным, просьбу и соединение берём с собой."""
-    full = os.environ["JUSTDAY_VOICE_FULL"]
+    full = _full_python()
+    if full is None:
+        raise RuntimeError("голос Qwen не установлен: scripts/setup-voice.sh")
     os.set_inheritable(conn.fileno(), True)
-    env = {k: v for k, v in os.environ.items() if k not in ("JUSTDAY_VOICE_LIGHT", "JUSTDAY_VOICE_FULL")}
+    env = {k: v for k, v in os.environ.items() if k != "JUSTDAY_VOICE_LIGHT"}
     log("нужен Qwen — переходим на полный torch")
     os.execve(full, [full, __file__], {**env, "JUSTDAY_VOICE_REQUEST": json.dumps(req), "JUSTDAY_VOICE_FD": str(conn.fileno())})
 
@@ -358,7 +371,14 @@ def handle(conn: socket.socket, req: dict | None = None) -> None:
                 req = json.loads(f.readline() or b"{}")
             cmd = req.get("cmd")
             if LIGHT and _needs_full(req):
-                to_full(conn, req)
+                try:
+                    to_full(conn, req)
+                except RuntimeError as e:
+                    if cmd != "say":   # а «say» ждёт кадры PCM, не строку: ему — просто закрытое соединение
+                        raise
+                    log(str(e))
+                    busy -= 1
+                    return
             if cmd == "say":
                 try:
                     say(conn, req["text"], req.get("voice", ""), str(req.get("instruct") or ""))

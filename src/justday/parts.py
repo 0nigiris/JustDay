@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -132,3 +133,45 @@ def sync(add: tuple[str, ...] = (), drop: tuple[str, ...] = (), dry: bool = Fals
         return subprocess.run(cmd, cwd=config.REPO_DIR).returncode == 0, ""
     p = subprocess.run(cmd, cwd=config.REPO_DIR, capture_output=True, text=True)
     return p.returncode == 0, (p.stderr or p.stdout).strip()[-800:]
+
+
+@dataclass(frozen=True)
+class Leftover:
+    what: str
+    paths: tuple[Path, ...]
+    back: str            # как вернуть
+    unit: str = ""       # служба, которой без этих файлов не жить
+
+    @property
+    def size(self) -> int:
+        return sum(f.lstat().st_blocks * 512 for p in self.paths for f in (p, *p.rglob("*")) if not f.is_dir())
+
+
+def leftovers(cfg: dict) -> list[Leftover]:
+    """Тяжёлое от голосов, которыми он больше не говорит.
+
+    Голос сменили — окружение прежнего оставалось навсегда: у него так лежало 20 ГБ при Silero.
+    Модели Whisper не трогаем: кэш Hugging Face общий, их мог скачать и другой редактор."""
+    engine = cfg["tts"]["engine"]
+    hub = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface") / "hub"
+    found = []
+    if engine != "chatterbox":
+        found.append(Leftover("голос Chatterbox", (config.DATA_DIR / "chatterbox", *hub.glob("models--ResembleAI--chatterbox*")),
+                              "scripts/setup-chatterbox.sh", "justday-chatterbox"))
+    if engine != "qwen":
+        found.append(Leftover("голос Qwen", (config.DATA_DIR / "voice/.venv", *hub.glob("models--Qwen--Qwen3-TTS*")),
+                              "scripts/setup-voice.sh"))
+    found = [Leftover(x.what, tuple(p for p in x.paths if p.is_dir()), x.back, x.unit) for x in found]
+    return [x for x in found if x.paths]
+
+
+def clean(items: list[Leftover]) -> None:
+    for x in items:
+        if x.unit:
+            subprocess.run(["systemctl", "--user", "disable", "--now", f"{x.unit}.socket", f"{x.unit}.service"],
+                           capture_output=True)
+            for kind in ("socket", "service"):
+                (Path.home() / f".config/systemd/user/{x.unit}.{kind}").unlink(missing_ok=True)
+            subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+        for p in x.paths:
+            shutil.rmtree(p)
