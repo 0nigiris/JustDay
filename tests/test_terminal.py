@@ -643,10 +643,11 @@ def test_three_tasks_in_a_row_used_to_answer_wait_and_drop_two_of_them() -> None
     async def go() -> tuple[list, list]:
         app = terminal_ui.Shell()
         heard: list = []
+        typed = asyncio.Event()
 
         async def slow(rung, text, session, cfg, on_text, on_tool):
             heard.append((str(rung), text))
-            await asyncio.sleep(0.6)         # ход идёт, пока набираются остальные
+            await typed.wait()   # не sleep: под нагрузкой (шла игра) набор не успевал за часами
             return terminal.Said(text="ок")
 
         eng = slow
@@ -661,6 +662,7 @@ def test_three_tasks_in_a_row_used_to_answer_wait_and_drop_two_of_them() -> None
             app.query_one("#ask").text = "/drop 2"   # убрать «три»
             await pilot.press("enter")
             queued = list(app.queue)
+            typed.set()
             for _ in range(200):
                 await pilot.pause(0.05)
                 if not app.busy and not app.queue:
