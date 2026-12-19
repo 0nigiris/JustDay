@@ -302,6 +302,10 @@ Item {
     }
 
     readonly property Rectangle blurItem: strip
+    function shot(path) {
+        tv.grabToImage(r => r.saveToFile(path))
+        return filesRing.hint
+    }
 
     // Тень полосы — готовая картинка по её размеру, а не `layer` с размытием: полоса меняет размер
     // физикой каждый кадр, и слой с тенью пересоздавался и размывался на каждом из них (Р-43).

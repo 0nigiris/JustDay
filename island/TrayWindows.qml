@@ -20,6 +20,7 @@ Loader {
         id: trayHost
         function probeAt(at) { return trayWin.probeAt(at) }
         function geom() { return trayWin.geom() }
+        function shot(path) { return trayWin.shot(path) }
 
         readonly property bool atRight: JD.trayPlace === "right"
         readonly property string align: JD.trayCfg.align || "center"
@@ -94,6 +95,7 @@ Loader {
         PanelWindow {
             id: trayWin
             function probeAt(at) { return tray.probe(at) }
+            function shot(path) { return tray.shot(path) + " shown=" + shown }
             function geom() {
                 return ({ paint: { w: Math.round(width), h: Math.round(height) },
                           fence: { w: Math.round(trayFence.width), h: Math.round(trayFence.height),

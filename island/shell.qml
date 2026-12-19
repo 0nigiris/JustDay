@@ -176,6 +176,8 @@ ShellRoot {
         function trayAt(y: real): string {
             return JSON.stringify(trayLoader.item ? trayLoader.item.probeAt(y) : null)
         }
+        // Снимок полосы лотка в файл и подсказка кольца копирования: посмотреть глазами, не трогая мышь.
+        function trayShot(path: string): string { return trayLoader.item ? trayLoader.item.shot(path) : "null" }
         function trayOpen(n: int): string {
             const items = SystemTray.items.values.filter(i => !!i && JD.trayShows(i))
             const it = items[Math.max(0, Math.min(items.length - 1, n))]
