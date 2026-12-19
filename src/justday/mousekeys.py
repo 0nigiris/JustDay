@@ -109,7 +109,7 @@ def _has_side_buttons(event: str) -> bool:
 
 def _only_side_buttons(fd: int) -> None:
     """Ядро само отсеет движение: иначе демон просыпался бы тысячу раз в секунду, пока водят мышью."""
-    import fcntl   # здесь, а не сверху: на Windows его нет, а модуль импортирует весь демон
+    import fcntl  # здесь, а не сверху: на Windows его нет, а модуль импортирует весь демон
 
     for kind, size, codes in ((0, 8, (0, 1)), (1, 96, (BACK, FORWARD))):   # виды событий, затем кнопки
         buf = create_string_buffer(sum(1 << c for c in codes).to_bytes(size, "little"), size)
