@@ -35,6 +35,7 @@ Variants {
         function dragWalk(n, a, b, k) { return dockWin.dragWalk(n, a, b, k) }
         function dragRelease() { return dockWin.dragRelease() }
         function shot(path) { return dockWin.shot(path) }
+        function tipShot(n, path) { return dockWin.tipShot(n, path) }
         function wheelWalk(a, b, n) { return dockWin.wheelWalk(a, b, n) }
         function geom() { return dockWin.geom() }
 
@@ -224,6 +225,7 @@ Variants {
             function dragWalk(n, a, b, k) { return dock.dragWalk(n, a, b, k) }
             function dragRelease() { return dock.dragRelease() }
             function shot(path) { return dock.shot(path) }
+            function tipShot(n, path) { return dock.tipShot(n, path) }
             function wheelWalk(a, b, n) { return dock.wheelWalk(a, b, n) }
             function geom() {
                 return ({ paint: { w: Math.round(width), h: Math.round(height) },

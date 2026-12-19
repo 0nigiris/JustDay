@@ -80,3 +80,10 @@ console.log(JSON.stringify(said.map(s => JSON.parse(s.slice(s.indexOf("["))).map
 """
     out = subprocess.run(["node", "-e", script, desktop._WATCH_JS], capture_output=True, text=True, check=True)
     assert json.loads(out.stdout) == [["a", "b"], ["b"]]
+
+
+def test_password_manager_is_marked_before_the_dock_sees_it(monkeypatch) -> None:
+    """Живое превью островок берёт у KWin сам, мимо снимка с его проверкой: запрет едет вместе со списком окон."""
+    daemon = Daemon([])
+    run(daemon, monkeypatch, [[A, {"id": "k", "app": "org.keepassxc.KeePassXC"}]])
+    assert [w.get("private", False) for w in daemon.sent[0]] == [False, True]

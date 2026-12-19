@@ -1029,6 +1029,13 @@ def _preview_private(app: str) -> bool:
     return any(word in low for word in (*PREVIEW_SKIP, *extra))
 
 
+def mark_private(wins: object) -> None:
+    """Пометить окна, которые показывать в превью нельзя: живую картинку берёт сам островок, мимо `window_thumb`."""
+    for w in wins if isinstance(wins, list) else []:
+        if isinstance(w, dict) and _preview_private(str(w.get("app") or "")):
+            w["private"] = True
+
+
 def _session_locked() -> bool:
     """Заперт ли сеанс. Не смогли узнать — считаем запертым: снимать экран «на всякий случай» нельзя."""
     try:

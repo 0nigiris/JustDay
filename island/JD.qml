@@ -1280,6 +1280,8 @@ Singleton {
     property int thumbFailCount: 0
     // After repeated capture failures, tip stays macOS-style (name / title list; no empty frames).
     property bool thumbCaptureBroken: false
+    property bool peekGranted: false   // KWin отдал поток окна хоть раз: превью живые (WindowPeek.qml)
+    property bool peekMissing: false   // модулей KDE нет — больше не пробуем
     function thumbPath(id) {
         const k = String(id || "")
         return (thumbs && thumbs[k]) ? thumbs[k] : ""
@@ -1287,7 +1289,6 @@ Singleton {
     function requestThumb(id) {
         const k = String(id || "")
         if (!k || thumbCaptureBroken || thumbPending[k]) return
-        if (thumbs[k]) return
         const nextPend = Object.assign({}, thumbPending)
         nextPend[k] = true
         thumbPending = nextPend
@@ -2025,7 +2026,7 @@ Singleton {
                 thumbPending = nextPend
                 if (m.ok && m.path) {
                     const next = Object.assign({}, thumbs)
-                    next[id] = m.path
+                    next[id] = m.path + "?" + Date.now()   // файл тот же, картинка новая: без метки Image её не перечитает
                     thumbs = next
                     thumbFailCount = 0
                 } else if (!m.minimized && !m.private) {

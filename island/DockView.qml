@@ -55,8 +55,7 @@ Item {
         const word = String(JD.dockCfg.indicator || "dot").trim().toLowerCase()
         return ["dot", "line", "bar", "glow", "none"].indexOf(word) >= 0 ? word : "dot"
     }
-    // Заголовки открытых окон под подписью. Настоящих картинок-предпросмотров KWin обычным
-    // клиентам не отдаёт, и обещать их было бы враньём.
+    // Открытые окна под подписью: живые картинки, если KWin разрешил (WindowPeek.qml), иначе снимок или заголовки.
     readonly property bool preview: JD.dockCfg.preview !== false
     // Черта: сколько места занимает, какой толщины, какой высоты и насколько заметна.
     readonly property real sepWidth: JD.dockCfg.separator_room ? Math.max(2, Math.min(80, JD.dockCfg.separator_room)) : Math.round(gap * 0.8)
@@ -1239,6 +1238,9 @@ Item {
         const key = focused ? (focused.key || focused.t) : ""
         if (key === tipFor) return
         tipFor = key
+        // Подпись уже открыта — соседний значок меняет её на месте: ждать полсекунды у каждого, когда
+        // человек как раз просматривает окна, незачем.
+        if (key && tipShown && labels && dragKey === "") return
         tipShown = false
         if (key && labels && dragKey === "") tipWait.restart(); else tipWait.stop()
     }
@@ -1250,18 +1252,25 @@ Item {
         // оказался Roblox — плашка называла чужую программу и висела не там, где рука.
         readonly property bool want: dv.labelMode === "hover" && dv.tipShown && !!dv.focused
                                      && !ctx.visible && dv.dragKey === ""
-        readonly property string text: !dv.focused ? ""
-            : dv.focused.t === "launcher" ? "Программы"
-            : dv.focused.t === "trash" ? (JD.trashFull ? "Корзина — не пуста" : "Корзина пуста")
-            : dv.focused.t === "cat" ? "Процессор " + Math.round(JD.cpu) + "%"
-            : dv.focused.t === "clock" ? Qt.formatDate(new Date(), "d MMMM, dddd")
-            : (dv.focused.name || "")
-        readonly property var wins: dv.focused && dv.focused.wins ? dv.focused.wins : []
-        // JPEG thumbnail cards only when a real capture path works AND at least one JPEG arrived.
+        // О чём подпись. Курсор ушёл — focused сразу пуст, а плашка ещё гаснет: без памяти о последнем значке
+        // она на прощание схлопывалась в пустую пилюлю.
+        property var held: null
+        readonly property var entry: dv.focused || held
+        Connections { target: dv; function onFocusedChanged() { if (dv.focused) tip.held = dv.focused } }
+        readonly property string text: !entry ? ""
+            : entry.t === "launcher" ? "Программы"
+            : entry.t === "trash" ? (JD.trashFull ? "Корзина — не пуста" : "Корзина пуста")
+            : entry.t === "cat" ? "Процессор " + Math.round(JD.cpu) + "%"
+            : entry.t === "clock" ? Qt.formatDate(new Date(), "d MMMM, dddd")
+            : (entry.name || "")
+        readonly property var wins: entry && entry.wins ? entry.wins : []
+        // Карточки — когда KWin отдаёт живые окна (JD.peekGranted) или когда есть хоть один снимок.
         // Never show empty blue frames with the app logo — that looked like a broken teleport tip.
         readonly property bool thumbsReady: {
             const _ = JD.thumbs
-            if (JD.thumbCaptureBroken || !dv.preview || wins.length === 0) return false
+            if (!dv.preview || wins.length === 0) return false
+            if (JD.peekGranted) return true
+            if (JD.thumbCaptureBroken) return false
             for (let i = 0; i < Math.min(wins.length, 5); i++) {
                 if (JD.thumbPath(wins[i].id)) return true
             }
@@ -1285,7 +1294,7 @@ Item {
         readonly property bool expanded: showsThumbs || showsWinList
         // Громкость программы прямо в подсказке (Р-49): тот же ручей, что у правой кнопки. Ползунок виден,
         // только когда программа что-то играет, а колесо над подсказкой крутит громкость и без него.
-        readonly property var streams: dv.focused ? audio.streamsFor(dv.focused) : []
+        readonly property var streams: entry ? audio.streamsFor(entry) : []
         readonly property real volume: audio.volumeOf(streams)
         readonly property bool muted: audio.mutedOf(streams)
         readonly property real volH: expanded && streams.length ? 26 : 0
@@ -1297,9 +1306,12 @@ Item {
             else { frozenX = liveX; frozenY = liveY }
         }
         function requestThumbs() {
-            if (!dv.preview || JD.thumbCaptureBroken) return
+            if (!want || !dv.preview || JD.peekGranted || JD.thumbCaptureBroken) return
+            // Снимок — это вырезка из картинки всего экрана, и честен он только для окна наверху: под
+            // остальными карточками оказывалось то, что лежало поверх них. Прочим остаётся прошлый снимок
+            // или значок программы.
             for (const w of wins.slice(0, thumbN))
-                if (w && w.id) JD.requestThumb(w.id)
+                if (w && w.id && w.active && !w.private) JD.requestThumb(w.id)
         }
         // Cap tip width. Chromium/Electron page titles are huge; sizing from
         // titleLab.implicitWidth made a full-width black strip that looked like a broken
@@ -1308,7 +1320,7 @@ Item {
         // Миниатюры в этот предел не влезали: две карточки по 148 шире плашки и торчали за её
         // края тёмным пятном поверх дока (9 ноя, «ЧТО ЭТО»). Плашку с миниатюрами растят по ним,
         // а сколько их показать, решает ширина дока.
-        readonly property int thumbN: Math.max(1, Math.min(5, Math.floor((dv.width - 8) / 156)))
+        readonly property int thumbN: Math.max(1, Math.min(5, Math.floor((dv.width - 8) / 232)))
         width: showsThumbs ? Math.max(Math.min(tipMax, tipText.implicitWidth + 20), winRow.implicitWidth + 16)
              : Math.min(tipMax,
                         showsWinList ? Math.max(tipText.implicitWidth + 20, winList.implicitWidth + 20)
@@ -1341,71 +1353,96 @@ Item {
             elide: Text.ElideRight
             text: tip.text
         }
-        // ─── real window thumbnails (Win/KDE task-manager style) ───
+        // ─── карточки окон ───
         Row {
             id: winRow
             visible: tip.showsThumbs
             anchors { top: tipText.bottom; topMargin: 6; horizontalCenter: parent.horizontalCenter }
             spacing: 8
             Repeater {
-                model: tip.showsThumbs ? tip.wins.slice(0, tip.thumbN) : []
+                // Число, а не сам список: список приходит новым на каждый сдвиг любого окна, и карточки
+                // пересоздавались бы вместе с потоками — картинка мигала бы.
+                model: tip.visible && dv.preview ? Math.min(tip.wins.length, tip.thumbN) : 0
                 delegate: Item {
                     id: cardWin
-                    required property var modelData
-                    width: 148
-                    height: 118
-                    readonly property string thumb: {
-                        const _ = JD.thumbs
-                        return JD.thumbPath(modelData.id)
-                    }
+                    required property int index
+                    readonly property var w: tip.wins[index] || ({})
+                    readonly property string thumb: { const _ = JD.thumbs; return JD.thumbPath(w.id) }
+                    readonly property bool live: !!peekLoad.item && peekLoad.item.ready
+                    readonly property real picH: 116
+                    width: 12 + Math.round(Math.max(96, Math.min(212, picH * (w.w > 0 && w.h > 0 ? w.w / w.h : 1.6))))
+                    height: picH + 34
                     Rectangle {
                         anchors.fill: parent
                         radius: 10
-                        color: Qt.rgba(1, 1, 1, thumbCardHover.hovered ? 0.12 : 0.06)
-                        border.width: modelData.active ? 2 : 1
-                        border.color: modelData.active ? JD.accentBlue : Qt.rgba(1, 1, 1, 0.14)
-                        Column {
-                            anchors { fill: parent; margins: 6 }
-                            spacing: 4
-                            Item {
-                                width: parent.width
-                                height: 72
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 6
-                                    color: Qt.rgba(0, 0, 0, 0.45)
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        visible: !!cardWin.thumb && !modelData.minimized
-                                        source: cardWin.thumb ? ("file://" + cardWin.thumb) : ""
-                                    }
-                                    Label2 {
-                                        anchors.centerIn: parent
-                                        visible: !!modelData.minimized || !cardWin.thumb
-                                        text: modelData.minimized ? "свернуто" : "…"
-                                        color: JD.text3
-                                    }
-                                }
-                            }
-                            Label2 {
-                                width: parent.width
-                                font.pixelSize: 11
-                                elide: Text.ElideRight
-                                color: modelData.minimized ? JD.text3 : JD.text1
-                                text: (modelData.title || "").trim() || "без названия"
-                            }
+                        color: Qt.rgba(1, 1, 1, thumbCardHover.hovered ? 0.16 : 0.06)
+                        border.width: cardWin.w.active ? 2 : 1
+                        border.color: cardWin.w.active ? JD.accentBlue : Qt.rgba(1, 1, 1, 0.14)
+                    }
+                    Label2 {
+                        anchors { left: parent.left; right: closeWin.left; top: parent.top; leftMargin: 8; rightMargin: 2; topMargin: 6 }
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                        color: cardWin.w.minimized ? JD.text3 : JD.text1
+                        text: (cardWin.w.title || "").trim() || "без названия"
+                    }
+                    Rectangle {
+                        id: closeWin
+                        anchors { right: parent.right; top: parent.top; margins: 3 }
+                        width: 20; height: 20; radius: 10
+                        // Место занято всегда, иначе заголовок прыгал бы под курсором.
+                        opacity: thumbCardHover.hovered ? 1 : 0
+                        color: closeHover.hovered ? JD.accentRed : Qt.rgba(1, 1, 1, 0.12)
+                        Icon { anchors.centerIn: parent; name: "x"; implicitSize: 12 }
+                        HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: JD.windowDo("close", String(cardWin.w.id))
                         }
                     }
-                    HoverHandler { id: thumbCardHover }
+                    Rectangle {
+                        anchors { fill: parent; topMargin: 27; leftMargin: 6; rightMargin: 6; bottomMargin: 7 }
+                        radius: 6
+                        color: Qt.rgba(0, 0, 0, 0.45)
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: !cardWin.live && !shotPic.visible
+                            theme: true
+                            name: tip.entry ? tip.entry.icon || "" : ""
+                            implicitSize: 44
+                            opacity: cardWin.w.minimized ? 0.6 : 1
+                        }
+                        Image {
+                            id: shotPic
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            visible: !!cardWin.thumb && !cardWin.live && !cardWin.w.private
+                            source: cardWin.thumb ? "file://" + cardWin.thumb : ""
+                        }
+                        Loader {
+                            id: peekLoad
+                            anchors.fill: parent
+                            active: !JD.peekMissing && !!cardWin.w.id && !cardWin.w.private
+                            source: "WindowPeek.qml"
+                            onStatusChanged: if (status === Loader.Error) JD.peekMissing = true
+                            onLoaded: item.uuid = Qt.binding(() => String(cardWin.w.id || ""))
+                        }
+                        Connections {
+                            target: peekLoad.item
+                            function onGrantedChanged() { if (peekLoad.item && peekLoad.item.granted) JD.peekGranted = true }
+                        }
+                    }
+                    HoverHandler { id: thumbCardHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         onTapped: {
-                            JD.windowDo("focus", String(modelData.id))
+                            if (closeHover.hovered) return
+                            JD.windowDo("focus", String(cardWin.w.id))
                             dv.tipShown = false
                         }
                     }
+                    TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: JD.windowDo("close", String(cardWin.w.id)) }
                 }
             }
         }
@@ -2289,6 +2326,26 @@ Item {
         // Состояние линзы — чтобы по снимку было видно, почему стекло без обоев.
         return "ok lens=" + lens.opacity.toFixed(2) + " ready=" + lens.ready + " covered=" + lens.covered
             + " wall=" + (lens.wall ? lens.wall.src : "нет")
+    }
+    // Подпись над значком n без мыши: навести, дождаться кадров, снять в файл и отпустить.
+    function tipShot(n, path) {
+        if (n < 0 || n >= lane.length) return "всего " + lane.length + ": " + lane.map(e => e.name || e.t).join(", ")
+        engaged = true
+        pointerScene = dv.x + card.x + geom[n].x + geom[n].w / 2
+        wake()
+        tipShotWait.path = path
+        tipShotWait.restart()
+        return (lane[n].name || lane[n].t) + ": " + (lane[n].wins || []).length
+    }
+    Timer {
+        id: tipShotWait
+        property string path: ""
+        interval: 2500
+        onTriggered: {
+            tip.grabToImage(r => r.saveToFile(path))
+            console.info("подпись дока:", tip.text, "поток", JD.peekGranted, "нет модуля", JD.peekMissing)
+            dv.leaveLane()
+        }
     }
     function probe(x) {
         const wasEngaged = engaged, wasAt = pointerScene

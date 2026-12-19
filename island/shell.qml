@@ -153,6 +153,10 @@ ShellRoot {
         function dockRelease(): string {
             return dockVariants.instances.length ? dockVariants.instances[0].dragRelease() : "null"
         }
+        // Подпись с окнами над значком под номером n; номер за пределами — список значков.
+        function dockTip(n: int, path: string): string {
+            return dockVariants.instances.length ? dockVariants.instances[0].tipShot(n, path) : "null"
+        }
         function dockShot(path: string): string {
             return dockVariants.instances.length ? dockVariants.instances[0].shot(path) : "null"
         }

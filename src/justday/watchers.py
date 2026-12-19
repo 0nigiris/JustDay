@@ -274,6 +274,7 @@ class WatchersMixin:
                         got = json.loads(payload)
                     except ValueError:
                         continue
+                    desktop.mark_private(got)
                     # Новая программа — читаем её окружение и, может быть, распаковываем значок: это
                     # секунды, поэтому не в цикле событий. Знакомые подписываются из памяти сразу.
                     if isinstance(got, list) and not desktop.window_icons(got, allow_slow=False):
