@@ -105,7 +105,7 @@ Quickshell работает только на Linux (Wayland) и, возможн
 
 | Что | На Linux | На Windows |
 | --- | --- | --- |
-| Мозг | Claude Code | бесплатные модели по ключу: Gemini, Groq, OpenRouter (`freellm.py`) |
+| Мозг | Claude Code | Claude Code по подписке (ставится кнопкой в знакомстве) или бесплатные модели по ключу: Gemini, Groq, OpenRouter (`freellm.py`) |
 | Ключи | secret-tool | «Диспетчер учётных данных» (keyring) |
 | Голос | Silero / espeak-ng → pw-play | голос Windows (SAPI) → winsound |
 | Микрофон | pw-record, Silero VAD, faster-whisper | sounddevice, Silero VAD, faster-whisper (small, процессор) |

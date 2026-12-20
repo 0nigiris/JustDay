@@ -914,13 +914,30 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         self.publish(detail=t("Отменено"), kind="tool")
         await self.earcon("error")
 
+    _claude_ready = False
+
+    async def _no_claude(self) -> bool:
+        """Windows: Claude Code не стоит или в него не вошли — думают бесплатные модели.
+
+        Одного «claude есть на диске» мало: человек поставил его из знакомства, а вход бросил на полпути, —
+        и вместо бесплатной модели, ключ которой уже вписан, слышал бы «у модели что-то сломалось»."""
+        if not config.WINDOWS or self._claude_ready:
+            return False
+        if not shutil.which(self.cfg["brain"]["claude_cli"]):
+            return True
+        from . import manage
+
+        self._claude_ready = not providers.is_claude(self.cfg) or bool(
+            await asyncio.get_running_loop().run_in_executor(None, manage.claude_signed_in))
+        return not self._claude_ready
+
     async def run_turn(self, text: str, source: str = "voice") -> str:
         self.state = "thinking"
         self._turn_text = text
         self._hushed = False   # «замолчи» действует на один ответ, следующий снова слышно
         spoken_before = self._spoken
         gen = self._cancel_gen
-        if time.monotonic() < self._cloud_down_until or (config.WINDOWS and not shutil.which(self.cfg["brain"]["claude_cli"])):  # it just failed: don't wait out the same timeout again
+        if time.monotonic() < self._cloud_down_until or await self._no_claude():  # it just failed: don't wait out the same timeout again
             return await self.offline_turn(text)
         await self._try_home()
         # Одна модель на разговор: раньше после ответа демон возвращался к модели из конфига (sonnet),
@@ -1243,7 +1260,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
 
         if linux:
             await loop.run_in_executor(None, manage.refresh_hotkeys)  # первый снимок настроек уже с клавишами
-        if config.WINDOWS and not shutil.which(self.cfg["brain"]["claude_cli"]):
+        if await self._no_claude():
             # У друга на Windows Claude Code нет, и ждать его незачем: думают бесплатные модели. Совет
             # «войдите в модель» вёл бы не туда — ему нужен ключ, и он вставляется в первом знакомстве.
             from . import freellm

@@ -247,3 +247,15 @@ def test_windows_paths_became_addresses_of_a_machine_named_c():
         assert QUrl(got) == QUrl(url), (path, got)
         if url.startswith("file:"):
             assert eng.evaluate(f"localPath({json.dumps(got)})").toString() == path.replace("\\", "/")
+
+
+def test_the_screen_was_empty_while_the_island_loaded(monkeypatch):
+    """20 дек.: установщик закрылся, и три минуты на медленном диске не было ничего."""
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    host = _host()
+    app = host.QGuiApplication.instance() or host.QGuiApplication([])
+    splash = host._Splash()
+    assert app and splash.isVisible()
+    assert splash.flags() & host.Qt.WindowType.WindowTransparentForInput
+    splash.close()
+    assert not splash.isVisible()

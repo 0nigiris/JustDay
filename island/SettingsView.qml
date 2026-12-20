@@ -2813,8 +2813,8 @@ Item {
                 }
                 Row {
                     title: JD.tr("Подписка Claude")
-                    subtitle: JD.tr("Если установить Claude Code и войти, думать будет Claude, а здесь появятся его настройки")
-                    Btn { glyph: "external-link"; text: JD.tr("Открыть"); onClicked: JD.openExternal("https://claude.com/claude-code") }
+                    subtitle: JD.tr("Поставится Claude Code и попросит войти. После входа думать будет Claude, а здесь появятся его настройки")
+                    Btn { text: JD.tr("Подключить"); onClicked: JD.send({ cmd: "terminal_run", what: "claude_login" }) }
                 }
             }
             Note {

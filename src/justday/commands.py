@@ -1054,7 +1054,12 @@ class CommandsMixin:
         from . import freellm
 
         if not req.get("id"):
-            return {"ok": True, "free": [{**p, "has": bool(providers.secret_get(p["id"]))} for p in freellm.FREE]}
+            got = {"ok": True, "free": [{**p, "has": bool(providers.secret_get(p["id"]))} for p in freellm.FREE]}
+            if config.WINDOWS:  # карточка Claude в знакомстве: вошёл человек подпиской или ещё нет
+                from . import manage
+
+                got["claude_in"] = bool(await asyncio.get_running_loop().run_in_executor(None, manage.claude_signed_in))
+            return got
         if self._peer_is_ai(writer):
             return {"ok": False, "error": "ключи кладёт только человек"}
         pid, key = str(req["id"]), str(req.get("key", "")).strip()
@@ -1181,16 +1186,26 @@ class CommandsMixin:
         return {"ok": True}
 
     @staticmethod
+    def _claude_console(exe: str | None) -> str:
+        """Строка для cmd: войти в Claude, а если Claude Code ещё нет — сначала поставить его.
+
+        Команда установки — официальная (code.claude.com/docs/en/setup), без прав администратора. Строкой,
+        а не списком: cmd снимает только внешние кавычки, а subprocess экранировал бы внутренние через \\"."""
+        login = f'"{exe or config.HOME / ".local/bin/claude.exe"}" auth login'
+        setup = '' if exe else 'powershell -NoProfile -Command "irm https://claude.ai/install.ps1 | iex" && '
+        return f'cmd /k "{setup}{login}"'
+
+    @staticmethod
     def _terminal_run_windows(what: str) -> dict:
         """На Windows терминала Linux нет, и кнопки «Журнал» и «Войти» молча ничего не делали."""
         if what == "logs":
             os.startfile(config.STATE_DIR / "daemon.log")  # type: ignore[attr-defined]
             return {"ok": True}
-        exe = shutil.which("claude")
-        if what != "claude_login" or not exe:
+        if what != "claude_login":
             return {"ok": False, "error": "на Windows этого пока нет"}
         # Своя консоль нужна: claude просит вернуть туда код, если браузер его не передал сам.
-        subprocess.Popen(["cmd", "/k", exe, "auth", "login"], creationflags=subprocess.CREATE_NEW_CONSOLE)  # type: ignore[attr-defined]
+        subprocess.Popen(CommandsMixin._claude_console(shutil.which("claude")),
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)  # type: ignore[attr-defined]
         return {"ok": True}
 
     # «команда» → имя метода. Собирается из имён `_cmd_*` выше, чтобы список не приходилось вести руками.

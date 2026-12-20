@@ -60,11 +60,11 @@ if getattr(sys, "frozen", False) and len(sys.argv) > 1 and (
             _s.flush()
     os._exit(_code)
 
-from PySide6.QtCore import Property, QFileSystemWatcher, QLockFile, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, Qt, QTimer, QUrl, Signal, Slot, qInstallMessageHandler
-from PySide6.QtGui import QGuiApplication, QIcon, QImage, QPixmap, QRegion
+from PySide6.QtCore import Property, QFileSystemWatcher, QLocale, QLockFile, QObject, QProcess, QProcessEnvironment, QRect, QSaveFile, Qt, QTimer, QUrl, Signal, Slot, qInstallMessageHandler
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QImage, QPainter, QPixmap, QRasterWindow, QRegion
 from PySide6.QtNetwork import QLocalSocket, QTcpSocket
 from PySide6.QtQml import QJSValue, QmlAttached, QmlElement, QmlSingleton, QQmlApplicationEngine, qmlRegisterSingletonType, qmlRegisterType
-from PySide6.QtQuick import QQuickImageProvider
+from PySide6.QtQuick import QQuickImageProvider, QQuickWindow
 from shiboken6 import isValid
 
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -857,6 +857,51 @@ def _stage() -> Path:
     return dst
 
 
+class _Splash(QRasterWindow):
+    """Капсула «JustDay запускается…» на месте островка, пока он грузится.
+
+    20 дек., первый запуск на медленном диске: установщик закрылся, и почти три минуты на экране не было
+    ничего. Человек решил бы, что программа не встала, и нажал бы ярлык ещё раз."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+                      | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+        fmt = self.format()
+        fmt.setAlphaBufferSize(8)
+        self.setFormat(fmt)
+        area = QGuiApplication.primaryScreen().geometry()
+        self.setGeometry(area.x() + (area.width() - 230) // 2, area.y() + 8, 230, 36)
+        self.show()
+        for _ in range(3):  # дальше главный поток занят загрузкой QML: нарисоваться надо до неё
+            QGuiApplication.processEvents()
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(0, 0, self.width(), self.height(), Qt.GlobalColor.transparent)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#000000"))
+        p.drawRoundedRect(0, 0, self.width(), self.height(), 18, 18)
+        p.setPen(QColor("#ffffff"))
+        font = p.font()
+        font.setPixelSize(14)
+        p.setFont(font)
+        ru = QLocale.system().language() == QLocale.Language.Russian
+        p.drawText(self.geometry().translated(-self.position()), Qt.AlignmentFlag.AlignCenter,
+                   "JustDay запускается…" if ru else "JustDay is starting…")
+        p.end()
+
+    def leave_after_island(self):
+        """Уйти с первым нарисованным кадром островка; через полминуты — в любом случае."""
+        for w in QGuiApplication.allWindows():
+            if isinstance(w, QQuickWindow) and w.isVisible():
+                w.frameSwapped.connect(self.close)
+        QTimer.singleShot(30_000, self.close)
+
+
 _daemon = None
 
 
@@ -932,7 +977,6 @@ def main() -> int:
         except Exception:
             pass
         if getattr(sys, "frozen", False) and not os.environ.get("JUSTDAY_SHOT"):
-            _wake_jarvis()
             # Конфига ещё нет — это первый щелчок по ярлыку: маскот выходит сразу, не дожидаясь демона.
             appdata = Path(os.environ.get("APPDATA", Path.home() / "AppData/Roaming"))
             if not (appdata / "JustDay" / "config.toml").exists():
@@ -942,12 +986,15 @@ def main() -> int:
     # Окно чата тёмное всегда; без этого у него была безликая иконка и белая шапка Windows.
     app.setWindowIcon(QIcon(str(Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "brand" / "justday.ico")))
     app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    splash = _Splash() if sys.platform == "win32" and not os.environ.get("JUSTDAY_SHOT") else None
     _register_qml()
     eng = QQmlApplicationEngine()
     global ROOT
     root = ROOT = _stage()
     eng.addImageProvider("icon", ThemeIcons())
     eng.load(QUrl.fromLocalFile(str(root / os.environ.get("JUSTDAY_ROOT_QML", "shell.qml"))))
+    if splash:
+        splash.leave_after_island()
     if not eng.rootObjects():
         return 1
     if shot := os.environ.get("JUSTDAY_SHOT"):
@@ -955,6 +1002,9 @@ def main() -> int:
     elif sys.platform == "win32":
         _win_hotkeys(eng)
         if getattr(sys, "frozen", False):
+            # Демон — после островка и в своём потоке: раньше он стартовал первым, отбирал диск у окна, а
+            # проверка порта держала пустой экран ещё секунду.
+            threading.Thread(target=_wake_jarvis, daemon=True).start()
             watch = QTimer(app)
             watch.timeout.connect(lambda: _wake_jarvis())
             watch.start(5_000)

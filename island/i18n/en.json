@@ -1154,7 +1154,6 @@
   "что грузит машину": "what loads the PC",
   "что копировали": "copied items",
   "Взять ключ ↗": "Get a key ↗",
-  "Возьмите хотя бы один бесплатный ключ: вход аккаунтом, минута времени. Два — надёжнее: если один упрётся в лимит, ответит другой.": "Get at least one free key: sign in, takes a minute. Two is safer: if one hits its limit, the other answers.",
   "Ключ сохранён, но модель не ответила: ": "Key saved, but the model did not answer: ",
   "ключ сохранён": "key saved",
   "проверяю…": "checking…",
@@ -1229,7 +1228,7 @@
   "Работают в любой программе, пока запущен островок": "Work in any app while the island is running",
   "Нажать — слушает до паузы": "Press: listens until you pause",
   "Подписка Claude": "Claude subscription",
-  "Если установить Claude Code и войти, думать будет Claude, а здесь появятся его настройки": "Install Claude Code and sign in, and Claude will do the thinking; its settings will appear here",
+  "Поставится Claude Code и попросит войти. После входа думать будет Claude, а здесь появятся его настройки": "Installs Claude Code and asks you to sign in. After that Claude does the thinking and its settings appear here",
   "Ключи хранятся в «Диспетчере учётных данных» Windows. Если один сервис упрётся в лимит, ответит другой. Текст просьб уходит тому, чей ключ отвечает.": "Keys are stored in Windows Credential Manager. If one service hits its limit, another answers. Your requests go to the service whose key answers.",
   "Он хранится в «Диспетчере учётных данных» Windows на этом компьютере и передаётся только серверу Google. Отозвать можно в любой момент на странице паролей приложений — остальной аккаунт он не открывает. ": "It is stored in Windows Credential Manager on this computer and is sent only to Google's server. You can revoke it any time on the app passwords page; it does not open the rest of the account. ",
   "Ссылка даёт только чтение и хранится в «Диспетчере учётных данных» Windows. Если она утекла — там же в настройках Google нажмите «Сбросить», старая перестанет работать.": "The link is read-only and is stored in Windows Credential Manager. If it leaks, press Reset in the same Google settings and the old one stops working.",
@@ -1253,5 +1252,9 @@
   "из": "of",
   "осталось": "left:",
   "Копирование файлов": "File copying",
-  "Кольцо с процентами, пока файлы копируются или переносятся. Нажатие открывает папку": "A ring with the percentage while files are copied or moved. Click it to open the folder"
+  "Кольцо с процентами, пока файлы копируются или переносятся. Нажатие открывает папку": "A ring with the percentage while files are copied or moved. Click it to open the folder",
+  "Есть подписка Claude — войдите в неё. Нет — возьмите бесплатный ключ: вход аккаунтом, одна минута.": "Have a Claude subscription? Sign in. If not, get a free key: sign in with an account, takes a minute.",
+  "вход выполнен, думать будет он": "signed in, it will do the thinking",
+  "дождитесь установки в чёрном окне и войдите в браузере": "wait for the install in the black window, then sign in in the browser",
+  "умнее всех; нужна платная подписка. Нажмите — поставится и попросит войти": "the smartest; needs a paid subscription. Click to install and sign in"
 }

@@ -25,11 +25,15 @@ Item {
         { id: "openrouter", label: "OpenRouter", model: "openrouter/free", hint: JD.tr("50 запросов в день") },
     ]
 
-    // На Windows нет Claude Code и Ollama: мозг — бесплатная модель по ключу (freellm.py). Список
+    // На Windows мозг — Claude по подписке или бесплатная модель по ключу (freellm.py). Список
     // поставщиков со ссылками даёт демон, чтобы адреса жили в одном месте.
     readonly property bool win: Qt.platform.os === "windows"
     Component.onCompleted: if (win) { JD.send({ cmd: "free_key" }); JD.send({ cmd: "autostart" }); JD.send({ cmd: "parts_state" }) }
     property string saving: ""
+    // 20 дек.: «почему Claude там не предложил?» — карточки не было вовсе, были только бесплатные ключи.
+    // Установка и вход идут в своём окне, поэтому о конце узнаём, спрашивая демона, пока человек там.
+    property bool claudeAsked: false
+    Timer { running: wl.claudeAsked && !JD.claudeIn; interval: 4000; repeat: true; onTriggered: JD.send({ cmd: "free_key" }) }
     // Linux: установщик ставит минимум без вопросов, речь и голос докачиваются отсюда в фоне (19 нояб.).
     // 27 нояб.: раньше докачка ждала кнопки на последнем шаге, и человек, нажавший «Дальше» четыре
     // раза, оставался без голоса. Теперь она начинается сразу, как открылось знакомство: вопросы
@@ -305,7 +309,21 @@ Item {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: 12
                     Text { text: JD.tr("Чем он будет думать"); font.family: JD.fontFamily; font.pixelSize: 26; font.weight: Font.DemiBold; color: JD.text1 }
-                    Text { width: parent.width; wrapMode: Text.Wrap; text: wl.win ? JD.tr("Возьмите хотя бы один бесплатный ключ: вход аккаунтом, минута времени. Два — надёжнее: если один упрётся в лимит, ответит другой.") : JD.tr("Бесплатное работает сразу. Claude нужен вход по подписке."); font.family: JD.fontFamily; font.pixelSize: 14; color: JD.text2 }
+                    Text { width: parent.width; wrapMode: Text.Wrap; text: wl.win ? JD.tr("Есть подписка Claude — войдите в неё. Нет — возьмите бесплатный ключ: вход аккаунтом, одна минута.") : JD.tr("Бесплатное работает сразу. Claude нужен вход по подписке."); font.family: JD.fontFamily; font.pixelSize: 14; color: JD.text2 }
+                    Card {
+                        visible: wl.win
+                        width: parent.width
+                        height: 54
+                        title: JD.claudeIn ? "Claude  ✓" : "Claude"
+                        hint: JD.claudeIn ? JD.tr("вход выполнен, думать будет он")
+                            : wl.claudeAsked ? JD.tr("дождитесь установки в чёрном окне и войдите в браузере")
+                            : JD.tr("умнее всех; нужна платная подписка. Нажмите — поставится и попросит войти")
+                        onPicked: {
+                            if (JD.claudeIn || wl.claudeAsked) return
+                            wl.claudeAsked = true
+                            JD.send({ cmd: "terminal_run", what: "claude_login" })
+                        }
+                    }
                     Repeater {
                         // На Linux карточка OpenRouter была, а ключ к ней вписать было негде: выбор молча
                         // оставлял ассистента без мозга. Ключ ложится туда же, откуда его читает мозг.
@@ -313,20 +331,20 @@ Item {
                         Rectangle {
                             id: fp
                             required property var modelData
-                            width: parent.width; height: 96; radius: 16
+                            width: parent.width; height: 78; radius: 16   // заметка в строке имени: с Claude карточек четыре, а на 1280×720 места мало
                             color: JD.fill1
                             border.width: 1
                             border.color: modelData.has ? JD.accentBlue : "transparent"
-                            Text { x: 16; y: 10; text: modelData.name + (fp.modelData.has ? "  ✓" : ""); font.family: JD.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold; color: JD.text1 }
-                            Text { x: 16; y: 31; width: parent.width - 150; elide: Text.ElideRight; text: JD.tr(modelData.note); font.family: JD.fontFamily; font.pixelSize: 11; color: JD.text3 }
+                            Text { id: fpName; x: 16; y: 9; text: modelData.name + (fp.modelData.has ? "  ✓" : ""); font.family: JD.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold; color: JD.text1 }
+                            Text { x: fpName.x + fpName.width + 10; anchors.baseline: fpName.baseline; width: parent.width - x - 120; elide: Text.ElideRight; text: JD.tr(modelData.note); font.family: JD.fontFamily; font.pixelSize: 11; color: JD.text3 }
                             Text {
-                                anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 12 }
+                                anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 10 }
                                 text: JD.tr("Взять ключ ↗"); font.family: JD.fontFamily; font.pixelSize: 12; color: JD.accentBlue
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: Qt.openUrlExternally(fp.modelData.keys) }
                             }
                             Rectangle {
-                                x: 12; y: 52; width: parent.width - 24; height: 34; radius: 10
+                                x: 12; y: 34; width: parent.width - 24; height: 34; radius: 10
                                 color: JD.fill2
                                 TextInput {
                                     id: keyIn
