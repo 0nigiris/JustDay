@@ -331,28 +331,28 @@ Item {
                         Rectangle {
                             id: fp
                             required property var modelData
-                            width: parent.width; height: 78; radius: 16   // заметка в строке имени: с Claude карточек четыре, а на 1280×720 места мало
+                            // В одну строку: на ноутбуке 1080p с масштабом 150 % на шаг остаётся 437 точек, а карточек четыре.
+                            width: parent.width; height: 56; radius: 16
                             color: JD.fill1
                             border.width: 1
                             border.color: modelData.has ? JD.accentBlue : "transparent"
                             Text { id: fpName; x: 16; y: 9; text: modelData.name + (fp.modelData.has ? "  ✓" : ""); font.family: JD.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold; color: JD.text1 }
-                            Text { x: fpName.x + fpName.width + 10; anchors.baseline: fpName.baseline; width: parent.width - x - 120; elide: Text.ElideRight; text: JD.tr(modelData.note); font.family: JD.fontFamily; font.pixelSize: 11; color: JD.text3 }
                             Text {
-                                anchors { right: parent.right; rightMargin: 16; top: parent.top; topMargin: 10 }
+                                x: 16; y: 31
                                 text: JD.tr("Взять ключ ↗"); font.family: JD.fontFamily; font.pixelSize: 12; color: JD.accentBlue
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: Qt.openUrlExternally(fp.modelData.keys) }
                             }
                             Rectangle {
-                                x: 12; y: 34; width: parent.width - 24; height: 34; radius: 10
+                                x: 130; y: 10; width: parent.width - x - 10; height: 36; radius: 10
                                 color: JD.fill2
                                 TextInput {
                                     id: keyIn
-                                    anchors { fill: parent; leftMargin: 12; rightMargin: 80 }
+                                    anchors { fill: parent; leftMargin: 12; rightMargin: keyIn.text ? 80 : 12 }
                                     verticalAlignment: TextInput.AlignVCenter
                                     echoMode: TextInput.Password
                                     font.family: JD.fontFamily; font.pixelSize: 13; color: JD.text1; clip: true
-                                    Text { anchors.verticalCenter: parent.verticalCenter; visible: !keyIn.text; text: fp.modelData.has ? JD.tr("ключ сохранён") : JD.tr("вставьте ключ"); color: JD.text3; font: keyIn.font }
+                                    Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width; elide: Text.ElideRight; visible: !keyIn.text; text: fp.modelData.has ? JD.tr("ключ сохранён") : JD.tr("вставьте ключ") + " · " + JD.tr(fp.modelData.note); color: JD.text3; font.family: JD.fontFamily; font.pixelSize: 12 }
                                     onAccepted: saveBtn.save()
                                 }
                                 Text {
