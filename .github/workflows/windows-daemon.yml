@@ -26,7 +26,9 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: "1"
+        # Цикл выключен: его «Обновить JustDay» срабатывал сразу и подменял проверяемый код старой веткой stable.
         run: |
+          justday config set cycle.enabled false
           justday daemon > daemon.log 2>&1 &
           for i in $(seq 1 60); do
             out=$(justday status 2>&1) && echo "$out" | grep -q '"ok": true' && break
