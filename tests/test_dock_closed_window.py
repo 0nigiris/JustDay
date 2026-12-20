@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from justday import aio, desktop, watchers
+from justday import aio, desktop, dock, watchers
 
 A, B = {"id": "a", "app": "kate"}, {"id": "b", "app": "dolphin"}
 
@@ -116,3 +116,11 @@ def test_password_manager_is_marked_before_the_dock_sees_it(monkeypatch) -> None
     daemon = Daemon([])
     run(daemon, monkeypatch, [[A, {"id": "k", "app": "org.keepassxc.KeePassXC"}]])
     assert [w.get("private", False) for w in daemon.sent[0]] == [False, True]
+
+
+def test_dark_icon_theme_falls_back_to_its_full_base(tmp_path, monkeypatch):
+    for n, inh in (("Mac-dark", "hicolor,breeze"), ("Mac", "hicolor,breeze"), ("breeze", "")):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "index.theme").write_text(f"[Icon Theme]\nInherits={inh}\n")
+    monkeypatch.setattr(dock, "ICON_DIRS", (tmp_path,))
+    assert dock._theme_chain("Mac-dark") == ["Mac-dark", "Mac", "breeze", "hicolor"]

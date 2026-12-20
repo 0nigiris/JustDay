@@ -292,6 +292,11 @@ def _theme_chain(theme: str) -> list[str]:
         if name in chain:
             continue
         chain.append(name)
+        # MacTahoe-dark, WhiteSur-dark: неполная надстройка (около 1000 значков из 7000), остальное лежит
+        # в одноимённой теме без суффикса. Без неё недостающее брали из Breeze — старые значки в доке.
+        base = re.sub(r"-(dark|light)$", "", name)
+        if base != name:
+            todo.insert(0, base)
         for root in ICON_DIRS:
             try:
                 text = (root / name / "index.theme").read_text(encoding="utf-8", errors="ignore")
