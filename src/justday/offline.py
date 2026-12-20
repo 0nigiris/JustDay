@@ -48,6 +48,7 @@ close — закрыть программу (query = её название), sea
 # понимались — у каждой реплики была своя память в одну фразу.
 # ponytail: память только до перезапуска демона и только последние 12 реплик.
 _history: list[dict] = []
+_who: list[str] = []   # чьим характером велась эта память
 
 
 def _cloud(text: str, apps: str) -> dict | None:
@@ -58,6 +59,9 @@ def _cloud(text: str, apps: str) -> dict | None:
     cfg = config.load()
     system = CLOUD % {"character": persona.character(cfg), "os": "Windows" if config.WINDOWS else "Linux",
                       "address": cfg["user"].get("address_as", ""), "apps": apps}
+    if _who[:] != [who := persona.character(cfg)]:   # сменили характер: старые реплики тянули бы прежнюю манеру
+        _who[:] = [who]
+        _history.clear()
     try:
         raw = freellm.chat([{"role": "system", "content": system}, *_history, {"role": "user", "content": text}])
     except RuntimeError as e:

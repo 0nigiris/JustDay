@@ -660,6 +660,7 @@ Singleton {
         if (item.kind === "tool") {
             closeMenu()
             if (item.id === "chat") chatOpen = true
+            else if (item.id === "quit") run(["quit"])
             else openTools(item.id)
             return
         }

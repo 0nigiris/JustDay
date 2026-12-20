@@ -143,6 +143,13 @@ def pick(name: str) -> None:
         config.set_value(section, key, value)
 
 
+def reminder(cfg: dict) -> str:
+    """Строка к каждой просьбе для характеров с особой речью; у дворецкого и друга хватает системной инструкции."""
+    name = (cfg.get("persona") or {}).get("character", "jarvis")
+    title = meta(name).get("title")
+    return f"[Ты — {title}. Любой ответ, и сводку дня, и отчёт о деле, говори его голосом.]" if title else ""
+
+
 def canned(cfg: dict, kind: str) -> list[str]:
     """Готовые фразы характера на болтовню («привет», «как дела»): у кошечки своё «ня», у бабушки своё."""
     name = (cfg.get("persona") or {}).get("character", "jarvis")

@@ -463,6 +463,16 @@ Item {
                     color: win.t2; font.family: win.font; font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
                 }
+                // Насовсем, а не спрятать: остров, демон, голос и модель. Второе нажатие — потому что пропадёт и док.
+                Btn {
+                    id: quitBtn
+                    property bool armed: false
+                    Layout.fillWidth: true
+                    text: armed ? JD.tr("Точно закрыть?") : JD.tr("Закрыть JustDay")
+                    danger: armed
+                    onClicked: { if (armed) win.run(["quit"]); armed = !armed }
+                    Timer { interval: 4000; running: quitBtn.armed; onTriggered: quitBtn.armed = false }
+                }
             }
             }
             // Список выше окна и листается, а жёсткий край резал шапку «JustDay» и нижние пункты пополам

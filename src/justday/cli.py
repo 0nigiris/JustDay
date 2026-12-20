@@ -640,6 +640,7 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("key", nargs="?")
     sp.add_argument("value", nargs="?")
     sub.add_parser("rescue", help="экстренная перезагрузка: снимок отладки, затем перезапуск демона и острова")
+    sub.add_parser("quit", help="закрыть JustDay полностью: остров, демон, голос и местную модель")
     sub.add_parser("restart", help="restart the daemon and start a fresh conversation (after model changes)")
     sp = sub.add_parser("module", help="отдельные части JustDay: list | restart ID (остров только перерисовывается, док остаётся)")
     sp.add_argument("action", choices=["list", "restart"])
@@ -1583,6 +1584,10 @@ def main(argv: list[str] | None = None) -> None:
         from . import rescue
 
         print(f"отладка записана: {rescue.restart()}")
+    elif a.cmd == "quit":
+        from . import modules
+
+        modules.quit_all()
     elif a.cmd == "restart":
         if config.WINDOWS:
             control("module_restart", id="daemon")  # поднимет островок

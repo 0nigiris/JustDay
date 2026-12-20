@@ -307,7 +307,7 @@ Item {
                 at: 1
                 Column {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    spacing: 12
+                    spacing: wl.win ? 7 : 12
                     Text { text: JD.tr("Чем он будет думать"); font.family: JD.fontFamily; font.pixelSize: 26; font.weight: Font.DemiBold; color: JD.text1 }
                     Text { width: parent.width; wrapMode: Text.Wrap; text: wl.win ? JD.tr("Есть подписка Claude — войдите в неё. Нет — возьмите бесплатный ключ: вход аккаунтом, одна минута.") : JD.tr("Бесплатное работает сразу. Claude нужен вход по подписке."); font.family: JD.fontFamily; font.pixelSize: 14; color: JD.text2 }
                     Card {
@@ -331,20 +331,20 @@ Item {
                         Rectangle {
                             id: fp
                             required property var modelData
-                            // В одну строку: на ноутбуке 1080p с масштабом 150 % на шаг остаётся 437 точек, а карточек четыре.
-                            width: parent.width; height: 56; radius: 16
+                            // В одну строку: на ноутбуке 1080p с масштабом 150 % на шаг остаётся 437 точек, а карточек пять.
+                            width: parent.width; height: 48; radius: 14
                             color: JD.fill1
                             border.width: 1
                             border.color: modelData.has ? JD.accentBlue : "transparent"
-                            Text { id: fpName; x: 16; y: 9; text: modelData.name + (fp.modelData.has ? "  ✓" : ""); font.family: JD.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold; color: JD.text1 }
+                            Text { id: fpName; x: 16; y: 6; text: modelData.name + (fp.modelData.has ? "  ✓" : ""); font.family: JD.fontFamily; font.pixelSize: 15; font.weight: Font.DemiBold; color: JD.text1 }
                             Text {
-                                x: 16; y: 31
+                                x: 16; y: 27
                                 text: JD.tr("Взять ключ ↗"); font.family: JD.fontFamily; font.pixelSize: 12; color: JD.accentBlue
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: Qt.openUrlExternally(fp.modelData.keys) }
                             }
                             Rectangle {
-                                x: 130; y: 10; width: parent.width - x - 10; height: 36; radius: 10
+                                x: 130; y: 7; width: parent.width - x - 10; height: 34; radius: 10
                                 color: JD.fill2
                                 TextInput {
                                     id: keyIn

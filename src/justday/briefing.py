@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import random
 import re
 import time
 
-from . import calendar_lane, events, reminders
+from . import calendar_lane, events, persona, reminders
 from .i18n import lang, t
 
 log = logging.getLogger("justday")
@@ -36,6 +37,8 @@ def due() -> bool:
 
 
 def _hello(cfg: dict) -> str:
+    if lang() != "en" and (own := persona.canned(cfg, "greet")):   # кошечка здоровалась как дворецкий (20.12)
+        return random.choice(own)
     hour = dt.datetime.now().hour
     name = cfg["user"].get("address_as", "")
     if lang() == "en":

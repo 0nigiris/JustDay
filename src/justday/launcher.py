@@ -140,7 +140,8 @@ TOOLS = (("chat", "Чат с ассистентом", "internet-chat", "чат c
          ("clip", "Буфер обмена", "edit-paste", "буфер история копирования clipboard"),
          ("emoji", "Эмодзи", "face-smile", "эмодзи смайлики символы emoji"),
          ("plans", "Планы", "view-calendar-tasks", "планы задачи дела plans"),
-         ("load", "Нагрузка машины", "utilities-system-monitor", "нагрузка процессор память cpu load"))
+         ("load", "Нагрузка машины", "utilities-system-monitor", "нагрузка процессор память cpu load"),
+         ("quit", "Закрыть JustDay полностью", "application-exit", "закрыть выйти выход завершить justday quit exit"))
 
 
 _WINDOWS_SEEN: tuple[float, list[dict]] = (-1e9, [])

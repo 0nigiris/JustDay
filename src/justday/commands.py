@@ -1068,7 +1068,9 @@ class CommandsMixin:
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, providers.secret_set, pid, key)
         try:
-            await loop.run_in_executor(None, freellm.chat, [{"role": "user", "content": "Скажи одно слово: работаю"}])
+            # Только новым: раньше отвечал прежний поставщик, и негодный ключ показывался как рабочий.
+            await loop.run_in_executor(None, lambda: freellm.chat(
+                [{"role": "user", "content": "Скажи одно слово: работаю"}], only=pid))
         except RuntimeError as e:
             return {"ok": False, "free_saved": pid, "error": str(e)}
         return {"ok": True, "free_saved": pid, "error": ""}

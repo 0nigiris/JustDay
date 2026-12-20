@@ -74,3 +74,62 @@ def test_speech_goes_to_groq_whisper(monkeypatch):
     monkeypatch.setattr(freellm.urllib.request, "urlopen", urlopen)
     assert freellm.transcribe(np.zeros(16000, dtype=np.int16)) == "открой блокнот"
     assert sent["url"].endswith("/audio/transcriptions") and b"RIFF" in sent["body"] and b"\r\nru\r\n" in sent["body"]
+
+
+class _Http:
+    """Поддельные Сбер и Groq: помнит, кого и чем спрашивали."""
+
+    def __init__(self, monkeypatch, spent=(), keys=("gigachat",)):
+        import io
+        import json
+        import time
+        import urllib.error
+
+        self.asked = []
+
+        def urlopen(req, timeout, context=None):
+            url = req.full_url
+            self.asked.append((url, req.get_header("Authorization"), context))
+            if "oauth" in url:
+                got = {"access_token": "пропуск", "expires_at": (time.time() + 1800) * 1000}
+            elif url.endswith("/models"):
+                got = {"data": [{"id": "Embeddings"}, {"id": "GigaChat-2"}, {"id": "GigaChat-2-Max"}]}
+            else:
+                model = json.loads(req.data)["model"]
+                if model in spent:
+                    raise urllib.error.HTTPError(url, 402, "Payment Required", {}, None)
+                got = {"choices": [{"message": {"content": model}}]}
+            return io.BytesIO(json.dumps(got).encode())
+
+        for state in (freellm._model, freellm._giga, freellm._spent):
+            state.clear()
+        monkeypatch.setattr(freellm.providers, "secret_get", lambda name: "ключ" if name in keys else "")
+        monkeypatch.setattr(freellm.urllib.request, "urlopen", urlopen)
+
+
+def test_gigachat_works_where_the_rest_are_blocked(monkeypatch):
+    """Друг в России: OpenRouter закрыт, платить нечем. Ключ меняется на пропуск один раз, а не на каждую просьбу."""
+    http = _Http(monkeypatch)
+    ask = [{"role": "user", "content": "привет"}]
+    assert freellm.chat(ask) == freellm.chat(ask) == "GigaChat-2-Max"
+    assert [a for u, a, _ in http.asked if "oauth" in u] == ["Basic ключ"]
+    assert all(a == "Bearer пропуск" for u, a, _ in http.asked if "oauth" not in u)
+
+
+def test_gigachat_certificate_is_trusted_only_there(monkeypatch):
+    """Корень Минцифры нужен Сберу; верить ему на чужих сайтах нельзя, и выключать проверку тоже."""
+    import ssl
+
+    http = _Http(monkeypatch, keys=("gigachat", "groq"))
+    freellm.chat([{"role": "user", "content": "привет"}], only="groq")
+    freellm.chat([{"role": "user", "content": "привет"}], only="gigachat")
+    for url, _, ctx in http.asked:
+        ours = "giga.chat" in url or "sberbank.ru" in url
+        assert (ctx is not None) == ours, url
+        assert not ours or (ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname)
+
+
+def test_spent_gigachat_model_gives_way_to_the_next(monkeypatch):
+    """Бесплатный запас у каждой модели свой: кончился у Max — должна отвечать простая, а не тишина."""
+    _Http(monkeypatch, spent=("GigaChat-2-Max",))
+    assert freellm.chat([{"role": "user", "content": "привет"}]) == "GigaChat-2"

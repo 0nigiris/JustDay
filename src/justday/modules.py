@@ -25,6 +25,7 @@ MODULES: dict[str, tuple[str, str | None]] = {
     "ollama": ("Местная модель", "justday-ollama.service"),
 }
 UPDATE_UNIT = "justday-update"
+START_UNITS = ("justday.service", "justday-ui.service")   # голос и модель демон поднимает сам
 
 
 def _systemctl(*args: str) -> subprocess.CompletedProcess:
@@ -63,6 +64,26 @@ def restart(mid: str) -> dict:
         return {"ok": True, "how": "reload"}
     done = _systemctl("restart", unit)
     return {"ok": done.returncode == 0, "how": "restart", "error": done.stderr.strip()[:200]}
+
+
+def quit_all() -> None:
+    """Закрыть JustDay совсем: остров, демон, голос, местную модель. «Не скрыть, а как будто завершил задачу» (20.12).
+
+    Автозапуск не трогаем: при следующем входе JustDay поднимется, как обычно."""
+    if config.WINDOWS:
+        from . import winwindows
+
+        # Одной командой и остров, и демона: порознь островок успевал бы поднять его снова. /T нельзя — мы сами потомок островка.
+        subprocess.run(["taskkill", "/F", "/IM", "JustDay.exe", "/FI", f"PID ne {os.getpid()}"], capture_output=True, timeout=30)
+        winwindows.taskbar(False)   # убитый островок панель задач уже не вернёт
+        return
+    # Ярлык, чтобы было чем вернуться: доку и меню JustDay после этого взяться неоткуда.
+    entry = Path.home() / ".local/share/applications/net.local.justday-start.desktop"
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    entry.write_text("[Desktop Entry]\nType=Application\nName=JustDay\nComment=Запустить JustDay\nIcon=justday\n"
+                     f"Exec=systemctl --user start {' '.join(START_UNITS)}\nCategories=Utility;\n", encoding="utf-8")
+    # --no-block: нас самих остановят вместе с островом, из которого нажали кнопку.
+    _systemctl("stop", "--no-block", "justday*.service", "justday*.socket")
 
 
 def restart_daemon() -> None:

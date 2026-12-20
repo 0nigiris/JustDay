@@ -58,6 +58,7 @@ log = logging.getLogger("justday.brain")
 BRAIN_DIR = config.DATA_DIR / "brain"
 BRAIN_PKG_DIR = Path(__file__).parent / "brain"
 QUERY_TIMEOUT_S = 30    # отправка реплики — запись в трубу процесса; дольше значит, что процесс уже не читает
+CHANGED = "[Твой характер только что сменили."
 STALL_POLL_S = 5        # как часто ход проверяет, жив ли поток
 
 
@@ -361,6 +362,18 @@ class Brain:
             await self._stop()
             await self._connect(events.load_state().get("brain_session_id"))
 
+    async def new_character(self) -> None:
+        """Сменили характер или имя: тот же разговор под новой инструкцией.
+
+        Одной инструкции мало: сотня старых ответов дворецкого её перевешивала, и кошечка отвечала
+        «на связи, всё перезапустилось» (20.12). Поэтому о смене говорим и в самом разговоре."""
+        from . import persona
+
+        self._notes = [n for n in self._notes if not n.startswith(CHANGED)]
+        self.note(f"{CHANGED} Прежние реплики здесь говорил другой персонаж, их манеру не продолжай. "
+                  f"Теперь ты такой: {persona.character(self.cfg)}]")
+        await self.reconnect()
+
     async def new_session(self) -> None:
         async with self._conn_lock:
             await self._stop()
@@ -387,9 +400,13 @@ class Brain:
         self._notes.append(text)
 
     def _with_notes(self, text: str) -> str:
-        if not self._notes:
+        from . import persona
+
+        # И одной строкой каждый раз: после перезапуска и длинных сводок характер снова выцветал.
+        mine = persona.reminder(self.cfg)
+        if not self._notes and not mine:
             return text
-        notes, self._notes = "\n".join(self._notes), []
+        notes, self._notes = "\n".join([*self._notes, *([mine] if mine else [])]), []
         return f"{notes}\n\n{text}"
 
     async def inject(self, text: str, source: str = "voice") -> None:

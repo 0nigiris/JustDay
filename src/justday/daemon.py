@@ -1153,7 +1153,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         if self.brain.client is None:  # без Claude Code подключать нечего: в журнал падала трассировка
             return
         try:
-            await self.brain.reconnect()
+            await self.brain.new_character()
             log.info("brain reconnected with the new character")
         except Exception:
             log.exception("brain reconnect failed")
