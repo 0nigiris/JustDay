@@ -1,82 +1,80 @@
 // Вынесено из shell.qml (Р-80).
 import QtQuick
-import QtQuick.Layouts
 
+// Одна сетка на оба вида: значок слева, дело — главным текстом, модель и время — тихой серой
+// подписью. Раньше раскрытая карточка оставляла шапку пустой, а само дело уезжало вниз мелким
+// текстом, и громче всего на ней была фиолетовая плашка модели («Ты считаешь это красиво???»).
 View {
     id: tv
     readonly property string line: JD.dstate === "transcribing" ? JD.tr("Распознаю…") : (JD.activity || JD.tr("Думаю…"))
+    readonly property bool open: JD.detailOpen
     property int elapsed: 0
-    Timer { interval: 1000; repeat: true; running: tv.shown; onTriggered: tv.elapsed = Math.round((Date.now() - JD.busySince) / 1000) }
-    TextMetrics { font.family: JD.fontFamily; id: tm; text: tv.line; font.pixelSize: 13; font.weight: Font.DemiBold }
-    readonly property bool longText: tm.width > 470
-    // Ступень ноль — кружок и ничего больше: идёт работа, и этого достаточно, чтобы знать.
-    implicitWidth: JD.workStep === 0 ? (JD.brainStrong ? 136 : 92)
-                                     : Math.min(640, Math.max(240, tm.width + 118))
-    implicitHeight: JD.detailOpen ? Math.min(260, full.implicitHeight + 58) : 40
+    Timer { interval: 1000; repeat: true; running: tv.shown; triggeredOnStart: true; onTriggered: tv.elapsed = Math.round((Date.now() - JD.busySince) / 1000) }
+    readonly property string clock: elapsed < 3 ? ""
+        : elapsed < 60 ? elapsed + JD.tr(" с")
+        : Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0")
+    // Про лёгкую модель не говорим: она работает всегда, и сообщать об этом значило бы шуметь.
+    readonly property string model: JD.brainStrong ? JD.brainModel.charAt(0).toUpperCase() + JD.brainModel.slice(1) : ""
+    readonly property string meta: [model, clock].filter(s => s).join(" · ")
+    TextMetrics { id: tm; font.family: JD.fontFamily; text: tv.line; font.pixelSize: 13; font.weight: Font.DemiBold }
+    // Место под подпись берётся с запасом на «0:00»: иначе островок дёргался бы каждую секунду.
+    TextMetrics { id: mm; font.family: JD.fontFamily; text: (tv.model ? tv.model + " · " : "") + "00:00"; font.pixelSize: 12 }
 
-    RowLayout {
-        id: head
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12 }
-        height: 40
-        spacing: 10
-        Item {
-            implicitWidth: 20; implicitHeight: 20
-            Orb {
-                anchors.fill: parent; size: 20
-                visible: JD.orbsOn && !JD.activityIcon
-                orbState: JD.searchingNow ? "searching" : JD.workers > 0 ? "working" : "solving"
-            }
-            Ring { anchors.fill: parent; size: 20; visible: !JD.orbsOn && !JD.activityIcon }
-            Icon { anchors.centerIn: parent; name: JD.activityIcon; implicitSize: 18; visible: !!JD.activityIcon }
+    implicitWidth: open ? 420 : Math.min(600, Math.max(220, tm.width + mm.width + 112))
+    implicitHeight: open ? body.y + body.implicitHeight + 14 : 40
+
+    Item {
+        id: mark
+        x: 14
+        y: tv.open ? 14 : 10
+        width: 20; height: 20
+        Orb {
+            anchors.fill: parent; size: 20
+            visible: JD.orbsOn && !JD.activityIcon
+            orbState: JD.searchingNow ? "searching" : JD.workers > 0 ? "working" : "solving"
         }
-        Label1 {
-            id: oneLine
-            text: tv.line
-            TextSwap on text {}
-            Layout.fillWidth: true
-            visible: JD.workStep === 1
-        }
-        // На сильной модели — отметка. Про лёгкую говорить нечего: она работает всегда, и
-        // сообщать об этом значило бы шуметь ровно в том месте, которое мы бережём.
-        Rectangle {
-            visible: JD.brainStrong
-            implicitHeight: 18
-            implicitWidth: strongLabel.implicitWidth + 14
-            radius: 9
-            color: Qt.rgba(JD.accentPurple.r, JD.accentPurple.g, JD.accentPurple.b, 0.22)
-            Label2 {
-                id: strongLabel
-                anchors.centerIn: parent
-                text: JD.brainModel
-                color: JD.accentPurple
-                font.pixelSize: 10
-                font.weight: Font.DemiBold
-            }
-        }
-        Label2 { text: tv.elapsed >= 3 ? tv.elapsed + JD.tr(" с") : ""; font.features: { "tnum": 1 } }
-        IconButton {
-            // Одна кнопка на все три ступени: значок → строка → всё → снова значок. Три
-            // отдельные кнопки заняли бы ровно то место, которое мы бережём.
-            visible: true
-            size: 24
-            icon: JD.workStep === 2 ? "go-up" : "go-down"
-            onClicked: JD.workMore()
-        }
+        Ring { anchors.fill: parent; size: 20; visible: !JD.orbsOn && !JD.activityIcon }
+        Icon { anchors.centerIn: parent; name: JD.activityIcon; implicitSize: 18; visible: !!JD.activityIcon }
     }
-    Flickable {
-        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; leftMargin: 18; rightMargin: 18; bottomMargin: 14 }
-        contentHeight: full.implicitHeight
-        clip: true
-        visible: JD.detailOpen
-        Text {
-            font.family: JD.fontFamily
-            id: full
+    Label1 {
+        anchors { left: mark.right; leftMargin: 10; right: side.left; rightMargin: 12; verticalCenter: mark.verticalCenter }
+        visible: !tv.open
+        text: tv.line
+        TextSwap on text {}
+    }
+    Label2 {
+        id: side
+        anchors { right: more.left; rightMargin: 10; verticalCenter: mark.verticalCenter }
+        visible: !tv.open
+        width: visible ? implicitWidth : 0
+        text: tv.meta
+        font.features: { "tnum": 1 }
+    }
+    Column {
+        id: body
+        visible: tv.open
+        anchors { left: mark.right; leftMargin: 12; right: more.left; rightMargin: 12 }
+        y: 14
+        spacing: 4
+        Label1 {
             width: parent.width
             text: tv.line
+            font.pixelSize: 15
             wrapMode: Text.Wrap
-            color: JD.text1
-            font.pixelSize: 13
-            textFormat: Text.PlainText
+            maximumLineCount: 6
         }
+        Label2 {
+            width: parent.width
+            visible: text !== ""
+            text: tv.meta
+            font.features: { "tnum": 1 }
+        }
+    }
+    IconButton {
+        id: more
+        anchors { right: parent.right; rightMargin: 10; verticalCenter: mark.verticalCenter }
+        size: 24
+        icon: tv.open ? "go-up" : "go-down"
+        onClicked: JD.workMore()
     }
 }

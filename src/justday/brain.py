@@ -34,7 +34,7 @@ from claude_agent_sdk import (
 
 from . import chats, config, dispatch, events, kde, providers
 from . import persona as persona_mod
-from .i18n import t
+from .i18n import lang, t
 
 # Персона написана для KDE: на Windows мозг тянулся бы к wpctl, qdbus и kwin, которых там нет.
 WINDOWS_NOTE = """
@@ -99,18 +99,27 @@ def one_line(text: str, limit: int = 90) -> str:
     return flat if len(flat) <= limit else flat[:limit - 1].rstrip() + "…"
 
 
+def _readable(text: str) -> bool:
+    """Подпись на языке человека. Модель описывает команды сама и сбивается на английский:
+    на русском островке стояло «Look at why Spectacle was excluded and the journal's tail»."""
+    return bool(text) and (lang() != "ru" or bool(re.search("[а-яё]", text, re.I)))
+
+
 def humanize_tool(name: str, inp: dict) -> str:
     """What the user sees in the Dynamic Island while a tool runs (describe_tool stays exact for approvals)."""
     from urllib.parse import urlparse
 
     tool = name.rsplit("__", 1)[-1]
     if name == "Bash":
-        command = str(inp.get("command", ""))
-        if inp.get("description"):
-            return one_line(inp["description"])
+        command = re.sub(r"^\s*cd\s+[^;&\n]+(;|&&|\n)\s*", "", str(inp.get("command", "")))  # «cd …;» дела не называет
+        about = str(inp.get("description") or "")
+        if _readable(about):
+            return one_line(about)
         for rx, label in BASH_KINDS:  # a multi-line script is unreadable on one line: name it instead
-            if rx.search(command) and ("\n" in command or len(command) > 90):
+            if rx.search(command) and (about or "\n" in command or len(command) > 90):
                 return t(label)
+        if about:
+            return t("Выполняю команду")
         return one_line(command)
     if tool == "look":
         return t("Смотрю на экран") + (f": {inp['window']}" if inp.get("window") else "")
@@ -140,7 +149,8 @@ def humanize_tool(name: str, inp: dict) -> str:
     if name == "Skill":
         return t("Навык: {name}", name=inp.get("skill") or inp.get("name", ""))
     if name in ("Agent", "Task"):
-        return t("Думаю глубже: {what}", what=inp.get("description") or t("субагент"))
+        about = str(inp.get("description") or "")
+        return t("Думаю глубже: {what}", what=about if _readable(about) else t("субагент"))
     return describe_tool(name, inp)
 
 

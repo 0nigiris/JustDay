@@ -54,6 +54,16 @@ class TestЧеловечныеПодписи:
         got = brain.humanize_tool("Bash", {"command": "rm -rf /tmp/x", "description": "Убираю мусор"})
         assert got == "Убираю мусор"
 
+    def test_английская_подпись_не_попадает_на_русский_островок(self, monkeypatch) -> None:
+        """20 дек. на карточке стояло «Look at why Spectacle was excluded and the journal's tail»."""
+        monkeypatch.setattr(brain, "lang", lambda: "ru")
+        команда = {"command": "cd /home/x; git show 96633e3", "description": "Look at why Spectacle was excluded"}
+        assert brain.humanize_tool("Bash", команда) == "Гит"
+        assert brain.humanize_tool("Bash", {"command": "foo", "description": "Run foo"}) == "Выполняю команду"
+        assert "Find" not in brain.humanize_tool("Task", {"description": "Find the bug"})
+        monkeypatch.setattr(brain, "lang", lambda: "en")
+        assert brain.humanize_tool("Bash", команда) == "Look at why Spectacle was excluded"
+
     def test_одобрение_видит_команду_как_есть(self) -> None:
         """В запросе разрешения нельзя подменять команду красивым названием."""
         команда = "sudo dnf remove firefox"
