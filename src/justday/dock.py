@@ -43,10 +43,7 @@ SEED: tuple[tuple[str, ...], ...] = (
 # Окна, которых в доке быть не должно: служебные поверхности, а не программы. Мост xwayland живёт
 # невидимым окном постоянно, и без этого списка он висит в доке как полноправный значок.
 SKIP: tuple[str, ...] = ("xwaylandvideobridge", "quickshell", "plasmashell", "org.kde.plasmashell",
-                         "kwin_wayland", "ksplashqml", "xdg-desktop-portal-kde",
-                         # Spectacle's interactive capture UI is fullscreen chrome, not a dock app;
-                         # listing it also churns the dock while PrintScreen is open.
-                         "spectacle", "org.kde.spectacle")
+                         "kwin_wayland", "ksplashqml", "xdg-desktop-portal-kde")
 
 # Soft alias only: give child WM_CLASS the parent's name/icon, but DO NOT merge
 # them into one dock key. Anti-detect browsers (Octo/octium, etc.) need each
@@ -625,7 +622,7 @@ def slot_apps() -> list[dict]:
         wins = []
     for w in wins:
         a = str(w.get("app") or "").lower()
-        if not a or a in skip:
+        if not a or a in skip or (w.get("full") and a in desktop.CAPTURE_APPS):
             continue
         hit = _lookup_window(a, match)
         split = a in separate or bool(hit and hit.get("separate"))

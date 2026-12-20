@@ -82,6 +82,35 @@ console.log(JSON.stringify(said.map(s => JSON.parse(s.slice(s.indexOf("["))).map
     assert json.loads(out.stdout) == [["a", "b"], ["b"]]
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="нужен node")
+def test_screenshot_editor_is_in_the_dock_but_the_capture_overlay_is_not() -> None:
+    script = """
+const sig = () => ({ connect() {} });
+const win = (id, w, h, more) => ({ internalId: id, resourceClass: "org.kde.spectacle", caption: id, pid: 1, normalWindow: true,
+  frameGeometry: { x: 0, y: 0, width: w, height: h }, output: { name: "A", geometry: { x: 0, y: 0, width: 1920, height: 1080 } }, ...more });
+const said = [];
+console.warn = s => said.push(s);
+global.workspace = { windowList: () => [win("editor", 914, 605), win("maximized", 1920, 1080, { maximizeMode: 3 }),
+  win("overlay", 1920, 1080, { fullScreen: true }), win("appearing", 1920, 1080),
+  win("game", 1920, 1080, { fullScreen: true, resourceClass: "game" })],
+  activeWindow: null, windowAdded: sig(), windowRemoved: sig(), windowActivated: sig() };
+new Function(process.argv[1])();
+console.log(JSON.stringify(said.map(s => JSON.parse(s.slice(s.indexOf("["))).map(w => w.id))));
+"""
+    out = subprocess.run(["node", "-e", script, desktop._WATCH_JS], capture_output=True, text=True, check=True)
+    assert json.loads(out.stdout) == [["editor", "maximized", "game"]]
+
+
+def test_screenshot_editor_takes_a_dock_slot_but_the_overlay_does_not(monkeypatch) -> None:
+    from justday import dock
+
+    monkeypatch.setattr(dock, "catalog_cached", lambda: {"skip": list(dock.SKIP)})
+    monkeypatch.setattr(dock, "_get_separate_instances", lambda: [])
+    monkeypatch.setattr(desktop, "windows", lambda *_a, **_k: [
+        {"id": "e", "app": "org.kde.spectacle", "full": False}, {"id": "o", "app": "org.kde.spectacle", "full": True}])
+    assert [[w["id"] for w in slot["wins"]] for slot in dock.slot_apps() if slot["wins"]] == [["e"]]
+
+
 def test_password_manager_is_marked_before_the_dock_sees_it(monkeypatch) -> None:
     """Живое превью островок берёт у KWin сам, мимо снимка с его проверкой: запрет едет вместе со списком окон."""
     daemon = Daemon([])

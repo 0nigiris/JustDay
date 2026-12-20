@@ -614,7 +614,10 @@ console.warn(tag + "END " + n);
 # того, что мы только что убрали из памяти.
 WATCH_TAG = "JustDayDOCK "
 WATCH_NAME = "justday-windows"
-_WATCH_JS = """
+# Съёмка Spectacle — такое же обычное окно, только во весь экран: это рамка выделения, а не программа.
+# Пропускаем её, пока она на весь экран; редактор снимка того же класса — обычное окно дока.
+CAPTURE_APPS = ("spectacle", "org.kde.spectacle")
+_WATCH_JS = "const capture = " + json.dumps(CAPTURE_APPS) + ";" + """
 const tag = "JustDayDOCK ";
 // Debounce + skip-unchanged: frameGeometryChanged fires many times per drag/animation.
 // Emitting a multi-KB journal line each time made the dock stutter and burned CPU in qs+daemon.
@@ -635,6 +638,9 @@ function build(gone) {
         ow = Math.round(og.width); oh = Math.round(og.height);
       }
     } catch (e) {}
+    // Рамка бывает на весь экран и без fullScreen (миг при появлении); развёрнутый редактор — maximizeMode.
+    if (capture.includes(String(w.resourceClass).toLowerCase()) && !w.minimized
+        && (w.fullScreen || (ow > 0 && !w.maximizeMode && g.width >= ow && g.height >= oh))) continue;
     out.push({id: String(w.internalId), app: w.resourceClass, title: w.caption, pid: w.pid,
               active: workspace.activeWindow === w, minimized: !!w.minimized,
               full: !w.minimized && !!w.fullScreen,
