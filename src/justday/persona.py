@@ -22,6 +22,10 @@ BUILTIN = ("jarvis", "friend", "calm")   # их описание живёт в �
 DEFAULT_ADDRESS += ("сэмпай", "братишка", "капитан", "внучок", "оператор", "мой принц")
 
 
+# Голос характера: ключи раздела tts и что они значат, если характер про них молчит.
+VOICE: dict[str, str | float] = {"speaker": "eugene", "pitch": 1.0, "pace": 1.0, "effect": ""}
+
+
 def _file(name: str, ext: str = ".md", lang: str = "ru") -> Path | None:
     """Файл характера: свой главнее встроенного, перевод главнее русского."""
     for base in (USER_DIR, DIR):
@@ -103,6 +107,8 @@ def look(name: str, lang: str = "ru") -> dict[tuple[str, str], object]:
     if m.get("mascot"):
         out[("island", "mascot")] = str(m["mascot"])
         out[("island", "orb_style")] = "mascot"   # на место точек: «вместо точек — свой маскот» (14.12)
+    if isinstance(voice := m.get("voice"), dict):   # «ня, не смущай меня» басом Евгения — «бред какой-то» (20.12)
+        out.update({("tts", k): type(d)(voice.get(k, d)) for k, d in VOICE.items()})
     return out
 
 
@@ -124,6 +130,13 @@ def pick(name: str) -> None:
         for k, v in own.items():
             want[("island", k)] = v
         config.set_value("persona", "own_look", {})
+    tts, own = cfg.get("tts") or {}, cfg.get("persona", {}).get("own_voice") or {}   # с голосом — так же
+    voiced = ("tts", "speaker") in want
+    if voiced and not own:
+        config.set_value("persona", "own_voice", {k: tts.get(k, d) for k, d in VOICE.items()})
+    elif not voiced and own:
+        want.update({("tts", k): v for k, v in own.items()})
+        config.set_value("persona", "own_voice", {})
     for (section, key), value in want.items():
         if (section, key) == ("user", "address_as") and (cfg["user"].get("address_as") or "") not in DEFAULT_ADDRESS:
             continue

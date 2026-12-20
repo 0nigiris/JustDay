@@ -10,6 +10,12 @@ live = true
 accent = "#ff6fae"
 mascot = "cat"
 
+# Голос Silero: aidar и eugene мужские, baya, kseniya и xenia женские; pitch — высота, pace — темп, effect — "robot".
+[voice]
+speaker = "baya"
+pitch = 1.16
+pace = 0.95
+
 [canned]
 greet = ["Ня! Привет, сэмпай!", "Мур-мур, Нэко тут!", "Ня-а, ты пришёл!"]
 how = ["Мур, всё отлично, ня! А у тебя?", "Нэко бодрая и готова, ня!", "Хорошо-хорошо, мяу!"]

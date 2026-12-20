@@ -130,6 +130,22 @@ def sapi(sentence: str, speed: float, lang: str) -> np.ndarray:
     return np.frombuffer(bytes(bytearray(out.GetData())), dtype=np.int16)
 
 
+def in_character(pcm: np.ndarray, rate: int, speed: float, pitch: float = 1.0, effect: str = "") -> np.ndarray:
+    """Из пяти голосов Silero — голос характера: выше, ниже, медленнее, железный.
+
+    Отдельная модель на каждого стоила бы гигабайты и секунды, а пересчёт готовой фразы — миллисекунды.
+    Запись проигрывается быстрее (вместе с высотой сдвигается и тембр: голос становится меньше или
+    больше, этого и хотим), а темп возвращает timestretch."""
+    pitch = max(0.6, min(1.6, pitch or 1.0))
+    if abs(pitch - 1) > 0.01 and pcm.size:
+        pcm = np.interp(np.arange(0, pcm.size - 1, pitch), np.arange(pcm.size), pcm).astype(np.int16)
+    pcm = timestretch(pcm, speed / pitch, rate)
+    if effect == "robot" and pcm.size:   # кольцевая модуляция: так делали далеков, и слова остаются разборчивы
+        ring = np.sin(2 * np.pi * 55 * np.arange(pcm.size) / rate)
+        pcm = np.clip(pcm * (0.45 + 0.75 * ring), -32768, 32767).astype(np.int16)
+    return pcm
+
+
 class TTS:
     def __init__(self, cfg: dict):
         self.cfg = cfg
@@ -438,7 +454,8 @@ class TTS:
                             text=sentence, speaker=self.cfg["speaker"], sample_rate=self.rate, put_accent=True,
                             put_yo=True)
                     pcm = (wave.numpy() * 32767).astype(np.int16)
-                return timestretch(pcm, self.speed, self.rate)
+                return in_character(pcm, self.rate, self.speed * float(self.cfg.get("pace", 1.0) or 1.0),
+                                    float(self.cfg.get("pitch", 1.0) or 1.0), str(self.cfg.get("effect", "")))
             except ImportError:   # часть «voice» не установлена: спрашивать об этом каждую фразу незачем
                 self._silero_gone = True
                 log.warning("нейросетевого голоса нет, говорю запасным (justday parts add voice)")

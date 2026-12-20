@@ -37,6 +37,34 @@ def test_neko_turns_the_island_pink_and_jarvis_gives_it_back(tmp_path, monkeypat
     assert c["user"]["address_as"] == "сэр"
 
 
+def test_neko_does_not_speak_in_a_male_voice_and_his_own_comes_back(tmp_path, monkeypatch):
+    """«Ня, не смущай меня» говорил мужской голос Силеро. А вернувшись к другу, он ждёт тот голос, что выбрал сам."""
+    _cfg(tmp_path, monkeypatch, '[tts]\nspeaker = "xenia"\n')
+    persona.pick("neko")
+    got = config.load()["tts"]
+    assert got["speaker"] == "baya" and got["pitch"] > 1
+    persona.pick("robot")
+    got = config.load()["tts"]
+    assert (got["speaker"], got["pitch"], got["effect"]) == ("eugene", 1.0, "robot")
+    persona.pick("friend")
+    got = config.load()["tts"]
+    assert (got["speaker"], got["pitch"], got["pace"], got["effect"]) == ("xenia", 1.0, 1.0, "")
+
+
+def test_pitch_changes_the_voice_and_not_the_length():
+    """Голос выше — это не «ускоренная плёнка»: фраза должна звучать столько же."""
+    import numpy as np
+
+    from justday.tts import in_character
+
+    rate = 48000
+    tone = (8000 * np.sin(2 * np.pi * 200 * np.arange(rate * 2) / rate)).astype(np.int16)
+    out = in_character(tone, rate, 1.0, 1.25)
+    peak = np.argmax(np.abs(np.fft.rfft(out))) * rate / out.size
+    assert abs(peak - 250) < 5
+    assert abs(out.size / tone.size - 1) < 0.1
+
+
 def test_own_character_is_just_two_files(tmp_path, monkeypatch):
     """Свой характер — папка с .md и .toml, без строчки кода."""
     _cfg(tmp_path, monkeypatch)

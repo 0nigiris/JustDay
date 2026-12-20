@@ -302,7 +302,7 @@ DEFAULTS: dict = {
     # who the assistant is: jarvis (a butler), friend (casual, «ты»), calm (no act), custom (persona.custom);
     # swearing and live_speech (pauses, «ну», slips) go with any of them
     "persona": {"character": "jarvis", "swearing": False, "swearing_level": 40, "live_speech": False, "custom": "",
-                "own_look": {}},
+                "own_look": {}, "own_voice": {}},
     "stt": {
         # На Windows — small на процессоре: CUDA-библиотек в JustDay.exe нет, а большая модель на
         # процессоре слушала бы имя по нескольку секунд. ponytail: друзьям с NVIDIA — докачка cuBLAS.
@@ -325,6 +325,11 @@ DEFAULTS: dict = {
         "silero_model_url": "https://models.silero.ai/models/tts/ru/v5_5_ru.pt",
         "speaker": "eugene",
         "sample_rate": 48000,
+        # Голос характера: высота (1.0 — как есть), его темп поверх speed и «robot» — металл в голосе.
+        # Ставит выбор характера ([voice] в его TOML), прежнее возвращается вместе с прежним характером.
+        "pitch": 1.0,
+        "pace": 1.0,
+        "effect": "",
         "speed": 1.15,  # 1.0 = as the model speaks; 1.1–1.3 sounds like a person in a hurry
         # Манера речи словами — нейроголос понимает её сам («спокойно, деловито»).
         # Темп из speed превращается в такую же просьбу, вместо растяжения готовой речи.
