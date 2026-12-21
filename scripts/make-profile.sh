@@ -2,7 +2,7 @@
 # Generates the initial CLAUDE.md profile for JustDay's workspace from facts detected on this machine.
 set -uo pipefail
 os=$(. /etc/os-release && echo "$PRETTY_NAME")
-plasma=$(plasmashell --version 2>/dev/null | awk '{print $2}')
+plasma=$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | awk '{print $2}')
 gpu=$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | head -1)
 browser=$(xdg-settings get default-web-browser 2>/dev/null)
 term=$(command -v kitty >/dev/null && echo kitty || echo konsole)

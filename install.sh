@@ -194,7 +194,8 @@ section "$(t 'Этот компьютер' 'This computer')"
 desktop="${XDG_CURRENT_DESKTOP:-?}"
 PLASMA=0
 if [[ "$desktop" == *KDE* ]]; then
-  PLASMA=$(plasmashell --version 2>/dev/null | awk '{print $2}' | cut -d. -f1)
+  # Без экрана (ssh, tmux) plasmashell --version падал с дампом, и KDE показывал окно «сбой plasmashell».
+  PLASMA=$(QT_QPA_PLATFORM=offscreen plasmashell --version 2>/dev/null | awk '{print $2}' | cut -d. -f1)
   PLASMA=${PLASMA:-0}
   desktop="KDE Plasma${PLASMA:+ $PLASMA}"
 fi

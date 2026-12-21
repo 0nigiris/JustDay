@@ -1327,8 +1327,30 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             if isinstance(last, dict) and (last.get("items") or []):
                 self._dock = last
                 self.publish(dock=last)
+        async def _watch_apps() -> None:
+            """Поставил программу — док узнаёт её окно, без перезапуска.
+
+            Беда 21 дек.: Anki поставили, когда демон уже работал. Таблица «окно → программа» строится
+            при старте, и окно Anki осталось без значка; так было с каждой новой программой.
+            ponytail: опрос времени изменения папок раз в 20 с; inotify, если этого станет мало."""
+            def stamp() -> tuple:
+                return tuple(d.stat().st_mtime for d in desktop._app_dirs())
+            last = await loop.run_in_executor(None, stamp)
+            while True:
+                await asyncio.sleep(20)
+                try:
+                    now = await loop.run_in_executor(None, stamp)
+                    if now == last:
+                        continue
+                    last = now
+                    await loop.run_in_executor(None, desktop._scan_apps)
+                    self._dock = await loop.run_in_executor(None, dock.catalog)
+                    self.publish(dock=self._dock)
+                except Exception:
+                    log.exception("dock catalog after app install")
         if linux:
             spawn(_warm_dock())
+            spawn(_watch_apps())
         if self.cfg["desktop"].get("coffee"):  # службы «кофе» не переживают перезагрузку, настройка — да
             self._coffee(True)
         # Остров — единственное место для уведомлений, если так попросили.
