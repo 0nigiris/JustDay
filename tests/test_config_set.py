@@ -68,3 +68,15 @@ def test_unknown_section_is_appended(conf):
     """Секции нет вовсе — её можно создать, и файл остаётся читаемым."""
     config.set_value("weather", "city", "Прага")
     assert read(conf)["weather"]["city"] == "Прага"
+
+
+def test_опечатка_в_конфиге_убивала_весь_jarvis(tmp_path, monkeypatch):
+    """Одна опечатка при ручной правке config.toml — и демон не поднимался вовсе. Теперь файл
+    откладывается рядом, а JustDay живёт на умолчаниях."""
+    from justday import config
+    f = tmp_path / "config.toml"
+    f.write_text('[tts]\nvolume = = 5\n', encoding="utf-8")
+    monkeypatch.setattr(config, "CONFIG_FILE", f)
+    cfg = config.load()
+    assert cfg["tts"] == config.DEFAULTS["tts"]
+    assert not f.exists() and (tmp_path / "config.toml.broken").read_text(encoding="utf-8").startswith("[tts]")

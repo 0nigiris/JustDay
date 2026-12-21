@@ -1175,11 +1175,14 @@ class CommandsMixin:
         """Показать одно из заранее известных действий в окне терминала (обновление, журнал, голос)."""
         if self._peer_is_ai(writer):
             return {"ok": False, "error": "терминал открывает только человек: кнопкой в настройках"}
-        job = TERMINAL_JOBS.get(str(req.get("what", "")))
+        return self._open_terminal(str(req.get("what", "")))
+
+    def _open_terminal(self, what: str) -> dict:
+        job = TERMINAL_JOBS.get(what)
         if not job:
-            return {"ok": False, "error": f"нет такого действия: {req.get('what')}"}
+            return {"ok": False, "error": f"нет такого действия: {what}"}
         if config.WINDOWS:
-            return self._terminal_run_windows(str(req["what"]))
+            return self._terminal_run_windows(what)
         argv = desktop.terminal_command(*job)
         if not argv:
             return {"ok": False, "error": "не нашёл терминал: kitty, konsole, alacritty, foot, wezterm или xterm"}

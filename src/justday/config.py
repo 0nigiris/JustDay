@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import re
 import subprocess
@@ -909,7 +910,13 @@ def load() -> dict:
                 with CONFIG_FILE.open("rb") as f:
                     cfg = _merge(DEFAULTS, tomllib.load(f))
             else:
-                raise
+                # Одна опечатка при ручной правке — и демон не поднимался вовсе: JustDay просто мёртв, а
+                # человек не знает почему. Испорченный файл откладываем рядом (из него можно вернуть
+                # настройки) и живём на умолчаниях.
+                broken = CONFIG_FILE.with_name(CONFIG_FILE.name + ".broken")
+                os.replace(CONFIG_FILE, broken)
+                logging.getLogger("justday").warning("config.toml не читается (%s) — отложен в %s", e, broken)
+                cfg = copy.deepcopy(DEFAULTS)
     return cfg
 
 

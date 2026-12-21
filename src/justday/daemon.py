@@ -242,6 +242,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         self._offline_note = 0.0    # when the user was last told that the cloud is out
         self._fell_back_at = 0.0      # когда ушли с Claude на запасного
         self._probed_at = 0.0         # когда в последний раз спрашивали верхнего
+        self._login_opened = -600.0  # когда последний раз открывали вход в Claude после «вход истёк»
         self._cloud_down_until = 0.0  # the brain just failed: five minutes of going local without the wait
         self._cache_q: list[dict] = []      # songs playing from the stream, waiting to be downloaded
         self._cache_task: asyncio.Task | None = None
@@ -965,6 +966,14 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                     events.emit("turn_failed", error=repr(again))
                     self._cloud_down_until = time.monotonic() + 300
                     reply = await self.offline_turn(text)
+            elif isinstance(e, brain_mod.BrainError) and "authentication_failed" in str(e):
+                # Вход в Claude истёк. «Попробуй ещё раз» тут врёт: 9 дек. он жал кнопку снова и снова и
+                # слышал одно и то же. Говорим, что случилось, и открываем вход — не чаще раза в 10 минут.
+                reply = t("Вход в Claude истёк. Открываю окно входа: войди, и я снова отвечу.")
+                await self.say(reply)
+                if time.monotonic() > self._login_opened + 600:
+                    self._login_opened = time.monotonic()
+                    self._open_terminal("claude_login")
             elif isinstance(e, brain_mod.BrainError) and not fallback.looks_like_limit(str(e)):
                 # Модель ответила, но ошибкой: связь есть, и запирать облако на пять минут незачем.
                 # Сырой текст ошибки вслух не читаем — он для журнала, а не для ушей.

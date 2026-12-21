@@ -12,6 +12,7 @@ EN = {
     "Клод взялся за задачу": "Claude took on the task",
     "Почта недоступна": "Mail unavailable",
     "Ошибка мозга": "Brain error",
+    "Вход в Claude истёк. Открываю окно входа: войди, и я снова отвечу.": "Your Claude sign-in expired. Opening the sign-in window: sign in and I'll answer again.",
     "Голос не узнан": "Voice not recognized",
     "Не получилось открыть календарь.": "Couldn't open the calendar.",
     "Слишком тихо — говорите ближе к микрофону": "Too quiet — speak closer to the microphone",

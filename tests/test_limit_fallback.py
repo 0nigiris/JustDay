@@ -105,3 +105,37 @@ def test_the_limit_moved_the_brain_to_the_next_provider(tmp_path, monkeypatch):
 
     assert asyncio.run(go()) == "ответ от запасного"
     assert asked == ["claude", "openrouter"]
+
+
+def test_истёкший_вход_в_claude_советовал_попробовать_ещё_раз(tmp_path, monkeypatch):
+    """9 дек. вход в Claude истёк, а Джарвис раз за разом говорил «попробуй ещё раз». Теперь он
+    говорит, что вход истёк, и один раз открывает окно входа, а не на каждый вопрос."""
+    monkeypatch.setattr(config, "CONFIG_FILE", tmp_path / "config.toml")
+    d = daemon.Daemon()
+    said: list[str] = []
+    opened: list[str] = []
+
+    async def ask(text, source="voice"):
+        raise brain_mod.BrainError("authentication_failed: Failed to authenticate. API Error: 401")
+
+    async def say(text, *a, **k):
+        said.append(text)
+
+    async def nothing(*a, **k):
+        return None
+
+    monkeypatch.setattr(d.brain, "ask", ask)
+    monkeypatch.setattr(d, "say", say)
+    monkeypatch.setattr(d, "earcon", nothing)
+    monkeypatch.setattr(d, "wait_speech_done", nothing)
+    monkeypatch.setattr(d, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(d, "_open_terminal", opened.append)
+    monkeypatch.setattr(fallback, "next_provider", lambda cfg: None)
+
+    async def go():
+        await d.run_turn("привет", source="cli")
+        await d.run_turn("привет", source="cli")
+
+    asyncio.run(go())
+    assert said and all("Вход в Claude истёк" in s for s in said)
+    assert opened == ["claude_login"]
