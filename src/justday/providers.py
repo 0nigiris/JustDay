@@ -254,7 +254,10 @@ def spawned_by_ai_win(peer: tuple | None, daemon: int) -> bool:
 # `echo x > ~/.bashrc` считался разрешённым `echo` (Р-3). Теперь команда разбирается как её разберёт
 # shell: по кавычкам, на простые команды, без префиксов окружения и обёрток, с путём к программе.
 _RULE = re.compile(r"^Bash\((.+)\)$")
-_SPLIT = {"&&", "||", ";", "|", "&", "|&", ";;", "(", ")"}
+# `{ …; }` — та же группа, что `( … )`: раньше «{» считалось программой, а `x=$(…)` после снятия
+# присваивания оставляло пустую команду, и проверка разрешения падала IndexError — Джарвис молча не мог
+# выполнить ни одной такой команды и даже не спрашивал (три раза за 18–20 дек.).
+_SPLIT = {"&&", "||", ";", "|", "&", "|&", ";;", "(", ")", "{", "}"}
 _REDIRECT = {">", ">>", ">|", "&>", "&>>", "<>"}
 _WRAPPERS = {"env", "command", "exec", "nice", "nohup", "time", "stdbuf", "setsid", "doas", "ionice", "chrt",
              "timeout", "xargs", "unbuffer", "builtin"}
@@ -292,7 +295,7 @@ def _simple_commands(cmd: str) -> tuple[list[list[str]], bool]:
             cur.append(tok)
         i += 1
     out.append(cur)
-    out = [_unwrap(c) for c in out if c]
+    out = [w for w in (_unwrap(c) for c in out if c) if w]
     # `bash -c "rm -rf x"` и `eval "rm -rf x"`: настоящая команда спрятана в одном слове.
     for c in list(out):
         flag = next((i for i, w in enumerate(c) if re.fullmatch(r"-[a-z]*c", w)), None) if c[0] in _SHELLS else None

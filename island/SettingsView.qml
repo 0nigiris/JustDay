@@ -188,19 +188,35 @@ Item {
             property bool exited: false
             property bool outDone: false
             property bool errDone: false
+            property bool settled: false
             running: true
             // Отвечаем, когда есть всё: код выхода и оба потока дочитаны.
             function settle() {
-                if (!(exited && outDone && errDone)) return
+                if (!(exited && outDone && errDone) || settled) return
+                settled = true
+                win.inFlight--
                 if (callback) callback(win.runResult(code, pout.text, perr.text))
                 p.destroy()
             }
             stdout: StdioCollector { id: pout; onStreamFinished: { p.outDone = true; p.settle() } }
             stderr: StdioCollector { id: perr; onStreamFinished: { p.errDone = true; p.settle() } }
             onExited: (c) => { p.code = c; p.exited = true; p.settle() }
+            // Не запустилась (нет программы, кончились дескрипторы) — Quickshell шлёт только running=false, без
+            // exited и без конца потоков: ответ не приходил, объект с каналами не уничтожался. 20 дек. так
+            // набралось 712 зависших запусков за секунду, остров упёрся в «Too many open files» и встал.
+            onRunningChanged: if (!running) failCheck.start()
+            property Timer failCheck: Timer {
+                interval: 500
+                onTriggered: if (!p.exited) { p.code = -1; p.exited = p.outDone = p.errDone = true; p.settle() }
+            }
         }
     }
+    // Сколько команд ещё не ответили. 20 дек. что-то за секунду запустило 712 штук и съело все дескрипторы —
+    // причину не нашли, поэтому предел: лавина упирается в него и пишет в журнал, откуда шла, а остров живёт.
+    property int inFlight: 0
     function run(args, callback, env) {
+        if (inFlight >= 30) { console.warn("settings: слишком много команд сразу, пропускаю", JSON.stringify(args.slice(0, 3))); return }
+        inFlight++
         procComponent.createObject(win, { command: ["justday"].concat(args), callback: callback || null, environment: env || {} })
     }
     property string loadError: ""
