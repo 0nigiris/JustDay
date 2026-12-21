@@ -67,3 +67,26 @@ def test_play_song_without_own_player_opens_youtube(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout: Page())
     assert media.open_in_browser("imagine dragons believer") == "https://www.youtube.com/watch?v=7wtfhZwyrcc"
     assert opened == ["https://www.youtube.com/watch?v=7wtfhZwyrcc"]
+
+
+def test_назад_на_песню_из_потока_перескакивал_на_следующую(monkeypatch):
+    """«Назад» на песню, начатую из потока, на долю секунды включал её и уходил дальше: старая ссылка
+    googlevideo не открывалась, и mpv молча брал следующую. Должна заиграть она же — с диска, раз уже скачана."""
+    import asyncio
+    old = "https://rr6.googlevideo.com/videoplayback?expire=1"
+    sent = []
+    p = media.MusicPlayer(lambda s: None)
+    p._tracks[old] = {"id": "3EkMfLJwXbU", "title": "abstract feelings", "file": old, "streaming": True,
+                      "url": "https://www.youtube.com/watch?v=3EkMfLJwXbU"}
+
+    async def command(*cmd):
+        sent.append(cmd)
+        if cmd == ("get_property", "playlist"):
+            return [{"id": 5, "filename": old}, {"id": 6, "filename": "/музыка/вторая.m4a"}]
+
+    monkeypatch.setattr(p, "command", command)
+    monkeypatch.setattr(media, "_remember_tracks", lambda *a: None)
+    monkeypatch.setattr(media, "cached_track", lambda t: {"id": t["id"], "file": "/музыка/abstract.m4a"})
+    asyncio.run(p._revive(5))
+    assert ("loadfile", "/музыка/abstract.m4a", "insert-at", 0, "") in sent
+    assert ("playlist-remove", 1) in sent and sent[-1] == ("playlist-play-index", 0)

@@ -20,6 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import config, desktop, palette
+from .aio import spawn
 from .desktop import detached
 
 log = logging.getLogger("justday.media")
@@ -669,20 +670,26 @@ def fetch_thumb(entry: dict) -> str:
     return str(path)
 
 
+def audio_url(url: str) -> str:
+    """Прямая ссылка на звук ролика: одна быстрая просьба к yt-dlp, без скачивания."""
+    r = _ytdlp("-f", "bestaudio[ext=m4a]/bestaudio", "--no-playlist", "-g", url, timeout=25)
+    got = (r.stdout or "").strip().splitlines()
+    if r.returncode or not got:
+        raise RuntimeError((r.stderr.strip().splitlines() or ["cannot open the stream"])[-1][:300])
+    return got[0]
+
+
 def stream_track(entry: dict) -> dict:
     """A track mpv can play straight away: one yt-dlp call for the audio URL, no download and no wait.
 
     The link is short-lived (a few hours) — enough to listen now, while _download fills the library."""
     resolve(entry)  # из чужого плейлиста: сначала найти, какое видео это вообще
-    r = _ytdlp("-f", "bestaudio[ext=m4a]/bestaudio", "--no-playlist", "-g", entry["url"], timeout=25)
-    url = (r.stdout or "").strip().splitlines()
-    if r.returncode or not url:
-        raise RuntimeError((r.stderr.strip().splitlines() or ["cannot open the stream"])[-1][:300])
+    url = audio_url(entry["url"])
     title, artist = split_title(entry["title"], entry["channel"])
     thumb = fetch_thumb(entry)
     album_art(thumb, title, artist)
     return {"id": entry["id"], "kind": "music", "title": title, "artist": artist,
-            "duration": int(entry.get("duration") or 0), "file": url[0], "thumb": thumb,
+            "duration": int(entry.get("duration") or 0), "file": url, "thumb": thumb,
             "color": thumb_color(thumb) if thumb else "", "url": entry["url"], "streaming": True}
 
 
@@ -1228,6 +1235,8 @@ class MusicPlayer:
                     fut = self._waiting.pop(msg["request_id"])
                     if not fut.done():
                         fut.set_result(msg)
+                elif msg.get("event") == "end-file" and msg.get("reason") == "error":
+                    spawn(self._revive(msg.get("playlist_entry_id")))
                 elif msg.get("event") == "property-change":
                     self._props[msg["name"]] = msg.get("data")
                     self._changed()
@@ -1262,6 +1271,31 @@ class MusicPlayer:
         except (TimeoutError, RuntimeError, OSError):
             return None
         return msg.get("data") if msg and msg.get("error") == "success" else None
+
+    async def _revive(self, entry_id) -> None:
+        """Песня из потока не открылась — играть её с диска или по свежей ссылке, а не перескакивать.
+
+        Беда 21 дек.: «назад» на песню, начатую из потока, на долю секунды включал её и сразу уходил на
+        следующую. Ссылка googlevideo живёт недолго и второй раз не открывается, а mpv на ошибке молча
+        берёт следующий элемент очереди. К этому времени песня обычно уже скачана в фонотеку."""
+        playlist = await self.command("get_property", "playlist") or []
+        i = next((n for n, f in enumerate(playlist) if f.get("id") == entry_id), -1)
+        t = self._tracks.get(playlist[i]["filename"]) if i >= 0 else None
+        if not t or not t.get("streaming") or not t.get("url") or time.monotonic() - t.get("revived", -60) < 60:
+            return  # не поток или уже чинили только что: второй круг значит, что не поможет и это
+        try:
+            local = await asyncio.to_thread(cached_track, t)
+            new = {**local, "revived": time.monotonic()} if local else \
+                {**t, "file": await asyncio.to_thread(audio_url, t["url"]), "revived": time.monotonic()}
+        except Exception as e:
+            log.warning("песня из потока не открылась и не восстановилась: %s", e)
+            return
+        self._tracks[new["file"]] = new
+        self._order[new["file"]] = self._order.get(playlist[i]["filename"], 1 << 30)
+        await self.command("loadfile", new["file"], "insert-at", i, _title_opt(new))
+        await self.command("playlist-remove", i + 1)
+        await self.command("playlist-play-index", i)
+        _remember_tracks(self.source, self._tracks)
 
     # state
     def state(self) -> dict | None:
