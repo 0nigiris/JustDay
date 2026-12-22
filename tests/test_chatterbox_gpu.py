@@ -139,3 +139,42 @@ def test_silero_говорит_фразу_целиком_а_не_молчит(mo
 
     asyncio.run(asyncio.wait_for(run(), 5))
     assert played == [48000]
+
+
+def test_в_игре_нейроголос_qwen_отнимал_видеокарту(monkeypatch) -> None:
+    """Его просьба 7 окт: «если видеокарта сильно используется — пусть переключается на Silero».
+    Chatterbox это делал, а Qwen — нет: в игре он отнимал видеокарту, и лагали оба."""
+    import asyncio
+
+    import numpy as np
+
+    from justday.daemon import Daemon
+
+    d = Daemon.__new__(Daemon)
+    tried, played = [], []
+
+    async def stream(sentence, gen, engine):
+        tried.append(engine)
+        return True
+
+    async def play(pcm, rate):
+        played.append(len(pcm))
+
+    d.tts = SimpleNamespace(cfg={"engine": "qwen"}, rate=48000, synth=lambda s: np.ones(10, dtype=np.int16))
+    d._speak_stream, d._neural_cold_until, d._speech_gen, d._synth_ahead = stream, 0.0, 0, {}
+    d._gpu_taken = lambda: True
+    d.player = SimpleNamespace(play=play)
+    d.brain = SimpleNamespace(busy=False)
+    d._state = "idle"
+    monkeypatch.setattr(Daemon, "state", property(lambda s: s._state, lambda s, v: setattr(s, "_state", v)))
+
+    async def run():
+        d._speech_q = asyncio.Queue()
+        d._speech_q.put_nowait("Привет.")
+        task = asyncio.create_task(d._speech_worker())
+        while not played:
+            await asyncio.sleep(0.01)
+        task.cancel()
+
+    asyncio.run(asyncio.wait_for(run(), 5))
+    assert tried == [] and played == [10]

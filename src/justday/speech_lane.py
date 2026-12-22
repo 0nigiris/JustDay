@@ -102,7 +102,8 @@ class SpeechMixin:
                 if (engine in ("elevenlabs", "fish") and time.monotonic() >= self._neural_cold_until
                         and await self._speak_stream(sentence, gen, engine)):
                     continue
-                if (engine == "qwen" and time.monotonic() >= self._neural_cold_until
+                # Qwen тоже считает на видеокарте: в игре он отнимал у неё кадры, а сам говорил с паузами.
+                if (engine == "qwen" and time.monotonic() >= self._neural_cold_until and not self._gpu_taken()
                         and await self._speak_stream(sentence, gen, "qwen")):
                     continue
                 if (engine == "chatterbox" and time.monotonic() >= self._neural_cold_until and not self._gpu_taken()
