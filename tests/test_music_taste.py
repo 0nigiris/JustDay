@@ -26,3 +26,15 @@ def test_выключенную_песню_про_куклу_больше_не_�
     assert "Кукла ЛОЛ" not in [r["title"] for r in media.favourites()]
     t = media.taste()
     assert t["artists"][0] == "Sewerslvt" and "Кукла ЛОЛ" in t["skipped"]
+
+
+def test_slowed_и_бас_голосом_не_уходили_мозгу():
+    """Как в grab: «сделай slowed» на ночь, «больше баса» в машине. Без быстрого пути мозг искал бы
+    на ютубе песню «slowed» и ставил чужой трек вместо того, что уже играет."""
+    from justday import media
+    said = {"сделай slowed": "sound_slowed", "замедли песню": "sound_slowed", "больше баса": "sound_bass",
+            "добавь басов": "sound_bass", "ускорь": "sound_fast", "верни обычный звук": "sound_off",
+            "следующая": "next"}
+    for text, act in said.items():
+        assert media.control_word(text) == act, text
+    assert set(media.SOUNDS) == {"off", "slowed", "bass", "fast"}

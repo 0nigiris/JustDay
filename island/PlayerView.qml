@@ -227,6 +227,17 @@ View {
                     JD.media("repeat", next); pl.optimistic({ repeat: next })
                 }
             }
+            // звук как в grab: slowed на ночь (S), бас для машины (B), ускоренный для зала (F) — по кругу
+            ModeButton {
+                icon: "audio-speakers-symbolic"; tint: pl.tint
+                on: !!pl.p.sound && pl.p.sound !== "off"
+                badge: ({ slowed: "S", bass: "B", fast: "F" })[pl.p.sound] || ""
+                Accessible.name: JD.tr("Звук: ") + (pl.p.sound || "off")
+                onClicked: {
+                    const next = ({ off: "slowed", slowed: "bass", bass: "fast", fast: "off" })[pl.p.sound || "off"]
+                    JD.media("sound", next); pl.optimistic({ sound: next })
+                }
+            }
             // повтор отрезка: включил — на ползунке появились ручки A и B, тяни их
             ModeButton {
                 icon: "brackets"; on: pl.loopB > pl.loopA; tint: pl.tint

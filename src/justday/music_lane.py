@@ -443,6 +443,15 @@ class MusicMixin:
             await m.set_shuffle(None if action == "shuffle" and value in (None, "toggle") else
                                 action == "shuffle_on" or value in ("on", "1", "true", True))
             action = "shuffle_on" if m.shuffle else "shuffle_off"
+        elif action == "sound" or action.startswith("sound_"):  # `justday player sound slowed|bass|fast|off`, «сделай slowed»
+            value = action[6:] or value
+            want = {"slow": "slowed", "медленно": "slowed", "speed": "fast", "sped": "fast", "быстро": "fast",
+                    "бас": "bass", "обычно": "off", "normal": "off"}.get(str(value or "off"), str(value or "off"))
+            if want not in media.SOUNDS:
+                return {"ok": False, "error": f"unknown sound {value!r}: slowed | bass | fast | off"}
+            await m.set_sound(want)
+            return {"ok": True, "done": {"off": t("обычный звук"), "slowed": t("slowed"), "bass": t("больше баса"),
+                                         "fast": t("sped up")}[want]}
         else:
             return {"ok": False, "error": f"unknown action {action}"}
         return {"ok": True, "done": {"pause": t("пауза"), "resume": t("воспроизведение"), "toggle": t("пауза"),

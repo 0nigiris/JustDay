@@ -254,6 +254,11 @@ _CONTROLS = [
     (re.compile(r"^(повторяй|повтор|зацикли) (все|всё|плейлист|альбом|очередь|список)|repeat all$"), "repeat_all"),
     (re.compile(r"^((поставь |включи )?(на )?повтор\w*|повторяй|зацикли)( (эту|этот|это|песню|трек))*$|^repeat( this| one)?( song| track)?$"), "repeat_one"),
     (re.compile(r"^(выключи перемешивание|по порядку|не перемешивай|shuffle off)$"), "shuffle_off"),
+    # звук как в grab: «сделай slowed», «добавь басов», «ускорь», «верни обычный звук»
+    (re.compile(r"^(сделай |включи |давай )?(slowed|слоуд|слоуэд|замедли|замедленн\w*|помедленнее)( версию| звук| песню| трек)?$"), "sound_slowed"),
+    (re.compile(r"^(сделай |включи |добавь |давай )?(больше )?(бас\w*|bass)( побольше)?$"), "sound_bass"),
+    (re.compile(r"^(сделай |включи |давай )?(sped up|спид ап|ускорь|ускоренн\w*|побыстрее)( версию| звук| песню| трек)?$"), "sound_fast"),
+    (re.compile(r"^(верни|сделай|включи) (обычный|нормальный) звук$|^(убери|выключи|сними) (эффект\w*|slowed|слоуд|бас\w*)$"), "sound_off"),
     (re.compile(r"^(перемешай|перемешать|включи перемешивание|в случайном порядке|вперемешку|shuffle( on)?)( все| всё| песни| плейлист| очередь)?$"), "shuffle_on"),
 ]
 
@@ -1175,6 +1180,10 @@ def window_command(*args) -> bool:
 
 
 # ───────────── the music player (mpv over JSON IPC) ─────────────
+SOUNDS = {"off": (1.0, ""), "slowed": (0.85, "aecho=0.8:0.6:70|140:0.35|0.2"),
+          "bass": (1.0, "bass=g=9:f=90,alimiter=limit=0.95"), "fast": (1.2, "")}
+
+
 class MusicPlayer:
     """Background mpv. `on_change(state | None)` is called on the event loop whenever the island should update."""
 
@@ -1195,6 +1204,7 @@ class MusicPlayer:
         self._task: asyncio.Task | None = None
         self.loading: dict | None = None  # {"title", "progress"} while a song downloads
         self.shuffle = False
+        self.sound = "off"
         self._order: dict[str, int] = {}
         self._seq = 0
         self.source = ""  # what is playing as a whole: a playlist / album / artist name
@@ -1227,6 +1237,7 @@ class MusicPlayer:
             # Оба запуска — в потоке: до десяти секунд ожидания в цикле событий — это замёрзший демон (Р-33).
             await asyncio.to_thread(subprocess.run, ["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=10)
             SOCK.unlink(missing_ok=True)
+        self.sound = "off"  # новый mpv начинает без slowed/баса, и кнопка не должна врать
         args = ["mpv", "--idle=yes", "--no-video", "--no-terminal", "--audio-display=no",
                 f"--input-ipc-server={PIPE if config.WINDOWS else SOCK}",
                 "--audio-client-name=JustDay", f"--volume={self.volume}", "--volume-max=200", "--gapless-audio=weak",
@@ -1370,7 +1381,8 @@ class MusicPlayer:
                   "thumb": (self._tracks.get(f["filename"]) or {}).get("thumb", ""),
                   "cover": cover_color(self._tracks.get(f["filename"]) or {})}
                  for i, f in enumerate(playlist[max(0, start - 2):start + 40], max(0, start - 2))]
-        return {"repeat": self.repeat, "shuffle": self.shuffle, "source": self.source, "queue": queue,"title": t.get("title") or (self.loading or {}).get("title", ""), "artist": t.get("artist", ""),
+        return {"repeat": self.repeat, "shuffle": self.shuffle, "sound": self.sound,
+                "source": self.source, "queue": queue,"title": t.get("title") or (self.loading or {}).get("title", ""), "artist": t.get("artist", ""),
                 "thumb": t.get("thumb", ""), "file": cur, "url": t.get("url", ""),
                 # what the music is about, when that is known; otherwise the brightest pixel of the cover
                 "color": palette.color(t.get("title", ""), t.get("artist", "")) or cover_color(t),
@@ -1500,6 +1512,18 @@ class MusicPlayer:
                 target = sorted(files, key=lambda f: self._order.get(f, 1 << 30))
             await self._reorder(target)
         self.shuffle = on
+        self._changed(force=True)
+
+    async def set_sound(self, mode: str) -> None:
+        """Как в grab: slowed на ночь (медленнее, ниже и с отзвуком), bass для машины, sped up для зала.
+        Скорость без коррекции высоты — так звучат настоящие slowed/sped up, а не растянутая запись."""
+        speed, chain = SOUNDS[mode]
+        await self.command("set_property", "audio-pitch-correction", speed == 1.0)
+        await self.command("set_property", "speed", speed)
+        await self.command("af", "remove", "@fx")
+        if chain:
+            await self.command("af", "add", f"@fx:lavfi=[{chain}]")
+        self.sound = mode
         self._changed(force=True)
 
     async def seek(self, seconds: float) -> None:
