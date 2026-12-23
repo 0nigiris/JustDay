@@ -746,7 +746,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         self.state = "idle"
         await self.earcon("done")
         pcm = np.concatenate(frames) if frames else np.zeros(0, dtype=np.int16)
-        path = config.DATA_DIR / "voices" / "sample.wav"
+        path = config.SHARED_DATA / "voices" / "sample.wav"
         path.parent.mkdir(parents=True, exist_ok=True)
         with wave.open(str(path), "wb") as w:
             w.setnchannels(1)

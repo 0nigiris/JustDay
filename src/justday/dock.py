@@ -21,7 +21,7 @@ import time
 from . import config, desktop, kde, launcher
 
 PIN_FILE = config.STATE_DIR / "dock.json"
-CATALOG_FILE = config.STATE_DIR / "dock-catalog.json"
+CATALOG_FILE = config.SHARED_STATE / "dock-catalog.json"
 PIN_MAX = 32
 
 # Чем док заполняется в первый запуск. Пустой док — это не «чистый лист», а сломанная полоса: по

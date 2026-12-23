@@ -58,7 +58,7 @@ def voice_request(req: dict, timeout: float = 600) -> dict:
 
 def voice_dir(voice_id: str) -> Path | None:
     """Каталог голоса: сначала свои, потом встроенные."""
-    for root in (config.DATA_DIR / "voices", config.REPO_DIR / "voice" / "voices"):
+    for root in (config.SHARED_DATA / "voices", config.REPO_DIR / "voice" / "voices"):
         d = root / voice_id
         if (d / "ref.wav").exists():
             return d
@@ -81,7 +81,7 @@ def voice_tempo(voice_id: str, tempo: float) -> dict:
     source = voice_dir(voice_id)
     if source is None:
         return {"ok": False, "error": f"нет такого голоса: {voice_id}"}
-    mine = config.DATA_DIR / "voices" / voice_id
+    mine = config.SHARED_DATA / "voices" / voice_id
     original = mine / "ref-original.wav"
     if original.exists():  # копия уже делалась: растягиваем всегда исходник
         source_ref = original
@@ -135,12 +135,12 @@ def eleven_voices() -> dict:
 
 def voices() -> dict:
     """Neural voices are read from disk (the service may be busy speaking); status comes from systemd."""
-    installed = (config.DATA_DIR / "voice" / ".venv" / "bin" / "python").exists()
+    installed = (config.SHARED_DATA / "voice" / ".venv" / "bin" / "python").exists()
     # На Windows systemctl нет: FileNotFoundError ронял settings-data, и окно настроек не открывалось.
     state = "" if config.WINDOWS else subprocess.run(["systemctl", "--user", "is-active", "justday-voice.service"],
                                                      capture_output=True, text=True).stdout.strip()
     items = []
-    for root, builtin in ((config.REPO_DIR / "voice" / "voices", True), (config.DATA_DIR / "voices", False)):
+    for root, builtin in ((config.REPO_DIR / "voice" / "voices", True), (config.SHARED_DATA / "voices", False)):
         for d in sorted(root.iterdir()) if root.is_dir() else []:
             if not (d / "ref.wav").exists():
                 continue
@@ -683,7 +683,7 @@ def models() -> dict:
 
 
 def local_models() -> list[str]:
-    ollama = config.DATA_DIR / "ollama" / "bin" / "ollama"
+    ollama = config.SHARED_DATA / "ollama" / "bin" / "ollama"
     if not ollama.exists():
         return []
     p = subprocess.run([str(ollama), "list"], capture_output=True, text=True, env={"OLLAMA_HOST": "127.0.0.1:11434"})

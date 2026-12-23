@@ -400,6 +400,59 @@ def memory_dir():
 
 
 # ---------------- entry ----------------
+def _profile(action: str, name: str, yes: bool) -> int:
+    """Профили людей. Переключение перезапускает демон и островок: микрофон и сокет у них одни на всех,
+    поэтому сразу работает только один профиль."""
+    base = config.SHARED_CONFIG.parent / "justday-profiles"
+    names = sorted(d.name for d in base.iterdir() if d.is_dir()) if base.is_dir() else []
+    want = config.profile_name(name)
+    shown = want or config.MAIN_PROFILE
+    if action == "list":
+        for n in ["", *names]:
+            print(("* " if n == config.PROFILE else "  ") + (n or config.MAIN_PROFILE))
+        return 0
+    if not name:
+        print("нужно имя профиля")
+        return 2
+    if action == "new":
+        for d in config.profile_dirs(want):
+            d.mkdir(parents=True, exist_ok=True)
+        print(f"профиль «{shown}» есть; включить: justday profile use {shown}")
+        return 0
+    if action == "use":
+        if want and want not in names:
+            print(f"профиля «{shown}» нет; создать: justday profile new {shown}")
+            return 1
+        config.PROFILE_FILE.write_text(want + "\n")
+        if not config.WINDOWS:
+            subprocess.run(["systemctl", "--user", "restart", "justday", "justday-ui"], timeout=60)
+            print(f"включён профиль «{shown}»")
+        else:
+            print(f"профиль «{shown}» включится при следующем запуске JustDay")
+        return 0
+    # delete
+    if not want:
+        print("основной профиль не удаляется")
+        return 1
+    if want == config.PROFILE:
+        print("это включённый профиль; сначала: justday profile use основной")
+        return 1
+    if want not in names:
+        print(f"профиля «{shown}» нет")
+        return 1
+    dirs = [d for d in config.profile_dirs(want) if d.exists()]
+    if not yes:
+        print(f"удалится профиль «{shown}»: его настройки, память, вкус и плейлисты. Папки уйдут в корзину:")
+        print("\n".join(f"  {d}" for d in dirs))
+        print(f"подтвердить: justday profile delete {shown} --yes")
+        return 1
+    from .manage import trash
+
+    bad = [str(d) for d in dirs if not trash(str(d))["ok"]]
+    print(f"профиль «{shown}» в корзине" if not bad else "не ушло в корзину: " + ", ".join(bad))
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="justday", description="JustDay personal desktop agent")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -588,6 +641,11 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("words", nargs="*")
     sp.add_argument("--list", action="store_true")
     sp.add_argument("--remove", action="store_true")
+    sp = sub.add_parser("profile", help="people on this computer: list | new NAME | use NAME | delete NAME --yes "
+                                        "(each has own settings, memory, taste, playlists; programs and models are shared)")
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "new", "use", "delete"])
+    sp.add_argument("name", nargs="?", default="")
+    sp.add_argument("--yes", action="store_true", help="delete: really (the folders go to the trash)")
     sub.add_parser("taste", help="what he likes: favourite artists and songs, what he skips — read before picking music")
     sp = sub.add_parser("history", help="what played lately: «включи то, что я слушал»")
     sp.add_argument("-n", type=int, default=10)
@@ -1147,6 +1205,8 @@ def main(argv: list[str] | None = None) -> None:
         for i, r in enumerate(media.library()[: a.n], 1):
             when = time.strftime("%d.%m %H:%M", time.localtime(r.get("played", 0)))
             print(f"{i}. {when} — {r.get('artist') + ' — ' if r.get('artist') else ''}{r['title']}")
+    elif a.cmd == "profile":
+        sys.exit(_profile(a.action, a.name, a.yes))
     elif a.cmd == "taste":
         from . import media
 

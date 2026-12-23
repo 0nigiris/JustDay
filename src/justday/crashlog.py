@@ -13,7 +13,7 @@ from pathlib import Path
 from . import config
 
 KEEP = 20
-DIR = config.STATE_DIR / "crashes"
+DIR = config.SHARED_STATE / "crashes"
 
 
 def _run(cmd: list[str], timeout: int = 15) -> str:

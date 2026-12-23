@@ -41,6 +41,8 @@ RestartApplications=no
 [CustomMessages]
 ru.Installing=JustDay ставится…
 en.Installing=Installing JustDay…
+ru.AskProfiles=Удалить и профили? Это настройки, память Джарвиса, вкус и плейлисты каждого человека.%n%nЕсли оставить, новая установка их подхватит.
+en.AskProfiles=Delete the profiles too? They hold each person's settings, Jarvis's memory, taste and playlists.%n%nIf kept, a new install picks them up.
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -164,3 +166,24 @@ begin
     Fill.Width := Track.Width * CurProgress div MaxProgress;
 end;
 
+
+// Профили — это люди (config.profile_dirs): их не вернуть, а программу можно поставить заново за минуту.
+// Поэтому по умолчанию они остаются, а удаляются только по прямому «Да». Скачанное для всех (tools,
+// models) уходит вместе с программой: без неё оно никому не нужно и скачается снова.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep <> usPostUninstall then
+    Exit;
+  DelTree(ExpandConstant('{localappdata}\JustDay\tools'), True, True, True);
+  DelTree(ExpandConstant('{localappdata}\JustDay\models'), True, True, True);
+  if UninstallSilent then
+    Exit;
+  if MsgBox(CustomMessage('AskProfiles'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+  begin
+    DelTree(ExpandConstant('{userappdata}\JustDay'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\JustDay-profiles'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\JustDay'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\JustDay-profiles'), True, True, True);
+    DeleteFile(ExpandConstant('{userappdata}\justday-profile'));
+  end;
+end;

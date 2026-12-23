@@ -23,7 +23,7 @@ from . import config
 # компьютером бывает не один хозяин. Активный — voiceprint.profile в настройках, иначе первый по имени.
 DIR = config.DATA_DIR / "voiceprint"
 DEFAULT = "основной"
-MODEL = config.DATA_DIR / "models" / "campplus_sv.onnx"
+MODEL = config.MODELS_DIR / "campplus_sv.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
              "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx")
 RATE = 16000

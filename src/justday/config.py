@@ -26,13 +26,47 @@ else:
     DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "justday"
     STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "justday"
     RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+# Профили: несколько человек под одним пользователем системы, у каждого свои настройки, память, вкус и
+# плейлисты. Основной профиль — это прежние папки, поэтому его данные никуда не переезжают; остальные
+# лежат рядом, в justday-profiles/ИМЯ. Программа, модели и голоса — общие (SHARED_*): качать их на
+# каждого человека заново незачем. Какой профиль включён, записано в файле вне всех этих папок —
+# так его переживает и удаление программы.
+SHARED_CONFIG, SHARED_DATA, SHARED_STATE = CONFIG_DIR, DATA_DIR, STATE_DIR
+PROFILE_FILE = CONFIG_DIR.parent / "justday-profile"
+MAIN_PROFILE = "основной"
+
+
+def profile_name(name: str) -> str:
+    """Имя, годное в имя папки; «основной», «main» и пустое — основной профиль ("")."""
+    name = re.sub(r"[^\w-]", "", (name or "").strip())
+    return "" if name.lower() in ("", "main", MAIN_PROFILE) else name
+
+
+def profile_dirs(name: str) -> tuple[Path, Path, Path]:
+    """(config, data, state) профиля."""
+    if not profile_name(name):
+        return SHARED_CONFIG, SHARED_DATA, SHARED_STATE
+    return tuple(d.parent / f"{d.name}-profiles" / profile_name(name) for d in (SHARED_CONFIG, SHARED_DATA, SHARED_STATE))
+
+
+def _active_profile() -> str:
+    if "JUSTDAY_PROFILE" in os.environ:
+        return profile_name(os.environ["JUSTDAY_PROFILE"])
+    try:
+        return profile_name(PROFILE_FILE.read_text())
+    except OSError:
+        return ""
+
+
+PROFILE = _active_profile()
+CONFIG_DIR, DATA_DIR, STATE_DIR = profile_dirs(PROFILE)
 SOCKET_PATH = RUNTIME_DIR / "justday.sock"
 # На Windows у asyncio нет unix-сокета: демон слушает TCP только на 127.0.0.1 (docs/WINDOWS.md), а чтобы
 # им не командовал любой процесс машины, первой строкой клиент шлёт токен из файла в профиле человека.
 CONTROL_PORT = int(os.environ.get("JUSTDAY_PORT", "47615"))
 TOKEN_FILE = CONFIG_DIR / "control.token"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
-MODELS_DIR = DATA_DIR / "models"  # wake word, voice activity, Silero TTS: downloaded once, kept across reinstalls
+MODELS_DIR = SHARED_DATA / "models"  # wake word, voice activity, Silero TTS: downloaded once, kept across reinstalls
 EVENTS_FILE = STATE_DIR / "events.jsonl"
 STATE_FILE = STATE_DIR / "state.json"
 # The repository this package was installed from (editable install) — holds persona + plugin.
@@ -43,7 +77,7 @@ if getattr(sys, "frozen", False):  # JustDay.exe: island/, data/, plugin/ леж
 SECRETS_FILE = CONFIG_DIR / "secrets.env"
 # Windows: mpv, yt-dlp и ffmpeg, скачанные частью «music» (winparts). В PATH — чтобы shutil.which и сам mpv
 # (он зовёт yt-dlp для ссылок YouTube) находили их так же, как на Linux.
-TOOLS_DIR = DATA_DIR / "tools"
+TOOLS_DIR = SHARED_DATA / "tools"
 if WINDOWS:
     # ~/.local/bin: туда ставит claude.exe родной установщик Claude Code, а в PATH себя не вписывает.
     os.environ["PATH"] = os.pathsep.join([str(TOOLS_DIR), os.environ.get("PATH", ""), str(HOME / ".local/bin")])

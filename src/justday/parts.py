@@ -86,7 +86,7 @@ def have(name: str) -> bool:
         from . import studio
         return studio.settings()["comfy"] is not None
     if name == "local_llm":
-        return bool(shutil.which("ollama")) or (config.DATA_DIR / "ollama/bin/ollama").exists()
+        return bool(shutil.which("ollama")) or (config.SHARED_DATA / "ollama/bin/ollama").exists()
     try:
         return importlib.util.find_spec(part.module) is not None
     except (ImportError, ValueError):
@@ -156,10 +156,10 @@ def leftovers(cfg: dict) -> list[Leftover]:
     hub = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface") / "hub"
     found = []
     if engine != "chatterbox":
-        found.append(Leftover("голос Chatterbox", (config.DATA_DIR / "chatterbox", *hub.glob("models--ResembleAI--chatterbox*")),
+        found.append(Leftover("голос Chatterbox", (config.SHARED_DATA / "chatterbox", *hub.glob("models--ResembleAI--chatterbox*")),
                               "scripts/setup-chatterbox.sh", "justday-chatterbox"))
     if engine != "qwen":
-        found.append(Leftover("голос Qwen", (config.DATA_DIR / "voice/.venv", *hub.glob("models--Qwen--Qwen3-TTS*")),
+        found.append(Leftover("голос Qwen", (config.SHARED_DATA / "voice/.venv", *hub.glob("models--Qwen--Qwen3-TTS*")),
                               "scripts/setup-voice.sh"))
     found = [Leftover(x.what, tuple(p for p in x.paths if p.is_dir()), x.back, x.unit) for x in found]
     return [x for x in found if x.paths]

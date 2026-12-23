@@ -12,11 +12,14 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
 
 echo "Будет удалено у пользователя $USER:"
-echo "  программа, настройки, журналы, кэш, службы, сочетания клавиш и ярлыки JustDay,"
-echo "  память Джарвиса. Уведомления и OSD Plasma вернутся как были до установки."
+echo "  программа, модели, кэш, службы, сочетания клавиш и ярлыки JustDay."
+echo "  Уведомления и OSD Plasma вернутся как были до установки."
 # Из `curl … | bash` стандартный ввод занят самим скриптом: спрашиваем через терминал.
 read -rp "Напиши «да», чтобы удалить: " ok </dev/tty
 [[ "$ok" == "да" || "$ok" == "yes" ]] || { echo "Ничего не удалено."; exit 1; }
+# Профили — это люди: настройки, память Джарвиса, вкус, плейлисты каждого. Программу можно поставить
+# заново за минуту, а их не вернуть, поэтому по умолчанию они остаются и подхватятся новой установкой.
+read -rp "Профили (настройки, память, вкус и плейлисты каждого человека) тоже удалить? [y/N] " profs </dev/tty
 read -rp "Ключи из связки (вход в модели, школа, голос) тоже удалить? [y/N] " keys </dev/tty
 
 # Службы: сначала остановить, иначе демон допишет конфиг уже после удаления.
@@ -45,9 +48,18 @@ if [[ -n "$kw" ]]; then
 fi
 rm -f "$DATA"/applications/net.local.justday*.desktop "$HOME/.local/bin/justday"
 
-rm -rf "$DATA/justday" "$CONF/justday" "$STATE/justday" "$CACHE/justday" "$CACHE/justday-pyside"
-# Claude Code хранит память мозга по пути его папки; без этого «чистая» установка помнит старое.
-rm -rf "$HOME"/.claude/projects/*-local-share-justday-* "$HOME"/.claude/projects/*-local-state-justday
+rm -rf "$CACHE/justday" "$CACHE/justday-pyside"
+if [[ "$profs" == [yYдД]* ]]; then
+  rm -rf "$DATA/justday" "$CONF/justday" "$STATE/justday" \
+         "$DATA/justday-profiles" "$CONF/justday-profiles" "$STATE/justday-profiles" "$CONF/justday-profile"
+  # Claude Code хранит память мозга по пути его папки; без этого «чистая» установка помнит старое.
+  rm -rf "$HOME"/.claude/projects/*-local-share-justday* "$HOME"/.claude/projects/*-local-state-justday*
+  echo "Профили удалены."
+else
+  # Только сама программа и то, что общее для всех и скачивается заново.
+  for d in app models tools ollama chatterbox voice studio; do rm -rf "${DATA:?}/justday/$d"; done
+  echo "Профили остались: $CONF/justday, $DATA/justday, $STATE/justday и …-profiles рядом."
+fi
 
 if [[ "$keys" == [yYдД]* ]]; then
   for s in justday justday-school; do

@@ -22,7 +22,7 @@ YTDLP = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
 # Сборки со страницы mpv.io; там же ffmpeg на 26 МБ вместо 200 МБ полной сборки.
 MPV_RELEASES = "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest"
 COMFY_RELEASES = "https://api.github.com/repos/Comfy-Org/ComfyUI/releases/latest"
-STUDIO = config.DATA_DIR / "studio"
+STUDIO = config.SHARED_DATA / "studio"
 MODELS = (("checkpoints", "flux1-schnell-fp8.safetensors",
            "https://huggingface.co/Comfy-Org/flux1-schnell/resolve/main/flux1-schnell-fp8.safetensors"),
           ("upscale_models", "4x-UltraSharp.pth", "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth"))

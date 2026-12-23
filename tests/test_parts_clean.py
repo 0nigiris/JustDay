@@ -10,6 +10,7 @@ from justday import parts
 @pytest.fixture
 def disk(tmp_path, monkeypatch):
     monkeypatch.setattr(parts.config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(parts.config, "SHARED_DATA", tmp_path / "data")
     monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
     monkeypatch.setattr(parts.Path, "home", lambda: tmp_path)
     monkeypatch.setattr(parts.subprocess, "run", lambda *a, **k: None)
