@@ -37,6 +37,9 @@ artists of the same genre and energy. Never a generic query like "популяр
 on 21 Dec that played a song about LOL dolls and he was furious. No hint at all → `justday play` of his own
 library is better than any guess. A mood → his artists that fit it (`justday play "Sewerslvt" count=8`), not
 a YouTube mood mix.
+His own playlists: `justday player playlists` lists them, `justday player playlist NAME` plays one,
+`justday player playlist_add NAME` puts the current song in it. «Включи плейлист X» means HIS X if it exists.
+Sound: `justday player sound slowed|bass|fast|off` («сделай slowed на ночь», «бас для машины»).
 System volume ("громче", "тише") is `wpctl`, not the player.
 "Потом", "следующим": don't break what is playing, use `next=1` or `add=1`, not a bare `play`.
 "Похожее": keep the source track's energy and manner (calm after calm). Unsure: check `justday history`.

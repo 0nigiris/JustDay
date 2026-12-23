@@ -821,6 +821,72 @@ def library(kind: str = "music") -> list[dict]:
     return sorted(out, key=lambda r: -r.get("played", 0))
 
 
+PLAYLISTS = config.STATE_DIR / "playlists.json"
+
+
+def playlists() -> dict[str, list[str]]:
+    """Его плейлисты: имя → файлы по порядку. Файлы, а не ключи индекса: так песня из чужого
+    плейлиста, скачанная позже под другим ключом, всё равно узнаётся."""
+    try:
+        return json.loads(PLAYLISTS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _own(name: str, lists: dict) -> str:
+    """Имя как оно записано: «ночь», «Ночь» и «НОЧЬ» — один плейлист."""
+    key = name.strip().lower().replace("ё", "е")
+    return next((n for n in lists if n.lower().replace("ё", "е") == key), name.strip())
+
+
+def playlist_add(name: str, file: str) -> tuple[str, int]:
+    """(имя, сколько стало песен). Повторно та же песня не добавляется."""
+    lists = playlists()
+    name = _own(name, lists)
+    songs = lists.setdefault(name, [])
+    if file not in songs:
+        songs.append(file)
+    PLAYLISTS.parent.mkdir(parents=True, exist_ok=True)
+    PLAYLISTS.write_text(json.dumps(lists, ensure_ascii=False, indent=1))
+    return name, len(songs)
+
+
+def playlist_remove(name: str, file: str) -> bool:
+    lists = playlists()
+    songs = lists.get(_own(name, lists), [])
+    if file not in songs:
+        return False
+    songs.remove(file)
+    PLAYLISTS.write_text(json.dumps(lists, ensure_ascii=False, indent=1))
+    return True
+
+
+def playlist_tracks(name: str) -> tuple[str, list[dict]]:
+    """(имя, песни по порядку). Удалённые с диска пропускаются молча."""
+    lists = playlists()
+    name = _own(name, lists)
+    by_file = {r["file"]: r for r in library()}
+    return name, [by_file[f] for f in lists.get(name, []) if f in by_file]
+
+
+_PL_ADD = re.compile(r"^(?:добавь|закинь|кинь|сохрани|занеси)(?: это| эту| этот| ее| его)?(?: песню| трек)? в(?: мой)? плейлист (.+)$")
+_PL_DEL = re.compile(r"^(?:убери|удали|выкинь)(?: это| эту| этот| ее| его)?(?: песню| трек)? из(?: моего)? плейлиста (.+)$")
+_PL_PLAY = re.compile(r"^(?:включи|поставь|запусти|играй)(?: мой)? плейлист (.+)$")
+
+
+def playlist_word(text: str) -> tuple[str, str] | None:
+    """«добавь в плейлист Ночь» → ("playlist_add", "ночь"); «включи плейлист ночь» — только если такой
+    плейлист у него есть: иначе это просьба найти чужой плейлист на ютубе, и её решает обычный путь."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", _NAME.sub("", text.lower().replace("ё", "е")))).strip()
+    t = re.sub(r"^(?:пожалуйста|давай|ну) ", "", t)
+    for rx, act in ((_PL_ADD, "playlist_add"), (_PL_DEL, "playlist_remove")):
+        if m := rx.match(t):
+            return act, m[1]
+    if (m := _PL_PLAY.match(t)) and playlist_tracks(m[1])[1]:
+        return "playlist", m[1]
+    return None
+
+
 def _abc(name: str) -> tuple[bool, str]:
     """Ключ сортировки: названия со знака или цифры («(Remix)», «2 Phut Hon») уходят в конец, как в Apple Music,
     а не лежат первыми, заслоняя алфавит."""

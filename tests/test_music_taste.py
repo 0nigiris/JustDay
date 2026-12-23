@@ -60,3 +60,21 @@ def test_текст_в_такт_приходил_и_без_сети_во_вто�
     monkeypatch.setattr(media, "_get", offline)
     assert media.lyrics("Machine Girl", "Ghost") == []
     assert len(list((tmp_path / "lyrics").glob("*.json"))) == 1  # только Creep, пустота не записана
+
+
+def test_свой_плейлист_не_путался_с_чужим_на_ютубе(tmp_path, monkeypatch):
+    """«Включи плейлист Ночь» — его собственный, если такой есть; иначе это просьба найти плейлист на
+    ютубе, и быстрый путь не должен её перехватывать. «ночь» и «Ночь» — один плейлист."""
+    from justday import media
+    monkeypatch.setattr(media, "PLAYLISTS", tmp_path / "playlists.json")
+    song = tmp_path / "a.opus"
+    song.write_bytes(b"x")
+    monkeypatch.setattr(media, "library", lambda kind="music": [{"file": str(song), "title": "A"}])
+    assert media.playlist_word("Джарвис, добавь эту песню в плейлист Ночь") == ("playlist_add", "ночь")
+    assert media.playlist_word("включи плейлист ночь") is None  # ещё нет такого — это ютуб
+    assert media.playlist_add("Ночь", str(song)) == ("Ночь", 1)
+    assert media.playlist_add("ночь", str(song)) == ("Ночь", 1)  # та же песня второй раз не ложится
+    assert media.playlist_word("включи плейлист ночь") == ("playlist", "ночь")
+    assert media.playlist_tracks("НОЧЬ") == ("Ночь", [{"file": str(song), "title": "A"}])
+    assert media.playlist_word("убери из плейлиста ночь") == ("playlist_remove", "ночь")
+    assert media.playlist_remove("ночь", str(song)) and media.playlist_tracks("Ночь")[1] == []

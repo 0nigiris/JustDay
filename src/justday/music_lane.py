@@ -77,6 +77,13 @@ class MusicMixin:
                 return True
             self.publish(kind="error", detail=t("Нечего вернуть"))
             return True
+        if pw := media.playlist_word(text):
+            r = await self.media_control(*pw)
+            if r.get("ok"):
+                events.emit("fast", text=text, desc=r.get("done", pw[0]))
+                self.brain.note(f"[Уже выполнено мгновенно, без тебя: «{text}» → {r.get('done', pw[0])}. Не повторяй.]")
+                await self.earcon("done")
+                return True
         act = media.control_word(text)
         if act and (self.music.active or self.island_video):
             r = await self.media_control(act)
@@ -120,9 +127,13 @@ class MusicMixin:
         spawn(go())
         return True
 
-    async def play_library(self, query: str = "", shuffle: bool = False, count: int = 1) -> dict:
-        """Play what is already downloaded. No network, no tokens, no waiting — the file is on disk."""
-        tracks = media.find_local(query, limit=max(1, count)) if query else media.favourites()
+    async def play_library(self, query: str = "", shuffle: bool = False, count: int = 1, own: str = "") -> dict:
+        """Play what is already downloaded. No network, no tokens, no waiting — the file is on disk.
+        own — его плейлист по имени."""
+        if own:
+            own, tracks = media.playlist_tracks(own)
+        else:
+            tracks = media.find_local(query, limit=max(1, count)) if query else media.favourites()
         if not tracks:
             return {"ok": False, "error": "nothing is downloaded yet"}
         if shuffle:
@@ -132,7 +143,7 @@ class MusicMixin:
         await self.music.ensure()
         self._music_started = time.monotonic()
         await self.music.load(tracks, "replace")
-        self.music.source = "" if query else t("моя фонотека")
+        self.music.source = own or ("" if query else t("моя фонотека"))
         self.music.remember()
         await self.music.set_repeat("off")
         self.music.shuffle = shuffle
@@ -382,6 +393,20 @@ class MusicMixin:
                     "window": await asyncio.to_thread(media.window_state)}  # сокет mpv, до секунды (Р-33)
         if action == "library":  # кнопка «Моя музыка» на телефоне: файлы уже на диске, модель тут не нужна
             return await self.play_library(shuffle=True)
+        if action == "playlists":
+            return {"ok": True, "playlists": {k: len(v) for k, v in media.playlists().items()}}
+        if action == "playlist":  # `justday player playlist Ночь`
+            r = await self.play_library(own=str(value or ""))
+            return r if r.get("ok") else {"ok": False, "error": f"плейлист «{value}» пуст или его нет"}
+        if action in ("playlist_add", "playlist_remove"):  # текущая песня в его плейлист / из него
+            st = m.state() or {}
+            if not st.get("file") or not value:
+                return {"ok": False, "error": "nothing is playing" if value else "нужно имя плейлиста"}
+            if action == "playlist_add":
+                name, n = media.playlist_add(str(value), st["file"])
+                return {"ok": True, "done": t("в плейлисте «{name}»: {n}", name=name, n=n)}
+            ok = media.playlist_remove(str(value), st["file"])
+            return {"ok": ok, "done": t("убрал из плейлиста")} if ok else {"ok": False, "error": "этой песни там нет"}
         if action == "volume":  # works with nothing playing too: it is the level the next song starts at
             v = max(0, min(130, int(value if value is not None else m.volume)))
             await m.set_volume(v)
