@@ -94,9 +94,14 @@ _V_SURE = r"поставь|поставьте|играй|сыграй|проиг
 _V_BARE = r"включи|включай|врубай|врубани|вруби|врубите|запусти|запускай|давай|запили|играй|погнали|поехали"
 _NOUN = (r"(?:музык\w*|музон\w*|музл\w*|музычк\w*|песн\w*|песен\w*|трек\w*|плейлист\w*|фонотек\w*|"
          r"что нибудь|че нибудь|чё нибудь|что то|music|songs?|tracks?|playlist|something|anything)")
-_ADJ = r"(?:мою |мои |свою |свои |нашу |любимую |любимое |какую нибудь |какое нибудь |любую |просто |немного |чуть чуть |хорошую |норм )"
+_ADJ = r"(?:мою |мои |свою |свои |нашу |любимую |любимое |какую нибудь |какое нибудь |любую |просто |немного |чуть чуть |хорошую |норм |нормальную |нормальной )"
 # «включи музыку, любую», «включи что-нибудь послушать», «музыку включи» — просьба без выбора.
-_ANY_TAIL = r"(?:любую|любое|любой|какую нибудь|какое нибудь|что угодно|на выбор|на твой вкус|послушать)"
+# Беда 21 дек.: «просто включи любую музыку», «что угодно, вообще похрен», «то, что мне нравится» уходили мозгу,
+# и он ставил «хиты 2026». Все они значат одно: его музыку.
+_PFIG = r"(?: вообще)?(?: похрен| пофиг| все равно)?(?: какую| какое| что)?"
+_ANY_TAIL = (r"(?:любую|любое|любой|какую нибудь|какое нибудь|что угодно|на выбор|на твой вкус|послушать|"
+             r"нормальн\w*|что нибудь нормальное|(?:то )?что (?:я )?(?:люблю|нравится)|под настроение|"
+             r"(?:вообще )?(?:похрен|пофиг|все равно)(?: какую| какое| что)?)" + _PFIG)
 _FILLER = re.compile(r"\b(пожалуйста|плиз|пж|ка|ну|мне|нам|щас|сейчас|быстро|быстренько|тогда|уже|тут|please)\b")
 _NOT_MUSIC = re.compile(
     r"\b(свет\w*|ламп\w*|люстр\w*|подсветк\w*|телевизор\w*|телик\w*|тв|будильник\w*|таймер\w*|секундомер\w*|"
@@ -168,7 +173,13 @@ def live_music(text: str) -> tuple[str, str] | None:
     raw = _NAME.sub("", text.strip()).strip().rstrip(".!?…")
     # «Теперь запускай Absolute Zero» — продолжение разговора; с «теперь» впереди фраза не
     # узнавалась и уходила к мозгу на три секунды. Снимаем только в начале: в названии оно нужно.
-    t = re.sub(r"^(?:а |и )?(?:теперь|потом|затем|следом) (?=\S+ )", "", _say(text))
+    t = re.sub(r"^(?:а |и )?(?:теперь|потом|затем|следом|просто|блин|короче|да) (?=\S+ )", "", _say(text))
+    # «Бля, ну не буквально. Просто включи любую музыку» — просьба в последней фразе, перед ней досада.
+    last = re.split(r"[.!?]+\s*", text.strip().rstrip(".!?…"))[-1]
+    if last != text.strip().rstrip(".!?…") and len(last.split()) >= 2:
+        got = live_music(last)
+        if got and got[0] == "library":
+            return got
     if not t or len(t) > 120 or _NOT_MUSIC.search(t) or _ASKING.match(t):
         return None
     if re.fullmatch(_V_BARE, t) or re.fullmatch(rf"(?:{_V_ANY}) {_ANY_TAIL}", t):
@@ -594,19 +605,64 @@ def _download(entry: dict, kind: str, progress: Callable[[float], None] | None =
     return track
 
 
+def _index_key(idx: dict, track: dict) -> str | None:
+    return next((k for k, r in idx.items() if (track.get("id") and k == f"{track.get('kind') or 'music'}:{track['id']}")
+                 or (track.get("file") and r.get("file") == track["file"])), None)
+
+
 def mark_played(track: dict) -> bool:
     """«Играло» — когда трек действительно заиграл, а не когда скачался.
 
     Беда 14 дек.: радио-микс скачал фоном 50 песен за две минуты, и история («включи то, что я слушал»)
-    показала их все как прослушанные в 19:09–19:11. False — записи ещё нет (поток, загрузка не кончилась)."""
+    показала их все как прослушанные в 19:09–19:11. False — записи ещё нет (поток, загрузка не кончилась).
+    Счётчик plays — половина вкуса (вторая — skips): без него «включи что угодно» не знало, что он любит."""
     idx = _load_index()
-    key = next((k for k, r in idx.items() if (track.get("id") and k == f"{track.get('kind') or 'music'}:{track['id']}")
-                or (track.get("file") and r.get("file") == track["file"])), None)
+    key = _index_key(idx, track)
     if not key:
         return False
     idx[key]["played"] = time.time()
+    idx[key]["plays"] = idx[key].get("plays", 0) + 1
     _save_index(idx)
     return True
+
+
+def mark_skipped(track: dict) -> None:
+    """Пропустил в первые полминуты — не понравилось. Беда 21 дек.: «включи любую музыку» поставило
+    «хиты 2026» про кукол LOL, потому что плеер не знал ни одной песни, которую он выключил."""
+    idx = _load_index()
+    key = _index_key(idx, track)
+    if key:
+        idx[key]["skips"] = idx[key].get("skips", 0) + 1
+        _save_index(idx)
+
+
+def _liking(rec: dict) -> float:
+    """Насколько нравится: доигранные плюс, быстрые пропуски вдвое минус. Старые записи без plays — одна игра."""
+    plays = rec.get("plays", 1 if rec.get("played") else 0)
+    return plays - 2 * rec.get("skips", 0)
+
+
+def taste(n: int = 12) -> dict:
+    """Его вкус по фонотеке: любимые исполнители и песни, и кого он выключает. Для «включи что угодно»."""
+    from collections import Counter
+
+    recs = library()
+    liked = sorted((r for r in recs if _liking(r) > 0), key=lambda r: (-_liking(r), -r.get("played", 0)))
+    artists = Counter()
+    for r in liked:
+        artists[r.get("artist") or r.get("channel") or "?"] += _liking(r)
+    disliked = [f"{r.get('artist', '')} — {r['title']}".strip(" —") for r in recs if _liking(r) < 0]
+    return {"artists": [a for a, _ in artists.most_common(n)],
+            "songs": [f"{r.get('artist', '')} — {r['title']}".strip(" —") for r in liked[:n]],
+            "skipped": disliked[:n], "liked_count": len(liked)}
+
+
+def favourites() -> list[dict]:
+    """То, что ему нравится, — для «включи что угодно / мою музыку». Пропущенные не попадают вовсе;
+    если вкуса ещё нет (новая установка), вся фонотека."""
+    recs = library()
+    liked = [r for r in recs if _liking(r) > 0]
+    return liked if len(liked) >= 5 else [r for r in recs if _liking(r) >= 0]
 
 
 def cached_track(entry: dict, kind: str = "music") -> dict | None:
@@ -1397,6 +1453,9 @@ class MusicPlayer:
         await self.command("set_property", "pause", False)
 
     async def next(self) -> None:
+        s = self.state()
+        if s and s["file"] and s["duration"] > 60 and s["pos"] < 30:  # выключил в первые полминуты — «не нравится»
+            mark_skipped(self._tracks.get(s["file"]) or track_for(s["file"]))
         await self.command("playlist-next", "force")
 
     async def prev(self) -> None:

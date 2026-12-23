@@ -122,7 +122,7 @@ class MusicMixin:
 
     async def play_library(self, query: str = "", shuffle: bool = False, count: int = 1) -> dict:
         """Play what is already downloaded. No network, no tokens, no waiting — the file is on disk."""
-        tracks = media.find_local(query, limit=max(1, count)) if query else media.library()
+        tracks = media.find_local(query, limit=max(1, count)) if query else media.favourites()
         if not tracks:
             return {"ok": False, "error": "nothing is downloaded yet"}
         if shuffle:

@@ -31,7 +31,12 @@ error ("не нашёл …") or when the user asked a question. Never read file
 
 Songs are saved to ~/Music/JustDay/YouTube and play from disk next time (offline too).
 Artist without a song («включи Linkin Park») → their top songs: `count=15`. An album («альбом Meteora») → `playlist=1`.
-"включи что-нибудь" without a hint: pick by the time of day and what the user usually likes (memory), count=10, and name the choice in 3–5 words.
+**His taste comes first.** "Что угодно", "любую", "что мне нравится", "что-нибудь нормальное", "под настроение",
+"для учёбы / в дорогу / на тренировку": run `justday taste` FIRST and choose only inside it: his artists, or
+artists of the same genre and energy. Never a generic query like "популярная музыка", "хиты 2026", "top songs":
+on 21 Dec that played a song about LOL dolls and he was furious. No hint at all → `justday play` of his own
+library is better than any guess. A mood → his artists that fit it (`justday play "Sewerslvt" count=8`), not
+a YouTube mood mix.
 System volume ("громче", "тише") is `wpctl`, not the player.
 "Потом", "следующим": don't break what is playing, use `next=1` or `add=1`, not a bare `play`.
 "Похожее": keep the source track's energy and manner (calm after calm). Unsure: check `justday history`.
