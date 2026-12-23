@@ -15,6 +15,16 @@ View {
     property int volumeWas: 0      // where the mute button came from
     Timer { interval: 250; repeat: true; running: pl.visible && !pl.p.paused; onTriggered: pl.now = Date.now() }
     readonly property real pos: { pl.now; return JD.playerPos(Date.now()) }
+    // текст в такт: какая строка сейчас (с запасом 0,3 с — глаз опаздывает за ухом)
+    readonly property bool hasLyrics: JD.lyricsFor === (p.title || "") && JD.lyrics.length > 0
+    readonly property int lyricAt: {
+        if (!hasLyrics) return -1
+        let i = -1
+        for (let k = 0; k < JD.lyrics.length && JD.lyrics[k][0] <= pos + 0.3; k++) i = k
+        return i
+    }
+    onPChanged: if (p.title && JD.lyricsFor !== p.title && visible) JD.send({ cmd: "lyrics" })
+    onVisibleChanged: if (visible && p.title && JD.lyricsFor !== p.title) JD.send({ cmd: "lyrics" })
     // повтор отрезка A–B. ponytail: проверяется раз в 250 мс и только пока карточка плеера открыта
     property real loopA: -1
     property real loopB: -1
@@ -183,6 +193,25 @@ View {
             }
             IconButton { icon: "house"; size: 26; Layout.alignment: Qt.AlignTop; onClicked: { JD.playerOpen = false; JD.expanded = true } }   // П13: в меню
             IconButton { icon: "go-up"; size: 26; Layout.alignment: Qt.AlignTop; Layout.rightMargin: -5; onClicked: JD.playerOpen = false }
+        }
+        // строка, которая звучит, и следующая — тише; пустая строка в тексте (проигрыш) показывает «♪»
+        ColumnLayout {
+            visible: pl.hasLyrics && pl.lyricAt >= 0
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            spacing: 2
+            Label1 {
+                text: pl.lyricAt >= 0 ? (JD.lyrics[pl.lyricAt][1] || "♪") : ""
+                TextSwap on text {}
+                font.pixelSize: 17; font.weight: Font.DemiBold
+                wrapMode: Text.Wrap; maximumLineCount: 2; Layout.fillWidth: true
+            }
+            Label2 {
+                text: pl.lyricAt >= 0 && pl.lyricAt + 1 < JD.lyrics.length ? JD.lyrics[pl.lyricAt + 1][1] : ""
+                TextSwap on text {}
+                font.pixelSize: 13; opacity: 0.6
+                elide: Text.ElideRight; Layout.fillWidth: true
+            }
         }
         JSlider {
             Layout.fillWidth: true

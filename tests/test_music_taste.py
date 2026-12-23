@@ -38,3 +38,25 @@ def test_slowed_и_бас_голосом_не_уходили_мозгу():
     for text, act in said.items():
         assert media.control_word(text) == act, text
     assert set(media.SOUNDS) == {"off", "slowed", "bass", "fast"}
+
+
+def test_текст_в_такт_приходил_и_без_сети_во_второй_раз(tmp_path, monkeypatch):
+    """Песню слушают по сто раз, а сеть бывает не всегда: текст, найденный однажды, должен лежать на
+    диске. А когда сети нет совсем, пустота не запоминается — иначе текст не появился бы никогда."""
+    from justday import media
+    monkeypatch.setattr(media, "LYRICS", tmp_path / "lyrics")
+    calls = []
+
+    def net(url, timeout=20):
+        calls.append(url)
+        return '{"syncedLyrics": "[00:19.16] When you were here before\\n[01:02.5] \\n"}', url
+    monkeypatch.setattr(media, "_get", net)
+    want = [[19.16, "When you were here before"], [62.5, ""]]
+    assert media.lyrics("Radiohead", "Creep") == want
+    assert media.lyrics("Radiohead", "Creep") == want and len(calls) == 1
+
+    def offline(url, timeout=20):
+        raise OSError("нет сети")
+    monkeypatch.setattr(media, "_get", offline)
+    assert media.lyrics("Machine Girl", "Ghost") == []
+    assert len(list((tmp_path / "lyrics").glob("*.json"))) == 1  # только Creep, пустота не записана

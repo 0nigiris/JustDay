@@ -340,6 +340,8 @@ Singleton {
     property bool playerOpen: false     // the big player (a click on the music pill)
     property string playerPage: "now"   // страница плеера: "now" | "library" (Р2-32)
     property var libTracks: []          // медиатека: приходит от демона по music_library
+    property var lyrics: []             // [[секунда, строка], …] песни lyricsFor — текст в такт
+    property string lyricsFor: ""
     property string libSort: "recent"
     // Чат (Р2-42): окно ChatWindow.qml; ответы приходят строками подписки kind:"chat", в динамик не идут
     property int crashCount: 0          // сохранённых отчётов о сбоях (Р2-45)
@@ -1932,6 +1934,7 @@ Singleton {
             }
         }
         if (m.tracks !== undefined) libTracks = m.tracks || []
+        if (m.lyrics !== undefined) { lyrics = m.lyrics || []; lyricsFor = m.lyrics_for || "" }
         if (m.chats !== undefined) chatList = m.chats || []
         if (m.dictated !== undefined) {
             chatDictating = false

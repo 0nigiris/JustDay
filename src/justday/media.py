@@ -981,6 +981,39 @@ def _get(url: str, timeout: float = 20) -> tuple[str, str]:
         return r.read().decode("utf-8", "replace"), r.geturl()
 
 
+LYRICS = CACHE / "lyrics"
+
+
+def lyrics(artist: str, title: str, duration: float = 0) -> list[list]:
+    """[[секунда, строка], …] — текст в такт, как в grab. Берётся из LRCLIB (бесплатно, без ключа) и
+    лежит на диске: песню слушают по сто раз, а сеть в поезде есть не всегда. Пустой список тоже
+    запоминается — иначе каждое включение инструментала снова стучалось бы в сеть."""
+    import hashlib
+    import urllib.parse
+    if not title:
+        return []
+    f = LYRICS / (hashlib.sha1(f"{artist}\n{title}".lower().encode()).hexdigest()[:20] + ".json")
+    try:
+        return json.loads(f.read_text())
+    except (OSError, ValueError):
+        pass
+    q = {"track_name": title, "artist_name": artist} | ({"duration": int(duration)} if duration else {})
+    found = ""
+    try:
+        found = json.loads(_get("https://lrclib.net/api/get?" + urllib.parse.urlencode(q), timeout=8)[0]).get("syncedLyrics") or ""
+    except Exception:  # 404 — нет точного совпадения: ищем шире, по словам
+        try:
+            hits = json.loads(_get("https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": f"{artist} {title}"}), timeout=8)[0])
+            found = next((h["syncedLyrics"] for h in hits if h.get("syncedLyrics")), "")
+        except Exception:
+            return []  # сети нет — не запоминаем пустоту, попробуем в следующий раз
+    lines = [[int(m[1]) * 60 + float(m[2]), m[3].strip()]
+             for m in re.finditer(r"^\[(\d+):(\d+(?:\.\d+)?)\](.*)$", found, re.M)]
+    LYRICS.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(lines, ensure_ascii=False))
+    return lines
+
+
 def _wanted(title: str, artist: str, seconds: float) -> dict:
     return {"id": "", "title": title, "channel": artist, "duration": int(seconds), "views": 0, "live": False,
             "url": "", "thumb_url": "", "want": f"{artist} - {title}" if artist else title}

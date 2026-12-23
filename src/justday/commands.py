@@ -466,6 +466,12 @@ class CommandsMixin:
         rows = await asyncio.to_thread(media.library_view, str(req.get("sort", "recent")))
         return {"ok": True, "tracks": rows}
 
+    async def _cmd_lyrics(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Текст в такт под обложкой: островок просит его, когда сменилась песня"""
+        st = self.music.state() or {}
+        lines = await asyncio.to_thread(media.lyrics, st.get("artist", ""), st.get("title", ""), st.get("duration") or 0)
+        return {"ok": True, "lyrics": lines, "lyrics_for": st.get("title", "")}
+
     async def _cmd_music_trash(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """«Удалить» в строке медиатеки: файл уходит в корзину"""
         return {"ok": await asyncio.to_thread(media.trash_track, str(req.get("file", "")))}
