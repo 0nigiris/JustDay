@@ -140,7 +140,6 @@ async function api(path, options = {}) {
 const state = {
   pcs: [],
   schedules: [],
-  esp32: null,
   auth: null,
   form: { open: false, editId: null },
   approvals: [],         // чего компьютер ждёт от нас прямо сейчас
@@ -419,7 +418,7 @@ async function confirmPower(pc, what) {
       icon: "lucide:monitor",
       title: `${name} — ваш сервер`,
       text: "На нём живёт само управление: после выключения телефон не сможет ни разбудить его, "
-        + "ни что-нибудь запустить. Поднимать придётся кнопкой на корпусе или платой-сторожем.",
+        + "ни что-нибудь запустить. Поднимать придётся кнопкой на корпусе.",
       yes: "Всё равно выключить",
     });
     if (!first) return false;
@@ -429,7 +428,7 @@ async function confirmPower(pc, what) {
     title: `Выключить ${name}?`,
     text: pc?.hosts_controller
       ? "Последняя проверка. Может, хватит заблокировать экран или закрыть лишние программы?"
-      : "Плата-сторож получит указание не будить его: выключение считается плановым.",
+      : "Разбудить его можно будет отсюда же.",
     yes: "Выключить",
   });
 }
@@ -1095,135 +1094,11 @@ function pcCard(pc) {
   </section>`;
 }
 
-// Настройки сторожа, прочитанные из самой платы.
-//
-// Это не украшение. Консоль у платы только по USB, а стоит она в розетке
-// без провода: единственный способ узнать, какой MAC в неё записан, —
-// спросить по сети. Когда побудка не срабатывает, первый вопрос всегда
-// один: пакет вообще уходил по верному адресу?
-function guardConfigBlock(cfg) {
-  if (!cfg) {
-    return `<div class="meta">Прошивка платы не сообщает настройки сторожа — обновите её,
-      чтобы видеть, какой MAC в неё записан.</div>`;
-  }
-
-  // Сверяем записанный в плату MAC с тем ПК, которого она стережёт.
-  // Расхождение выглядит как полностью исправная система, которая молча
-  // будит несуществующую машину, — поймать это глазами почти невозможно.
-  const norm = (m) => (m || "").toLowerCase().replace(/[^0-9a-f]/g, "");
-  const guarded = state.pcs.find((pc) => norm(pc.mac_address) === norm(cfg.mac_address));
-  const known = state.pcs.some((pc) => norm(pc.mac_address));
-  const warning = !cfg.mac_address
-    ? `<div class="meta err">MAC не записан — будить некого.</div>`
-    : (!guarded && known)
-      ? `<div class="meta err">Этот MAC не совпадает ни с одним известным ПК.
-         Сторож будет будить не ту машину.</div>`
-      : "";
-
-  return `<div class="kv">
-      <div><span>Стережёт</span><b>${esc(cfg.host || "—")}</b></div>
-      <div><span>MAC</span><b>${esc(cfg.mac_address || "не задан")}</b></div>
-      <div><span>Ждёт перед побудкой</span><b>${esc(cfg.grace_minutes ?? "—")} мин</b></div>
-      <div><span>Пауза между попытками</span><b>${esc(cfg.retry_minutes ?? "—")} мин</b></div>
-      <div><span>Попыток</span><b>${cfg.max_attempts ? esc(cfg.max_attempts) : "без предела"}</b></div>
-    </div>${warning}`;
-}
-
-function esp32Card(status) {
-  // Платы нет у большинства: если её не настроили и она ни разу не ответила,
-  // карточки нет вовсе (П2). Тем, у кого есть, — одна строка и тумблер сторожа,
-  // а цифры для разбора поломок спрятаны под «Подробности».
-  if (!status || (status.state === "unknown" && !status.device_id)) return "";
-  const online = status.state === "online";
-  const sim = status.simulated
-    ? `<div class="meta warn">режим симуляции: настоящее железо не подключено</div>`
-    : "";
-
-  let details = "";
-  if (online) {
-    details = `<div class="metrics">${[
-      metric("Wi-Fi", status.wifi_rssi_dbm != null ? `${status.wifi_rssi_dbm} дБм` : "—", null,
-        status.wifi_ssid || null),
-      metric("Память", fmtBytes(status.free_heap_bytes), null,
-        status.psram_present ? "PSRAM есть" : "без PSRAM"),
-      metric("Время работы", fmtUptime(status.uptime_seconds), null),
-    ].join("")}</div>`;
-
-    // Сторож — то, ради чего плата существует: он замечает, что ПК погас,
-    // и будит его сам, без телефона и без контроллера.
-    if (status.guard) {
-      const g = status.guard;
-      details += `<div class="group-title">Сторож</div>
-        <div class="kv">
-          <div><span>Режим</span><b>${esc(g.state ?? "—")}</b></div>
-          <div><span>ПК на связи</span><b>${g.host_alive ? "да" : "нет"}</b></div>
-          <div><span>Попыток разбудить</span><b>${esc(g.attempts ?? 0)}</b></div>
-          <div><span>Всего пробуждений</span><b>${esc(g.total_wakes ?? 0)}</b></div>
-        </div>`;
-      details += guardConfigBlock(g.config);
-    }
-    // Кнопка. Главное здесь — «изменений уровня»: если после нажатия оно
-    // стоит на месте, сигнал не доходит до вывода, и искать ошибку в
-    // разборе нажатий бесполезно. Плата висит на стене, консоль только по
-    // USB — без этих чисел жалобу «кнопка не работает» разобрать нечем.
-    if (status.button) {
-      const b = status.button;
-      const mute = "color:var(--text-dim)";
-      details += `<div class="group-title">Кнопка</div>
-        <div class="kv">
-          <div><span>Вывод</span><b>${b.configured ? `GPIO${esc(b.pin)}` : "выключена"}</b></div>
-          <div><span>Сейчас</span><b>${b.pressed_now ? "нажата" : "отпущена"}</b></div>
-          <div><span>Изменений уровня</span><b>${esc(b.level_changes ?? 0)}</b></div>
-          <div><span>Коротких нажатий</span><b>${esc(b.short_presses ?? 0)}</b></div>
-          <div><span>Долгих нажатий</span><b>${esc(b.long_presses ?? 0)}</b></div>
-        </div>`;
-      if (b.configured && (b.level_changes ?? 0) === 0) {
-        details += `<div class="banner warn">Плата ни разу не заметила нажатия.
-          Нажмите кнопку и обновите экран: если «изменений уровня» осталось нулём,
-          вывод GPIO${esc(b.pin)} не тот. Сменить: команда <code>pins button &lt;номер&gt;</code>
-          в консоли платы по USB.</div>`;
-      }
-      if (status.led) {
-        details += `<div class="meta" style="${mute}">Светодиод: ${
-          status.led.type ? `GPIO${esc(status.led.pin)}, ${
-            status.led.type === 2 ? "адресный" : "обычный"}` : "не настроен"}</div>`;
-      }
-    }
-
-    if (status.gpio?.length) {
-      details += `<div class="group-title">Выводы</div><div class="kv">` +
-        status.gpio.map((pin) =>
-          `<div><span>${esc(pin.mode === "input" ? "вход" : "выход")} ${pin.pin} · ${esc(pin.label || "")}</span>` +
-          `<b>${pin.level == null ? "?" : pin.level ? "1" : "0"}</b></div>`).join("") +
-        `</div>`;
-    }
-  } else if (status.last_error) {
-    details = `<div class="meta err">${esc(status.last_error)}</div>`;
-  }
-
-  const cfg = status.guard?.config;
-  const off = cfg?.enabled === false;
-  const toggle = online && cfg
-    ? `<div class="row"><button class="btn ${off ? "primary" : "danger"}"
-        data-guard="${off ? "on" : "off"}">${off ? `${icon("shield")} Включить сторожа` : `${icon("x")} Выключить сторожа`}</button></div>`
-    : "";
-  return `<section class="card">
-    <div class="card-head">
-      <span class="dot ${esc(status.state)}"></span>
-      <h2>ESP32${status.simulated ? " (симулятор)" : ""}</h2>
-      <span class="state-label">${online ? "найдена" : esc(STATE_LABEL[status.state] || status.state)}</span>
-    </div>
-    ${sim}
-    ${toggle}
-    ${details ? `<details><summary>Подробности</summary>${details}</details>` : ""}
-  </section>`;
-}
-
 function viewPcs() {
   if (!state.pcs.length) {
     return `<div class="empty">Ни одного ПК не настроено.</div>`;
   }
-  return state.pcs.map(pcCard).join("") + esp32Card(state.esp32);
+  return state.pcs.map(pcCard).join("");
 }
 
 /* ==================================================== вкладка расписания */
@@ -2835,8 +2710,6 @@ function viewHelp() {
       питания и терминал.</p>
       <p>Если компьютер выключен, остаётся кнопка <b>Включить</b>: она шлёт
       magic packet. Загрузка занимает минуту-полторы — это нормально.</p>
-      <p>Если у вас есть плата ESP32, её можно подключить: она будит основной ПК,
-      когда тот пропал надолго.</p>
     </div>
   </section>
 
@@ -2856,8 +2729,6 @@ function viewHelp() {
     <div class="help">
       <p><b>Не открывается с телефона.</b> Включён ли Tailscale? Адрес — это
       тайлнет-адрес домашнего ПК; <code>127.0.0.1</code> означает «сам телефон».</p>
-      <p><b>ESP32 «выключена».</b> Скорее всего роутер выдал плате другой адрес.
-      Лечится закреплением адреса в настройках роутера.</p>
       <p><b>Компьютер не будится.</b> Wake-on-LAN должен быть включён в BIOS и
       в сетевой карте, а кабель — воткнут: по Wi-Fi это не работает.</p>
       <p>Подробное руководство — файл <code>MANUAL.md</code> в репозитории.</p>
@@ -2881,13 +2752,11 @@ async function render(force = false) {
 
   const current = screenNow();
   try {
-    const [pcs, esp32, schedules] = await Promise.all([
+    const [pcs, schedules] = await Promise.all([
       api("/api/pcs"),
-      api("/api/esp32/status").catch(() => null),
       api("/api/schedules").catch(() => []),
     ]);
     state.pcs = pcs;
-    state.esp32 = esp32;
     state.schedules = schedules;
     state.online = true;
     state.syncedAt = Date.now();
@@ -3545,27 +3414,6 @@ document.addEventListener("click", async (event) => {
       (result) => {
         toast(result.message || "команда отправлена", result.success ? "ok" : "err");
         setTimeout(() => render(true), 2000);
-      });
-  }
-
-  /* --- сторож --- */
-  if (d.guard) {
-    const on = d.guard === "on";
-    if (!on) {
-      const ok = await confirmSheet({
-        icon: "🚫",
-        title: "Выключить слежку?",
-        text: "Плата перестанет следить за компьютером и не поднимет его, если он погаснет, "
-            + "пока тебя нет дома. Настройка сохраняется в плате и переживёт её перезагрузку.",
-        yes: "Выключить",
-      });
-      if (!ok) return;
-    }
-    return run(button,
-      () => api("/api/esp32/guard", { method: "POST", body: JSON.stringify({ enabled: on }) }),
-      () => {
-        toast(on ? "Сторож снова следит" : "Сторож выключен", on ? "ok" : "err");
-        render(true);
       });
   }
 
