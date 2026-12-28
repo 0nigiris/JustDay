@@ -165,9 +165,9 @@ PanelWindow {
         if (JD.menuSearchMode) {
             // Spotlight: поверхность ровно под поиск. Ширина постоянная, высота — по тому,
             // сколько нашлось: пустой поиск это одна строка ввода, а не пустое окно в пол-экрана.
-            cardW = Math.max(520, Math.min(roomW, 720))
-            const want = menuBody.item ? menuBody.item.implicitHeight : 86
-            cardH = Math.max(86, Math.min(roomH, Math.min(760, want)))
+            // cardH здесь предел, а не высота: настоящую высоту карточка берёт по содержимому.
+            cardW = Math.max(480, Math.min(roomW, JD.spotlightWidth))
+            cardH = Math.max(200, Math.min(roomH, JD.spotlightMaxH))
         } else {
             cardW = Math.max(520, Math.min(roomW, JD.menuWidth))
             cardH = Math.max(360, Math.min(roomH, JD.menuHeight))
@@ -203,6 +203,8 @@ PanelWindow {
         function onMenuWidthChanged() { menuWin.fitCard() }
         function onMenuHeightChanged() { menuWin.fitCard() }
         function onMenuSearchModeChanged() { menuWin.fitCard() }
+        function onSpotlightWidthChanged() { menuWin.fitCard() }
+        function onSpotlightMaxHChanged() { menuWin.fitCard() }
     }
 
     Rectangle {
@@ -212,11 +214,11 @@ PanelWindow {
         // Верх прибит, едет низ, и карточка не превращается в пустое окно на пол-экрана, когда
         // искать ещё нечего.
         readonly property real wantH: menuBody.item ? menuBody.item.implicitHeight : 86
-        width: JD.menuSearchMode ? Math.min(menuWin.width - 48, 720)
+        width: JD.menuSearchMode ? Math.min(menuWin.width - 48, menuWin.cardW)
                                  : JD.menuLaunchpad ? menuWin.padRect.width
                                  : Math.min(menuWin.width - 24, menuWin.cardW)
         height: JD.menuSearchMode
-                ? Math.min(menuWin.height - 48, Math.max(86, Math.min(760, wantH)))
+                ? Math.min(menuWin.height - 48, Math.max(86, Math.min(menuWin.cardH, wantH)))
                 : JD.menuLaunchpad ? menuWin.padRect.height
                 : Math.min(menuWin.height - 24, menuWin.cardH)
         Behavior on height {
@@ -307,18 +309,22 @@ PanelWindow {
         // карточку, а она стоит там, откуда её открыли, и стоять обязана.
         Item {
             id: menuGrip
-            visible: !JD.menuSearchMode && !JD.menuLaunchpad
-            readonly property bool atLeft: menuWin.side === "right"
-            readonly property bool atTop: !menuWin.atTop
-            width: 26
-            height: 26
+            // Уголок был 26 точек и почти прозрачный — он его так и не нашёл и просил «тянуть
+            // мышью» как новое (28.12). Теперь крупнее и заметнее, и есть у Spotlight тоже.
+            // Пустой Spotlight — одна строка ввода, и уголок лёг бы на крестик очистки.
+            visible: !JD.menuLaunchpad && (!spot || menuCard.height > 140)
+            readonly property bool spot: JD.menuSearchMode
+            readonly property bool atLeft: !spot && menuWin.side === "right"
+            readonly property bool atTop: !spot && !menuWin.atTop
+            width: 32
+            height: 32
             x: atLeft ? 0 : parent.width - width
             y: atTop ? 0 : parent.height - height
 
             Canvas {
                 anchors.fill: parent
                 anchors.margins: 5
-                opacity: gripHover.hovered ? 0.8 : menuCardBody.containsMouse ? 0.45 : 0.28
+                opacity: gripHover.hovered ? 0.9 : menuCardBody.containsMouse ? 0.6 : 0.4
                 Behavior on opacity { enabled: JD.animOn; NumberAnimation { duration: JD.durFast; easing.type: JD.easeOut } }
                 onPaint: {
                     const ctx = getContext("2d")
@@ -354,13 +360,20 @@ PanelWindow {
                         fromX = centroid.scenePosition.x
                         fromY = centroid.scenePosition.y
                     } else {
-                        JD.saveMenuSize(menuWin.cardW, menuWin.cardH)
+                        if (menuGrip.spot) JD.saveSpotlightSize(menuWin.cardW, menuWin.cardH)
+                        else JD.saveMenuSize(menuWin.cardW, menuWin.cardH)
                     }
                 }
                 onCentroidChanged: {
                     if (!active) return
                     const dx = centroid.scenePosition.x - fromX
                     const dy = centroid.scenePosition.y - fromY
+                    if (menuGrip.spot) {
+                        // Spotlight стоит по центру и растёт в обе стороны — отсюда вдвое.
+                        menuWin.cardW = Math.max(480, Math.min(menuWin.width - 48, fromW + 2 * dx))
+                        menuWin.cardH = Math.max(200, Math.min(menuWin.height - 48, fromH + dy))
+                        return
+                    }
                     menuWin.cardW = Math.max(520, Math.min(menuWin.width - 24,
                                              fromW + (menuGrip.atLeft ? -dx : dx)))
                     menuWin.cardH = Math.max(360, Math.min(menuWin.height - 24,

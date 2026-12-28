@@ -1210,6 +1210,14 @@ Singleton {
         setConfig("island.menu_width", Math.round(w))
         setConfig("island.menu_height", Math.round(h))
     }
+    // Spotlight тянется так же, углом (28.12: «размер меню и Alt+Пробел тянуть мышью»). Высота у
+    // него по содержимому, поэтому запоминается предел высоты, а не сама высота.
+    readonly property real spotlightWidth: Math.max(480, island.spotlight_width || 720)
+    readonly property real spotlightMaxH: Math.max(200, island.spotlight_height || 760)
+    function saveSpotlightSize(w, h) {
+        setConfig("island.spotlight_width", Math.round(w))
+        setConfig("island.spotlight_height", Math.round(h))
+    }
 
     property var dockRect: null
     property var trayRect: null
