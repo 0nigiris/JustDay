@@ -160,10 +160,11 @@ Item {
             height: Math.min(sh.contentH + 12, tm.screenH - 24)
             radius: 14
             // Match dock/tray chrome: translucent over frosted blur, solid when blur is off.
-            color: JD.glass(Qt.rgba(0, 0, 0, JD.blurOn ? 0.4 : 0.9))
+            // Матовое и при стекле: строки меню читают, а при 0,4 (и 0,22 у стекла) они тонули в
+            // обоях. Размытие под ним остаётся — плотность только поднята (28.12).
+            color: Qt.rgba(0.04, 0.04, 0.05, JD.blurOn ? 0.84 : 0.95)
             border.width: 1
             border.color: JD.glassOn ? "transparent" : Qt.rgba(1, 1, 1, 0.12)
-            GlassLens { radius: parent.radius; dim: 0.42; screen: tm.screen; at: Qt.point(card.x, card.y) }
             GlassEdge { radius: parent.radius }
             // Вправо, если вправо есть место; иначе слева от родителя — но никогда за краем экрана.
             x: {

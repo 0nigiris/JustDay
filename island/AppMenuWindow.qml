@@ -253,12 +253,13 @@ PanelWindow {
         // Меню читают, а не рассматривают: карточка почти непрозрачная, и размытие под ней —
         // только чтобы её край не выглядел вырезанным из картона. Стекло на 74% выглядело
         // красиво ровно до первых светлых обоев, после которых половина кнопок пропадала.
-        color: JD.blurOn ? JD.glass(JD.menuSurface) : Qt.rgba(0.04, 0.04, 0.05, 0.99)
+        // Матовое и при стекле: здесь читают. Apple сама вернула плотную подложку под текст после
+        // жалоб на Liquid Glass, и он попросил то же (28.12). Стекло от выбора остаётся кромкой.
+        color: JD.blurOn ? JD.menuSurface : Qt.rgba(0.04, 0.04, 0.05, 0.99)
         border.width: 1
         border.color: JD.glassOn ? "transparent" : Qt.rgba(1, 1, 1, 0.14)   // у стекла кромку рисует GlassEdge
         clip: true
         // Меню читают: линза здесь темнее, чем у дока.
-        GlassLens { radius: parent.radius; dim: 0.42; screen: menuWin.screen; at: Qt.point(menuCard.x, menuCard.y) }
         GlassEdge { radius: parent.radius }
 
         // Растёт от своего угла, а не из середины экрана: глаз уже там, где нажали.
