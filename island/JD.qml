@@ -1902,6 +1902,8 @@ Singleton {
         if (m.claude_in !== undefined) claudeIn = m.claude_in
         if (m.parts !== undefined) parts = m.parts
         if (m.autostart !== undefined) autostartOn = m.autostart
+        // «Нет окна» раньше уходило только в журнал, и щелчок по работе выглядел сломанным.
+        if (m.focused === false && m.error) flash(m.error, "code", accentOrange)
         if (m.free_saved !== undefined) freeResult = { id: m.free_saved, ok: !!m.ok, error: m.error || "" }
         if (m.workers !== undefined) workers = m.workers
         if (m.weather !== undefined) weather = m.weather

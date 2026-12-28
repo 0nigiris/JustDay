@@ -155,10 +155,12 @@ def stop(ident: str) -> str:
     return (p.stdout + p.stderr).strip()
 
 
-def open_terminal(ident: str | None, cwd: str | None = None) -> None:
-    """Show a worker (claude attach) or a fresh interactive Claude Code in a visible terminal."""
+def open_terminal(ident: str | None, cwd: str | None = None, args: list[str] | None = None) -> None:
+    """Show a worker (claude attach), `args` or a fresh interactive Claude Code in a visible terminal."""
     term = shutil.which("kitty") or shutil.which("konsole")
-    if ident:
+    if args:
+        wd = str(Path(cwd or Path.home()).expanduser())
+    elif ident:
         a = _find(ident)
         args, wd = [_claude(), "attach", a["id"] if a else ident], (a or {}).get("cwd") or str(Path.home())
     else:

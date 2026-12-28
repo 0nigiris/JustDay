@@ -47,7 +47,9 @@ Item {
                     : JD.tr("Все ждут: ") + sv.all.length
             }
             PillButton {
-                label: JD.tr("Открыть терминал")
+                // Это новая сессия в домашней папке. Терминал работы открывает щелчок по её карточке:
+                // раньше кнопка звалась «Открыть терминал», и её ждали в папке работы.
+                label: JD.tr("Новый Claude Code")
                 onClicked: JD.send({ cmd: "claude_terminal" })
             }
         }
@@ -99,7 +101,7 @@ Item {
                         id: card
                         required property var modelData
                         readonly property var step: modelData.now || ({})
-                        onClicked: JD.send({ cmd: "session_focus", pid: modelData.pid || 0 })
+                        onClicked: JD.send({ cmd: "session_focus", pid: modelData.pid || 0, cwd: modelData.cwd || "" })
                         Layout.fillWidth: true
                         implicitHeight: body.implicitHeight + 22
                         radius: 14
@@ -135,12 +137,6 @@ Item {
                                         NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
                                     }
                                 }
-                                // Цвет — семейство модели: на каком уровне лимита сидит сессия, видно без слов
-                                Rectangle {
-                                    visible: !!card.modelData.model
-                                    implicitWidth: 6; implicitHeight: 6; radius: 3
-                                    color: ({ opus: "#c084fc", sonnet: "#60a5fa", haiku: "#4ade80", fable: "#fbbf24" })[card.modelData.model] || JD.text3
-                                }
                                 Label1 {
                                     text: card.modelData.name || card.modelData.short
                                     font.pixelSize: 13
@@ -150,6 +146,24 @@ Item {
                                     font.pixelSize: 11
                                     color: JD.text3
                                     text: card.modelData.where
+                                }
+                                // Модель — словом, а не цветной точкой в шесть пикселей: точку он не замечал
+                                // и не мог понять, какая работа идёт на сильной модели и ест лимит.
+                                Rectangle {
+                                    visible: !!card.modelData.model
+                                    readonly property color tone: ({ opus: "#c084fc", sonnet: "#60a5fa", haiku: "#4ade80", fable: "#fbbf24" })[card.modelData.model] || JD.text3
+                                    implicitWidth: modelTag.implicitWidth + 12
+                                    implicitHeight: 18
+                                    radius: 9
+                                    color: Qt.rgba(tone.r, tone.g, tone.b, 0.16)
+                                    Label2 {
+                                        id: modelTag
+                                        anchors.centerIn: parent
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                        color: parent.tone
+                                        text: card.modelData.model.charAt(0).toUpperCase() + card.modelData.model.slice(1)
+                                    }
                                 }
                                 Label2 {
                                     font.pixelSize: 11

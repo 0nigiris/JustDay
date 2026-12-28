@@ -386,14 +386,26 @@ class CommandsMixin:
         """Нажатие на карточку сессии — поднять окно её терминала"""
         from . import desktop
         from . import sessions as sessions_mod
+        from . import workers as workers_mod
+
+        pid = int(req.get("pid") or 0)
 
         def focus() -> bool:
-            wid = sessions_mod.window_of(int(req.get("pid") or 0), desktop.windows("list"))
-            return bool(wid and desktop.windows("focus", wid=wid))
+            wid = sessions_mod.window_of(pid, desktop.windows("list"))
+            if wid and desktop.windows("focus", wid=wid):
+                return True
+            # Окна нет — значит, работа идёт в tmux: открываем терминал, подключённый к ней же,
+            # в её папке. Это и есть «открыть терминал этой работы», а не новый Claude в домашней.
+            sock, name = sessions_mod.tmux_of(pid)
+            if not sock:
+                return False
+            workers_mod.open_terminal(None, str(req.get("cwd") or "") or None,
+                                      args=["tmux", "-L", sock, "attach", "-t", name])
+            return True
 
         if await asyncio.get_running_loop().run_in_executor(None, focus):
             return {"focused": True}
-        return {"focused": False, "error": t("У этой сессии нет окна: она идёт в фоне или в tmux")}
+        return {"focused": False, "error": t("У этой сессии нет окна и она не в tmux — открыть нечего")}
 
     async def _cmd_sessions(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Что делает каждая живая сессия Claude Code"""

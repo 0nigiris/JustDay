@@ -213,6 +213,34 @@ def window_of(pid: int, windows: list[dict]) -> str:
     return ""
 
 
+def tmux_of(pid: int) -> tuple[str, str]:
+    """(сокет, сессия) tmux, в которой идёт `claude`, или ("", "").
+
+    Фоновые сессии (`claude-session@V1`) живут каждая на своём сокете `-L claude-V1` без окна.
+    Щелчок по такой работе раньше упирался в «окна нет» и молча ничего не делал — а подключиться
+    к ней можно всегда. Сокеты перебираем все: имя сервиса по процессу не угадать."""
+    root = Path(os.environ.get("TMUX_TMPDIR") or "/tmp") / f"tmux-{os.getuid()}"
+    chain = {pid}
+    for _ in range(4):
+        pid = _parent(pid)
+        chain.add(pid)
+    try:
+        socks = sorted(p.name for p in root.iterdir())
+    except OSError:
+        return "", ""
+    for sock in socks:
+        try:
+            out = subprocess.run(["tmux", "-L", sock, "list-panes", "-a", "-F", "#{pane_pid} #{session_name}"],
+                                 capture_output=True, text=True, timeout=3).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        for line in out.splitlines():
+            ppid, _, name = line.partition(" ")
+            if ppid.isdigit() and int(ppid) in chain:
+                return sock, name
+    return "", ""
+
+
 def model_of(session_id: str) -> str:
     """opus | sonnet | haiku | "" — по последнему ответу ассистента в хвосте стенограммы."""
     hits = list((HOME / ".claude" / "projects").glob(f"*/{session_id}.jsonl"))
