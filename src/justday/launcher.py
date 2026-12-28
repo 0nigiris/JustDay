@@ -22,6 +22,7 @@ from . import config, desktop, filesearch, glyphs, media
 
 RECENT_FILE = config.STATE_DIR / "launcher-recent.json"
 FAV_FILE = config.STATE_DIR / "launcher-favourites.json"
+FOLDERS_FILE = config.STATE_DIR / "launcher-folders.json"
 RECENT_MAX = 40
 FAV_MAX = 24
 
@@ -334,6 +335,42 @@ def pin(kind: str, ident: str, on: bool | None = None) -> dict:
     return {"ok": True, "pinned": on, "favourites": favourites()}
 
 
+def folders() -> dict[str, list[str]]:
+    """Свои каталоги: имя → ключи программ. Порядок — в каком создавал."""
+    try:
+        got = json.loads(FOLDERS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(got, dict):
+        return {}
+    return {str(n): [str(k) for k in v] for n, v in got.items() if isinstance(v, list)}
+
+
+def folder(name: str, kind: str, ident: str, on: bool | None = None) -> dict:
+    """Положить программу в свой каталог или вынуть. on=None — переключить.
+
+    Каталог появляется с первой программой и пропадает с последней: отдельные «создать» и
+    «удалить» — лишние щелчки ради пустой папки, которой всё равно не пользуются.
+    """
+    name, key = " ".join(str(name).split())[:40], f"{kind}:{ident}"
+    if not name or not ident:
+        return {"ok": False, "error": "нужны имя каталога и программа"}
+    have = folders()
+    apps = have.get(name, [])
+    on = key not in apps if on is None else bool(on)
+    apps = [k for k in apps if k != key] + ([key] if on else [])
+    if apps:
+        have[name] = apps
+    else:
+        have.pop(name, None)
+    config.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        FOLDERS_FILE.write_text(json.dumps(have, ensure_ascii=False), encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "in": on, "folders": have}
+
+
 def _row(app: dict) -> dict:
     name = app.get("name_ru") or app.get("name") or app["id"]
     return {"kind": "app", "id": app["id"], "name": name, "icon": app.get("icon", ""),
@@ -370,6 +407,17 @@ def catalog() -> dict:
     groups = [{"id": c, "name": name, "icon": icon,
                "count": len(pinned) if c == "fav" else len(rows) if c == "all" else counts.get(c, 0)}
               for c, name, icon, _ in CATEGORIES]
+
+    # Свои каталоги — сразу за «Избранным»: он их собрал сам, значит, ищет там в первую очередь
+    # (28.12: Anycraft, Effectcraft, Filmcraft лежали по разным разделам, и не найти).
+    mine = []
+    for name, keys in folders().items():
+        got = [k for k in keys if k in by_key]
+        for k in got:
+            by_key[k].setdefault("folders", []).append(name)
+        if got:
+            mine.append({"id": "my:" + name, "name": name, "icon": "folder-open", "count": len(got), "mine": True})
+    groups[1:1] = mine
 
     return {"groups": [g for g in groups if g["count"] or g["id"] in ("fav", "all")],
             "apps": rows, "favourites": fav, "pinned": [f"{r['kind']}:{r['id']}" for r in pinned],

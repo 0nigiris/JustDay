@@ -779,6 +779,9 @@ class CommandsMixin:
     async def _cmd_apps_pin(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         return launcher.pin(str(req.get("kind", "app")), str(req.get("id", "")), req.get("on"))
 
+    async def _cmd_apps_folder(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        return launcher.folder(str(req.get("name", "")), str(req.get("kind", "app")), str(req.get("id", "")), req.get("on"))
+
     async def _cmd_dock(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Что закреплено в доке и чем ловить открытые окна"""
         got = await asyncio.get_running_loop().run_in_executor(None, dock.catalog)

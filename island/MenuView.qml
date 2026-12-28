@@ -525,14 +525,18 @@ Item {
                         onHoveredChanged: mv.hintFor(hovered, (modelData.sub ? modelData.name + "  ·  " + modelData.sub : modelData.name)
                             + (modelData.kind === "window" ? "  ·  перейти к окну"
                                : modelData.kind === "file" ? "  ·  открыть"
-                               : JD.isPinned(modelData) ? "  ·  правой кнопкой — открепить"
-                               : "  ·  правой кнопкой — закрепить"))
+                               : "  ·  правой кнопкой — закрепить или в каталог"))
                         onClicked: JD.runFromMenu(modelData)
-                        // Правой кнопкой — закрепить. Без меню на меню: одно действие, один щелчок.
+                        // Правой кнопкой — короткий список: закрепить и разложить по своим каталогам.
+                        // Раньше правая кнопка сразу закрепляла, но каталогам (28.12) нужен выбор куда.
                         TapHandler {
                             acceptedButtons: Qt.RightButton
                             gesturePolicy: TapHandler.ReleaseWithinBounds
-                            onTapped: JD.pinFromMenu(modelData)
+                            onTapped: point => {
+                                if (modelData.kind === "file" || modelData.kind === "window" || modelData.kind === "tool") return
+                                const at = appTile.mapToItem(mv, point.position.x, point.position.y)
+                                ctx.open(modelData, at.x, at.y)
+                            }
                         }
                     }
                 }
@@ -667,5 +671,119 @@ Item {
         visible: mv.pad
         anchors { top: parent.top; bottom: parent.bottom; right: parent.right; margins: 20 }
         width: mv.controlsW
+    }
+
+    // ───────────── правая кнопка по программе ─────────────
+    // Закрепить и свои каталоги. Каталог создаётся первой программой, которую в него кладут, и
+    // пропадает с последней: отдельные «создать папку» и «удалить папку» здесь лишние.
+    MouseArea {
+        anchors.fill: parent
+        visible: ctx.item !== null
+        z: 50
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: ctx.close()
+    }
+    Rectangle {
+        id: ctx
+        property var item: null
+        property bool naming: false
+        function open(it, x, y) {
+            item = it
+            naming = false
+            ctx.x = Math.max(8, Math.min(mv.width - width - 8, x))
+            ctx.y = Math.max(8, Math.min(mv.height - height - 8, y))
+        }
+        function close() { item = null; naming = false }
+        visible: item !== null
+        z: 51
+        width: 230
+        height: ctxCol.implicitHeight + 12
+        radius: 12
+        color: Qt.rgba(0.09, 0.09, 0.11, 0.98)   // плотно: под списком текст, а не обои
+        border.color: Qt.rgba(1, 1, 1, 0.10)
+        Keys.onEscapePressed: ctx.close()
+
+        Column {
+            id: ctxCol
+            x: 6
+            y: 6
+            width: parent.width - 12
+            Repeater {
+                model: ctx.item === null ? [] : [{ id: "pin", label: JD.isPinned(ctx.item) ? "Открепить" : "Закрепить", icon: "star" }]
+                    .concat(JD.menuFolders.map(n => ({ id: "f", name: n, label: n, icon: "folder-open",
+                                                       on: (ctx.item.folders || []).indexOf(n) >= 0 })))
+                    .concat([{ id: "new", label: "Новый каталог…", icon: "plus" }])
+                delegate: Rectangle {
+                    id: crow
+                    required property var modelData
+                    width: ctxCol.width
+                    height: 32
+                    radius: 8
+                    visible: !(crow.modelData.id === "new" && ctx.naming)
+                    color: rowHov.hovered ? JD.menuFill1 : "transparent"
+                    Row {
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        spacing: 9
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: crow.modelData.icon
+                            implicitSize: 15
+                            tint: crow.modelData.on ? JD.accentBlue : JD.text1
+                        }
+                        Label1 {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 15 - 9 - 20
+                            elide: Text.ElideRight
+                            text: crow.modelData.label
+                        }
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !!crow.modelData.on
+                            name: "check"
+                            implicitSize: 14
+                            tint: JD.accentBlue
+                        }
+                    }
+                    HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: {
+                            if (crow.modelData.id === "new") { ctx.naming = true; nameIn.text = ""; nameIn.forceActiveFocus(); return }
+                            if (crow.modelData.id === "pin") JD.pinFromMenu(ctx.item)
+                            else JD.folderFromMenu(crow.modelData.name, ctx.item)
+                            ctx.close()
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                visible: ctx.naming
+                width: ctxCol.width
+                height: 32
+                radius: 8
+                color: JD.menuFill2
+                TextInput {
+                    id: nameIn
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: JD.fontFamily
+                    font.pixelSize: 13
+                    color: JD.text1
+                    maximumLength: 40
+                    Text {
+                        visible: !nameIn.text
+                        anchors.verticalCenter: parent.verticalCenter
+                        font: nameIn.font
+                        color: JD.text3
+                        text: "Имя каталога и Enter"
+                    }
+                    Keys.onEscapePressed: ctx.close()
+                    onAccepted: {
+                        if (nameIn.text.trim()) JD.folderFromMenu(nameIn.text.trim(), ctx.item)
+                        ctx.close()
+                    }
+                }
+            }
+        }
     }
 }

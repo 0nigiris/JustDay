@@ -603,8 +603,14 @@ Singleton {
         if (menuSearchMode || menuSearching) return menuFound
         if (menuGroup === "fav") return menuPinned
         const all = menuCatalog.apps || []
+        if (menuGroup.startsWith("my:")) {
+            const name = menuGroup.slice(3)
+            return all.filter(a => (a.folders || []).indexOf(name) >= 0)
+        }
         return menuGroup === "all" ? all : all.filter(a => a.cat === menuGroup)
     }
+    // Свои каталоги — для меню правой кнопки: куда ещё можно положить программу.
+    readonly property var menuFolders: menuGroups.filter(g => g.mine).map(g => g.name)
     function isPinned(item) {
         return item && (menuCatalog.favourites || []).indexOf(item.kind + ":" + item.id) >= 0
     }
@@ -691,6 +697,11 @@ Singleton {
     function pinFromMenu(item) {
         if (!item || item.kind === "file" || item.kind === "window" || item.kind === "tool") return
         send({ cmd: "apps_pin", kind: item.kind, id: item.id })
+        pinRefresh.restart()
+    }
+    function folderFromMenu(name, item) {
+        if (!item || !String(name).trim()) return
+        send({ cmd: "apps_folder", name: String(name), kind: item.kind, id: item.id })
         pinRefresh.restart()
     }
     // Опасное — со вторым щелчком. Не «Вы уверены?» окном, а той же кнопкой, которая на секунду
