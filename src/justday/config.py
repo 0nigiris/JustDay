@@ -548,7 +548,8 @@ DEFAULTS: dict = {
     # Dynamic Island look & feel (applied live)
     "island": {
         "animations": "spring",  # spring (Apple-like bounce) | smooth | off
-        "accent": "blue",  # основной цвет: blue | indigo | purple | pink | graphite (JD.accents)
+        "accent": "blue",  # основной цвет: blue | indigo | purple | pink | graphite | цвет темы (JD.accents)
+        "theme": "",  # тема: "" | moss | cocoa | concrete | ice | lavender | winter (JD.themeSurfaces)
         # Свои виджеты: строки «имя:путь к файлу». Виджет «custom:имя» в peek показывает первую строку файла.
         "custom": [],
         "accent_custom": "",  # свой цвет «#rrggbb»; главнее accent

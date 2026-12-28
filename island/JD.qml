@@ -1649,7 +1649,13 @@ Singleton {
     // Поверхность меню приложений. Она почти непрозрачная нарочно: на ней читают и целятся, а
     // размытие под ней — только чтобы край карточки не выглядел вырезанным из картона. Док и лоток
     // — наоборот, накладки поверх работы, и там прозрачность на месте.
-    readonly property color menuSurface: Qt.rgba(0.04, 0.04, 0.05, 0.93)
+    readonly property color menuSurface: Qt.rgba(themeTint.r, themeTint.g, themeTint.b, 0.93)
+    // Темы, как в grab (28.12): тема — это оттенок поверхностей и свой основной цвет из accents.
+    // Оттенки нарочно почти чёрные: на них читают, и подписи обязаны держать 4,5:1 (test_contrast).
+    // winter — новогодняя, со снегом в карточке меню (Snow.qml).
+    readonly property string theme: island.theme || ""
+    readonly property var themeSurfaces: ({ moss: "#121812", cocoa: "#1a1411", concrete: "#18191b", ice: "#0f161d", lavender: "#16131d", winter: "#0e1420" })
+    readonly property color themeTint: themeSurfaces[theme] || "#0a0a0d"
     // Карточка меню почти непрозрачна, поэтому те же стеклянные заливки здесь слабее терялись бы;
     // оттенки принадлежат общей палитре, но сохраняют нужную контрастность этой поверхности.
     readonly property color menuFill1: Qt.rgba(1, 1, 1, 0.10)
@@ -1661,7 +1667,7 @@ Singleton {
     // в восьмидесяти местах. Красного, оранжевого и зелёного в выборе нет: они уже значат ошибку,
     // «думаю» и «включено». Каждый держит 3:1 и белым текстом на нём, и сам на тёмной карточке —
     // это проверяет tests/test_contrast.py.
-    readonly property var accents: ({ blue: "#0060df", indigo: "#5e5ce6", purple: "#bf5af2", pink: "#ff375f", graphite: "#8e8e93" })
+    readonly property var accents: ({ blue: "#0060df", indigo: "#5e5ce6", purple: "#bf5af2", pink: "#ff375f", graphite: "#8e8e93", moss: "#4a8a3a", cocoa: "#a8693c", concrete: "#6e7780", ice: "#2f7fb8", lavender: "#8466d6", winter: "#3a78c9" })
     // Свой цвет (island.accent_custom, «#rrggbb») главнее выбора из пяти: пять — это то, что проверено
     // на контраст, а свой цвет человек берёт на себя. Кривая запись (не шесть hex-цифр) молча игнорируется,
     // чтобы опечатка не красила всё в чёрное.

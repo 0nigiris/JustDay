@@ -162,7 +162,7 @@ Item {
             // Match dock/tray chrome: translucent over frosted blur, solid when blur is off.
             // Матовое и при стекле: строки меню читают, а при 0,4 (и 0,22 у стекла) они тонули в
             // обоях. Размытие под ним остаётся — плотность только поднята (28.12).
-            color: Qt.rgba(0.04, 0.04, 0.05, JD.blurOn ? 0.84 : 0.95)
+            color: Qt.rgba(JD.themeTint.r, JD.themeTint.g, JD.themeTint.b, JD.blurOn ? 0.84 : 0.95)
             border.width: 1
             border.color: JD.glassOn ? "transparent" : Qt.rgba(1, 1, 1, 0.12)
             GlassEdge { radius: parent.radius }

@@ -1387,6 +1387,47 @@ Item {
                     }
                 }
                 Row {
+                    title: JD.tr("Тема")
+                    subtitle: JD.tr("Оттенок меню, дока и лотка и свой основной цвет. Новогодняя — со снегом в меню")
+                    Flow {
+                        spacing: 6
+                        Layout.maximumWidth: 360
+                        Repeater {
+                            model: [{ v: "", l: "Обычная", a: "blue" }, { v: "moss", l: "Мох", a: "moss" }, { v: "cocoa", l: "Какао", a: "cocoa" },
+                                    { v: "concrete", l: "Бетон", a: "concrete" }, { v: "ice", l: "Лёд", a: "ice" },
+                                    { v: "lavender", l: "Лаванда", a: "lavender" }, { v: "winter", l: "Новый год", a: "winter" }]
+                            Pressable {
+                                id: themeChip
+                                required property var modelData
+                                readonly property bool on: (win.get("island.theme") || "") === modelData.v
+                                implicitWidth: themeLabel.implicitWidth + 34
+                                implicitHeight: 28
+                                radius: 14
+                                color: on ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.06)
+                                border.width: on ? 1.5 : 0
+                                border.color: JD.accents[modelData.a]
+                                Rectangle {
+                                    x: 9
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 12; height: 12; radius: 6
+                                    color: JD.accents[themeChip.modelData.a]
+                                }
+                                Text {
+                                    id: themeLabel
+                                    x: 26
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.family: JD.fontFamily
+                                    font.pixelSize: 12
+                                    color: win.t1
+                                    text: JD.tr(themeChip.modelData.l)
+                                }
+                                // Тема приносит свой основной цвет; выбрать другой можно строкой ниже.
+                                onClicked: { win.set("island.theme", modelData.v); win.set("island.accent", modelData.a) }
+                            }
+                        }
+                    }
+                }
+                Row {
                     title: JD.tr("Основной цвет")
                     subtitle: JD.tr("Кнопки, ползунки, выделение — везде, где был синий")
                     RowLayout {

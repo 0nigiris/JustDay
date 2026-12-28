@@ -255,12 +255,12 @@ PanelWindow {
         // красиво ровно до первых светлых обоев, после которых половина кнопок пропадала.
         // Матовое и при стекле: здесь читают. Apple сама вернула плотную подложку под текст после
         // жалоб на Liquid Glass, и он попросил то же (28.12). Стекло от выбора остаётся кромкой.
-        color: JD.blurOn ? JD.menuSurface : Qt.rgba(0.04, 0.04, 0.05, 0.99)
+        color: JD.blurOn ? JD.menuSurface : Qt.rgba(JD.themeTint.r, JD.themeTint.g, JD.themeTint.b, 0.99)
         border.width: 1
         border.color: JD.glassOn ? "transparent" : Qt.rgba(1, 1, 1, 0.14)   // у стекла кромку рисует GlassEdge
         clip: true
-        // Меню читают: линза здесь темнее, чем у дока.
         GlassEdge { radius: parent.radius }
+        Snow {}
 
         // Растёт от своего угла, а не из середины экрана: глаз уже там, где нажали.
         transformOrigin: JD.menuSearchMode ? Item.Top
