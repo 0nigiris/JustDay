@@ -359,11 +359,10 @@ def catalog() -> dict:
 
     fav, order = favourites(), {k: n for n, k in enumerate(recents())}
     by_key = {f"{r['kind']}:{r['id']}": r for r in rows}
-    # Пусто в избранном — показываем недавние: раздел, который встречает пустотой в первый же день,
-    # человек больше не открывает.
+    # Закреплённые, а за ними недавние. Раньше недавние показывались, только пока избранное пусто:
+    # первое же закреплённое их вытесняло, и он закрепил половину программ, чтобы было что открыть.
     pinned = [by_key[k] for k in fav if k in by_key]
-    if not pinned:
-        pinned = [by_key[k] for k in recents() if k in by_key][:12]
+    pinned += [by_key[k] for k in recents() if k in by_key and k not in fav][:12]
 
     counts: dict[str, int] = {}
     for r in rows:

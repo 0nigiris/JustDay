@@ -780,7 +780,12 @@ Item {
             id: dockReorder
             enabled: dv.reorder
             target: null
-            dragThreshold: 2
+            // Два пикселя ловили щелчок на ходу: рука ещё ехала, а док уже считал это перетягиванием
+            // и программа не открывалась. Восемь — меньше, чем любое намеренное перетаскивание.
+            dragThreshold: 8
+            property double startedAt: 0
+            property string startedKey: ""
+            property real farthest: 0   // activeTranslation к моменту отпускания уже обнулён
             xAxis.enabled: true
             yAxis.enabled: true
             // Жест нельзя отбирать посреди удержания: TapHandler срывал его, значок
@@ -794,16 +799,26 @@ Item {
                     dv.dragSceneX = x
                     dv.dragLocal = x - dv.x - card.x
                     const key = dv.pressKey || dv.appKeyAtSceneX(x)
+                    startedAt = Date.now()
+                    farthest = 0
+                    startedKey = key || ""
                     if (key) dv.startDrag(key)
                     if (dv.dragKey !== "") dv.moveDrag(x)
                 } else {
+                    // Короткий рывок, не ушедший из дока, — это щелчок на ходу, а не перестановка.
+                    const click = !dv.dragOut && Date.now() - startedAt < 250 && farthest < 24
                     if (dv.dragKey !== "") dv.endDrag()
                     dv.pressKey = ""
+                    if (click && startedKey !== "") {
+                        const e = dv.lane.find(x => x && x.key === startedKey)
+                        if (e) dv.press(e, e.wins || [])
+                    }
                 }
             }
             // centroidChanged — это смена точки, не её координаты, и на движении не приходит.
             // translation идёт за курсором: иначе значок замирает там, где его схватили.
             onTranslationChanged: if (active) {
+                farthest = Math.max(farthest, Math.hypot(activeTranslation.x, activeTranslation.y))
                 if (Math.abs(activeTranslation.x) > 6 || Math.abs(activeTranslation.y) > 6) dv.dragMoved = true
                 dv.dragAway = dv.atTop ? activeTranslation.y : -activeTranslation.y
                 const x = centroid.scenePosition.x
@@ -1895,8 +1910,8 @@ Item {
     readonly property var ctxActions: {
         const e = ctxEntry
         if (!e) return []
-        if (e.t === "launcher") return [{ id: "menu", label: "Открыть меню", icon: "layout-grid" },
-                                        { id: "settings", label: "Настроить док", icon: "sliders-horizontal" }]
+        // «Открыть» в меню того, что открывается обычным щелчком, — пункт-эхо: он ничего не добавляет.
+        if (e.t === "launcher") return [{ id: "settings", label: "Настроить док", icon: "sliders-horizontal" }]
         // Очистить корзину предлагается только тогда, когда в ней что-то есть: пункт, который
         // ничего не делает, — обещание впустую. Он же и единственный необратимый в этом меню,
         // поэтому ждёт второго щелчка.
@@ -1909,7 +1924,9 @@ Item {
         if (e.t === "cat") return [{ id: "load", label: "Нагрузка машины", icon: "cpu" },
                                    { id: "settings", label: "Настроить док", icon: "sliders-horizontal" }]
         if (e.t === "clock") return [{ id: "settings", label: "Настроить док", icon: "sliders-horizontal" }]
-        const out = [{ id: "open", label: "Открыть", icon: "external-link" }]
+        // Запущенному щелчок только переключает окна, новое окно — отдельное действие. Незапущенный
+        // открывается щелчком, и пункт «Открыть» был бы повтором.
+        const out = ctxWins.length ? [{ id: "open", label: "Новое окно", icon: "plus" }] : []
         if (e.id) out.push(e.pinned ? { id: "unpin", label: "Убрать из дока", icon: "minus" }
                                     : { id: "pin", label: "Оставить в доке", icon: "plus" })
         // Окна перечислены поимённо. Раньше меню умело только «закрыть всё», и чтобы убрать одно

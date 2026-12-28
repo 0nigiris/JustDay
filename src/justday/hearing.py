@@ -77,7 +77,7 @@ class HearingMixin:
 
     # ---------------- listening ----------------
     async def toggle(self, source: str = "button") -> str:
-        """Hotkey handler. Tap (auto-stop on silence, tap again to finish), double tap (cancel all) and hold:
+        """Hotkey handler. Tap (listen until the next tap), double tap (cancel all) and hold:
         a held key auto-repeats, so toggles arriving <1 s apart mean "still held"; when they stop,
         the key was released and the utterance ends."""
         now = time.monotonic()
@@ -175,7 +175,13 @@ class HearingMixin:
             await self.earcon("listen")
         events.emit("listen_start", followup=followup, source=self._activation)
         rec = self.recorder
-        if followup:
+        if not followup and prefill is None and self._activation == "button":
+            # Нажал кнопку — слушаем, пока не нажмёт ещё раз (или пока держит). Обрыв на первой
+            # паузе мешал думать вслух: Джарвис уходил отвечать на полфразы. Потолок max_s остаётся
+            # на случай, если про него забыли.
+            m = rec.max_s
+            rec = audio.UtteranceRecorder(self.mic, m, m, m, m, m)
+        elif followup:
             rec = audio.UtteranceRecorder(self.mic, rec.silence_s, self.cfg["audio"]["followup_seconds"], rec.max_s,
                                           rec.silence_long_s, rec.long_after_s, rec.speculate_after_s)
             rec.smart_after_s = self.recorder.smart_after_s
