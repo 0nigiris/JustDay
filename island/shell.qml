@@ -378,6 +378,7 @@ ShellRoot {
             width: island.width + 32
             height: island.y + island.height + 16
             onContainsMouseChanged: if (containsMouse) win.yielded = false
+            onWheel: wheel => wheel.accepted = false
         }
 
         MouseArea {
@@ -399,6 +400,9 @@ ShellRoot {
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
             preventStealing: false
+            // MouseArea принимает колесо, даже не беря кнопок. Эта зона лежит над островком (z: 3) и
+            // съедала колесо: длинный ответ Джарвиса крутился только ползунком. Колесо — дальше, островку.
+            onWheel: wheel => wheel.accepted = false
             readonly property bool parked: island.mode === "hidden"
             // Пока полоска только что выросла под курсором, это не новое наведение.
             property bool suppressEnter: false

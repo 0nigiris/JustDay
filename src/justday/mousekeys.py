@@ -1,7 +1,8 @@
-"""Боковые кнопки мыши управляют музыкой JustDay (его просьба 19.12).
+"""Боковые кнопки мыши управляют музыкой JustDay (его просьба 19.12, переделано 28.12).
 
-Передняя (G5): нажал — громче на 5 %, дважды — следующий трек, держишь — громкость растёт.
-Задняя (G4) — то же в обратную сторону. Обе сразу — пауза или продолжить.
+Передняя (G5): нажал — громче на 5 %, держишь — следующий трек. Задняя (G4) — тише и предыдущий.
+Обе сразу — пауза или продолжить. Двойного нажатия нет: ожидание второго нажатия задерживало
+каждый шаг громкости, а трек он и так листает зажатием.
 
 Сочетаниями KDE это не сделать: они сообщают только «нажато», а здесь важно, сколько держат и что
 зажато вместе. Поэтому нажатия читаются прямо с мыши, а обычные «назад» и «вперёд» на это время
@@ -21,10 +22,8 @@ from pathlib import Path
 log = logging.getLogger("justday.mousekeys")
 
 BACK, FORWARD = 0x113, 0x114   # BTN_SIDE, BTN_EXTRA
-DOUBLE_S = 0.3    # столько ждём второго нажатия, прежде чем счесть первое одиночным
-HOLD_S = 0.35
-RAMP_S = 0.1
-STEP, RAMP_STEP = 5, 2
+HOLD_S = 0.4      # дольше — уже не нажатие, а «следующий трек»
+STEP = 5
 
 _EVENT = struct.Struct("llHHi")
 _EVIOCSMASK = 0x40104593
@@ -39,7 +38,6 @@ class Gestures:
         self._later, self._act = later, act
         self._timer = None
         self._down: set[int] = set()
-        self._first = 0       # кнопка, которую отпустили и, может быть, нажмут второй раз
         self._done = False    # нажатие уже сработало: ждём, пока отпустят всё
 
     def _wait(self, seconds: float = 0, fn: Callable | None = None) -> None:
@@ -47,52 +45,37 @@ class Gestures:
             self._timer.cancel()
         self._timer = self._later(seconds, fn) if fn else None
 
-    def _volume(self, button: int, step: int) -> None:
-        self._act("volume", step if button == FORWARD else -step)
-
     def press(self, button: int) -> None:
         self._down.add(button)
         if self._done:
             return
-        first, self._first = self._first, 0
         if len(self._down) > 1:
             self._done = True
             self._wait()
             self._act("toggle", 0)
-        elif first == button:
-            self._done = True
-            self._wait()
-            self._act("next" if button == FORWARD else "prev", 0)
         else:
-            if first:   # быстро нажал другую: первая была одиночной
-                self._volume(first, STEP)
             self._wait(HOLD_S, lambda: self._hold(button))
 
     def _hold(self, button: int) -> None:
         self._done = True
-        self._volume(button, RAMP_STEP)
-        self._wait(RAMP_S, lambda: self._hold(button))
+        self._act("next" if button == FORWARD else "prev", 0)
 
     def release(self, button: int) -> None:
         if button not in self._down:
             return
         self._down.discard(button)
         if self._done:
-            self._wait()
             self._done = bool(self._down)
             return
-        self._first = button
-        self._wait(DOUBLE_S, self._single)
-
-    def _single(self) -> None:
-        button, self._first = self._first, 0
-        self._volume(button, STEP)
+        # Громкость — на отпускании: нажатие могло оказаться началом паузы двумя кнопками.
+        self._wait()
+        self._act("volume", STEP if button == FORWARD else -STEP)
 
     def reset(self) -> None:
-        """Мышь выдернули с зажатой кнопкой: отпускания не будет, а громкость не должна расти вечно."""
+        """Мышь выдернули с зажатой кнопкой: отпускания не будет."""
         self._wait()
         self._down.clear()
-        self._first, self._done = 0, False
+        self._done = False
 
 
 def _has_side_buttons(event: str) -> bool:

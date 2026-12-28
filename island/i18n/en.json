@@ -428,7 +428,6 @@
   "Плеер на острове": "Player on the island",
   "Пока играет музыка — обложка и эквалайзер сверху экрана, клик открывает плеер": "While music plays: the cover and bars at the top of the screen, a click opens the player",
   "Боковые кнопки мыши": "Side mouse buttons",
-  "Передняя — громче, дважды — следующий трек, держать — плавно. Задняя — наоборот. Обе сразу — пауза. «Назад» и «вперёд» в браузере с мыши отключатся": "Front: louder, twice for the next track, hold to glide. Back: the reverse. Both together: pause. The mouse's back and forward stop working in the browser",
   "Приглушать музыку": "Lower the music",
   "Тише, пока ассистент слушает и отвечает": "Quieter while the assistant listens and answers",
   "Громкость плеера": "Player volume",
@@ -1260,5 +1259,6 @@
   "Есть подписка Claude — войдите в неё. Нет — возьмите бесплатный ключ: вход аккаунтом, одна минута.": "Have a Claude subscription? Sign in. If not, get a free key: sign in with an account, takes a minute.",
   "вход выполнен, думать будет он": "signed in, it will do the thinking",
   "дождитесь установки в чёрном окне и войдите в браузере": "wait for the install in the black window, then sign in in the browser",
-  "умнее всех; нужна платная подписка. Нажмите — поставится и попросит войти": "the smartest; needs a paid subscription. Click to install and sign in"
+  "умнее всех; нужна платная подписка. Нажмите — поставится и попросит войти": "the smartest; needs a paid subscription. Click to install and sign in",
+  "Передняя — громче, держать — следующий трек. Задняя — тише и предыдущий. Обе сразу — пауза. «Назад» и «вперёд» в браузере с мыши отключатся": "Front: louder, hold for next track. Back: quieter and previous. Both together: pause. The mouse's back and forward stop working in the browser"
 }

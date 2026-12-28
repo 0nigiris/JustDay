@@ -1,4 +1,4 @@
-"""Одна кнопка мыши значит три разных вещи: нельзя, чтобы двойное нажатие заодно меняло громкость,
+"""Одна кнопка мыши значит три разных вещи: нельзя, чтобы зажатие заодно меняло громкость,
 а пауза двумя кнопками — ещё и переключала трек."""
 from justday import mousekeys as mk
 
@@ -39,14 +39,14 @@ def test_one_click_is_five_percent():
     assert play("+B", .08, "-B", 1) == [("volume", -5)]
 
 
-def test_double_click_changes_track_and_leaves_volume_alone():
-    assert play("+F", .08, "-F", .1, "+F", .08, "-F", 1) == [("next", 0)]
-    assert play("+B", .08, "-B", .1, "+B", 1, "-B", 1) == [("prev", 0)]
+def test_clicks_change_volume_at_once_and_never_skip_track():
+    """Двойное нажатие листало трек, и поэтому каждый шаг громкости ждал 0,3 с второго нажатия."""
+    assert play("+F", .08, "-F", .1, "+F", .08, "-F", .05) == [("volume", 5), ("volume", 5)]
 
 
-def test_holding_moves_volume_until_released():
-    got = play("+F", 1.0, "-F", 2)
-    assert 5 <= len(got) <= 8 and set(got) == {("volume", 2)}
+def test_holding_skips_one_track_and_leaves_volume_alone():
+    assert play("+F", 1.0, "-F", 2) == [("next", 0)]
+    assert play("+B", 3.0, "-B", 1) == [("prev", 0)]
 
 
 def test_both_at_once_is_only_pause():
