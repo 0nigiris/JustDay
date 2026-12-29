@@ -169,13 +169,34 @@ def env(cfg: dict) -> dict[str, str]:
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     })
     # unknown model ids get a 200k window assumption; tell Claude Code the real one so it compacts in time
-    context = b.get("context_tokens") or p.get("context")
+    context = b.get("context_tokens") or (name == "ollama" and _ollama_ctx(model)) or p.get("context")
     if context:
         out["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = str(context)
     return out
 
 
 OLLAMA = "http://127.0.0.1:11434"
+
+
+def _ollama_ctx(model: str) -> int:
+    """num_ctx из Modelfile локальной модели, 0 — не задан или Ollama молчит.
+
+    Claude Code своего num_ctx не передаёт, и модель грузится с тем, что записано в ней. Сказать
+    ему меньше — он сожмёт разговор раньше нужного; больше — Ollama молча обрежет начало."""
+    import json
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(f"{OLLAMA}/api/show", data=json.dumps({"model": model}).encode(), method="POST")
+        with urllib.request.urlopen(req, timeout=3) as r:
+            params = json.load(r).get("parameters") or ""
+    except (OSError, ValueError):
+        return 0
+    for line in params.splitlines():
+        k, _, v = line.partition(" ")
+        if k == "num_ctx" and v.strip().isdigit():
+            return int(v.strip())
+    return 0
 
 
 def cloud_account() -> dict:

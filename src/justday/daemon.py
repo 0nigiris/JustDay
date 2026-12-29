@@ -536,6 +536,10 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
             said = await self.work_mode(work)
             await self.say(said)
             return said
+        if (local := dispatch.asked_local(text)) is not None:
+            said = await self.local_mode(local)
+            await self.say(said)
+            return said
         if (asked := dispatch.asked_model(text)) is not None:
             said = await self.ask_model(asked[0])
             if asked[1]:            # во фразе больше ничего нет — ответить и закончить

@@ -473,6 +473,8 @@ DEFAULTS: dict = {
         # где делать ничего не надо.
         "tiny_model": "qwen3:0.6b",
         "tiny_provider": "ollama",
+        # Своя нейросеть для «запусти локальную нейросеть» (имя из `ollama list`); пусто — первая установленная.
+        "local_model": "",
         "effort": "low",
         "permission_mode": "auto",
         "chrome": True,
@@ -880,7 +882,9 @@ DEFAULTS: dict = {
     # Присмотр (`guardian.py`): игра в фокусе дольше after_minutes → один вопрос в день про дело.
     # Он сам попросил (25 окт); выключить: `justday config set watch.enabled false`.
     "watch": {"enabled": True, "apps": ["roblox"], "after_minutes": 10,
-              "question": "Уже давно в игре. Домашка сделана? Скинь фото, если да."},
+              "question": "Уже давно в игре. Домашка сделана? Скинь фото, если да.",
+              # Имена окон focus.schedule, в которые игра закрывается сразу (его п.24): ["Работа"].
+              "close_during": []},
     # Local model for private data (mail). Ollama listens on localhost only.
     "local_llm": {"url": "http://127.0.0.1:11434", "model": "qwen3.5:9b", "num_ctx": 16384,
                   "keep_alive": "10m",

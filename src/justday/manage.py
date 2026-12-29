@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from importlib.metadata import PackageNotFoundError
@@ -683,12 +684,64 @@ def models() -> dict:
 
 
 def local_models() -> list[str]:
-    ollama = config.SHARED_DATA / "ollama" / "bin" / "ollama"
-    if not ollama.exists():
+    """Модели на этой видеокарте. Раньше их спрашивали у `ollama list` без $HOME — тот падал,
+    и список в настройках «Локальная» был пуст у всех (29 дек.)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=5) as r:
+            names = [str(m.get("name") or "") for m in json.load(r).get("models") or []]
+    except (OSError, ValueError):
         return []
-    p = subprocess.run([str(ollama), "list"], capture_output=True, text=True, env={"OLLAMA_HOST": "127.0.0.1:11434"})
-    names = [line.split()[0] for line in p.stdout.splitlines()[1:] if line.strip() and not line.startswith("hf.co/")]
-    return [n for n in names if not n.endswith("cloud")]  # `…:cloud` run on ollama.com, not on this GPU
+    # Модели с Hugging Face (`ollama pull hf.co/…`) раньше прятались, и свою скачанную нейросеть
+    # нельзя было ни выбрать, ни запустить голосом. `…:cloud` идут на ollama.com, не на эту карту.
+    return [n.removesuffix(":latest") for n in names if n and not n.endswith("cloud")]
+
+
+# Семейство GGUF → встроенный в Ollama разборщик. Шаблон, вшитый в GGUF с Hugging Face, у qwen3.5
+# падает на системном сообщении Claude Code («System message must be at the beginning», 29 дек.),
+# а встроенный разборщик это умеет и ещё понимает вызовы инструментов.
+# ponytail: только известное сломанное семейство; новое добавлять, когда сломается.
+RENDERERS = {"qwen35": "qwen3.5"}
+
+
+def ready_local(model: str) -> str:
+    """Имя, под которым `model` годится в мозг: она сама или её копия со встроенным разборщиком.
+
+    Копия делается один раз (`ollama create`, веса не копируются) и зовётся `<имя>-justday`."""
+    import urllib.request
+
+    def show(name: str) -> dict:
+        req = urllib.request.Request("http://127.0.0.1:11434/api/show", data=json.dumps({"model": name}).encode(),
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.load(r)
+
+    try:
+        info = show(model)
+    except (OSError, ValueError):
+        return model
+    renderer = RENDERERS.get((info.get("details") or {}).get("family", ""))
+    mf = info.get("modelfile") or ""
+    if not renderer or "\nRENDERER " in "\n" + mf:
+        return model
+    fixed = model.split("/")[-1].replace(":", "-").lower() + "-justday"
+    try:
+        show(fixed)
+        return fixed
+    except (OSError, ValueError):
+        pass
+    keep = [line for line in mf.splitlines() if line.startswith(("FROM ", "SYSTEM ", "PARAMETER "))]
+    body = "\n".join([*keep, "TEMPLATE {{ .Prompt }}", f"RENDERER {renderer}", f"PARSER {renderer}"]) + "\n"
+    ollama = config.SHARED_DATA / "ollama" / "bin" / "ollama"
+    with tempfile.NamedTemporaryFile("w", suffix=".Modelfile", delete=False) as f:
+        f.write(body)
+    try:
+        p = subprocess.run([str(ollama), "create", fixed, "-f", f.name], capture_output=True, text=True,
+                           env={**os.environ, "OLLAMA_HOST": "127.0.0.1:11434"}, timeout=300)
+    finally:
+        os.unlink(f.name)
+    return fixed if p.returncode == 0 else model
 
 
 def memory_files() -> dict:

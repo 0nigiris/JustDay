@@ -40,6 +40,9 @@ class LadderMixin:
         was = (b.get("provider", "claude"), b.get("model", ""))
         light, strong = b.get("light_model") or "haiku", b.get("strong_model") or "sonnet"
         huge = str(b.get("huge_model") or "").strip()
+        # Своя локальная включена его словом: роутер не трогает её, пока он не скажет вернуться.
+        if getattr(self, "_local", False):
+            return was
         # Он сам сказал «перейди на опус» — это сильнее и роутера, и выключенного auto_model.
         pin, until = getattr(self, "_pinned", ("", 0.0))
         if pin and time.monotonic() < until:
@@ -114,6 +117,7 @@ class LadderMixin:
         b["work_mode"] = on
         config.set_value("brain", "work_mode", on)
         self._pinned = ("", 0.0)
+        self._local = False
         if on:
             await self._go((b.get("provider", "claude"), b.get("model", "")),
                            (str(b.get("home_provider") or "claude"), b.get("strong_model") or "sonnet"),
@@ -122,12 +126,45 @@ class LadderMixin:
             return t("Рабочий режим: думаю сонетом, большое — опусом.")
         return t("Рабочий режим выключен.")
 
+    async def local_mode(self, on: bool) -> str:
+        """«Запусти локальную нейросеть»: думать своей моделью на видеокарте, пока не скажет вернуться.
+
+        Модель — brain.local_model, а если её не назвали — первая установленная в Ollama: человек,
+        поставивший себе свою, не должен ещё и искать, куда вписать её имя."""
+        from . import manage
+        b = self.cfg["brain"]
+        was = (b.get("provider", "claude"), b.get("model", ""))
+        home = str(b.get("home_provider") or "claude")
+        self._pinned = ("", 0.0)
+        if not on:
+            if not getattr(self, "_local", False) and was[0] != "ollama":
+                return t("Локальная и так выключена.")
+            self._local = False
+            light = b.get("light_model") or "haiku"
+            ok = await self._go(was, (home, light), dispatch.EFFORT[dispatch.LIGHT] if b.get("auto_effort", True)
+                                else b.get("effort", ""), "сам попросил")
+            return t("Вернулся на {model}.").format(model=light.capitalize()) if ok else t("Не вышло вернуться.")
+        model = str(b.get("local_model") or "").strip()
+        if not model:
+            found = await asyncio.get_running_loop().run_in_executor(None, manage.local_models)
+            tiny = str(b.get("tiny_model") or "")
+            model = next((m for m in found if m != tiny), "")
+        if not model:
+            return t("Локальной нейросети нет: поставь её в Ollama, и я её возьму.")
+        model = await asyncio.get_running_loop().run_in_executor(None, manage.ready_local, model)
+        if not await self._go(was, ("ollama", model), "", "сам попросил"):
+            return t("Не вышло запустить {model}.").format(model=model)
+        self._local = True
+        self._fell_back_at = 0.0          # иначе _try_home сам поднял бы обратно на Claude
+        return t("Думаю локально: {model}. Наружу ничего не уходит.").format(model=model)
+
     async def ask_model(self, level: str) -> str:
         """«Перейди на более умную / опус», «вернись на обычную» — его слово, а не догадка роутера.
 
         Выбор держится, пока он не скажет вернуться или не замолчит на PIN_MINUTES: подписка у
         него одна на всё, и забытый опус к вечеру съел бы лимит. Возвращает фразу для ответа."""
         b = self.cfg["brain"]
+        self._local = False
         light, strong = b.get("light_model") or "haiku", b.get("strong_model") or "sonnet"
         huge = str(b.get("huge_model") or "").strip() or strong
         now = b.get("model", "")
