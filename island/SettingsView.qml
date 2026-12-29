@@ -1684,6 +1684,14 @@ Item {
                     title: JD.tr("Расстояние между значками")
                     SSlider { key: "dock.spacing"; from: 6; to: 48; step: 1; decimals: 0; unit: JD.tr(" точек") }
                 }
+                Row {
+                    title: JD.tr("Как значок идёт за рукой")
+                    subtitle: win.get("dock.drag_style") === "rubber" ? JD.tr("Отстаёт и тянется, как на резинке, пока не оторвётся из дока") : ""
+                    Choice {
+                        key: "dock.drag_style"
+                        options: [{ value: "free", label: JD.tr("Вплотную") }, { value: "rubber", label: JD.tr("На резинке") }]
+                    }
+                }
                 Row { title: JD.tr("Увеличивать под курсором"); subtitle: JD.tr("Ближний значок вырастает, соседи подхватывают волну и расступаются — полоса при этом расширяется. Кошка и часы не увеличиваются: цифру от этого труднее прочитать"); Toggle { checked: win.get("dock.magnify") !== false; onToggled: v => win.set("dock.magnify", v) } }
                 Row {
                     fine: true

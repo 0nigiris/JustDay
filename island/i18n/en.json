@@ -1286,5 +1286,9 @@
   "Настроить приложение": "Customize app",
   "Ярлык этой программы не нашёлся": "This app's shortcut was not found",
   "Параметры запуска": "Launch options",
-  "Панели › Док › Приложение": "Panels › Dock › App"
+  "Панели › Док › Приложение": "Panels › Dock › App",
+  "Как значок идёт за рукой": "How an icon follows the pointer",
+  "Отстаёт и тянется, как на резинке, пока не оторвётся из дока": "Lags and stretches like a rubber band until it tears off the dock",
+  "Вплотную": "Tight",
+  "На резинке": "Rubber band"
 }

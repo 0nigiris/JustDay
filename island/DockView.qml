@@ -195,6 +195,7 @@ Item {
     // — это разговор по сокету тридцать раз в секунду ради того, что и так видно. Наружу порядок
     // уходит один раз, когда значок отпустили.
     readonly property bool reorder: JD.dockCfg.reorder !== false
+    readonly property bool rubber: JD.dockCfg.drag_style === "rubber"
     property string dragKey: ""          // что тащим
     property string pressKey: ""         // под каким закреплённым нажали (до порога DragHandler)
     property real dragLocal: 0           // курсор в координатах карточки
@@ -848,7 +849,13 @@ Item {
                 // Приподнят, только пока палец на значке. Без Behavior нарочно: после отпускания
                 // он сразу на одной линии с остальными, а не продолжает оседать за край.
                 // Вверх значок идёт за курсором, пока хватает окна: дальше его срезал бы край.
-                readonly property real dragLift: dragged ? Math.round(dv.icon * 0.22 + Math.max(0, Math.min(dv.dragAway, dv.headroom * 0.7))) : 0
+                // «На резинке» (пункт 11 его списка 28.12): значок отстаёт от курсора всё сильнее, как на
+                // натянутой резинке, и тянется в длину, пока не оторвётся из дока; оторвался — отпускает.
+                readonly property real liftCap: dv.headroom * 0.7
+                readonly property real pull: Math.max(0, dv.dragAway)
+                readonly property real dragLift: !dragged ? 0 : Math.round(dv.icon * 0.22 + (dv.rubber
+                    ? liftCap * (1 - Math.exp(-pull / (liftCap * 1.6))) : Math.min(pull, liftCap)))
+                readonly property real stretch: dragged && dv.rubber && !dv.dragOut ? 0.14 * Math.min(1, pull / (dv.icon * 0.9)) : 0
                 readonly property real nudgeX: (!dv.slideOn && dv.wheel && dv.nudges.length === dv.lane.length) ? dv.nudges[index] : 0
                 readonly property real slideX: {
                     dv.slideTick
@@ -902,6 +909,16 @@ Item {
                     y: mid - draw / 2 + (dv.atTop ? slot.dragLift : -slot.dragLift) + slot.bounce
                     opacity: slot.dragged ? (dv.dragOut ? 0.35 : 0.86) : (slotTap.pressed ? 0.88 : 1)
                     Behavior on opacity { enabled: JD.animOn; NumberAnimation { duration: JD.durFast; easing.type: JD.easeOut } }
+                    // Тянется от края дока, а не от середины: так видно, к чему значок ещё привязан.
+                    // Отрыв отпускает его пружиной, а не скачком.
+                    transform: Scale {
+                        origin.x: art.width / 2
+                        origin.y: dv.atTop ? 0 : art.height
+                        xScale: 1 - slot.stretch * 0.4
+                        yScale: 1 + slot.stretch
+                        Behavior on yScale { enabled: JD.animOn && (!slot.dragged || dv.dragOut); SpringAnimation { spring: 5; damping: 0.25 } }
+                        Behavior on xScale { enabled: JD.animOn && (!slot.dragged || dv.dragOut); SpringAnimation { spring: 5; damping: 0.25 } }
+                    }
 
                     // Значок меню. Сетка из точек — то, что у этого значка значит «все программы»
                     // на любом рабочем столе; цвета — островка, чтобы он не выглядел чужим.
