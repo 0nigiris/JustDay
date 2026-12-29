@@ -39,3 +39,32 @@ def test_done_keeps_him_quiet_for_the_day(tmp_path):
     run(GAME, t0 + 1, p, said)
     run(GAME, t0 + 900, p, said)
     assert said == []
+
+
+def test_game_in_work_hours_closes_at_once_and_says_why(tmp_path):
+    """Он попросил: игра в рабочее время — закрыть и сказать, а не спрашивать через десять минут."""
+    import asyncio
+    import datetime as dt
+
+    from justday import guardian
+
+    said, closed = [], []
+
+    async def deliver(t):
+        said.append(t)
+
+    async def close(wid):
+        closed.append(wid)
+
+    cfg = {"watch": {"apps": ["roblox"], "close_during": ["Работа"]},
+           "focus": {"schedule": [{"name": "Работа", "from": "09:00", "to": "18:00"}]}}
+    win = [{"id": "w1", "app": "sober", "title": "Roblox", "active": True}]
+    noon = dt.datetime(2026, 12, 28, 12, 0).timestamp()
+    asyncio.run(guardian.tick(win, deliver, cfg, now=noon, path=tmp_path / "g.json", close=close))
+    assert closed == ["w1"] and "до 18:00" in said[0]
+
+    said.clear()
+    closed.clear()
+    evening = dt.datetime(2026, 12, 28, 20, 0).timestamp()
+    asyncio.run(guardian.tick(win, deliver, cfg, now=evening, path=tmp_path / "g.json", close=close))
+    assert closed == [] and said == []

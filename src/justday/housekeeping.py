@@ -71,7 +71,11 @@ class HousekeepingMixin:
                 if time.monotonic() - getattr(self, "_last_guard", 0) > 60:
                     self._last_guard = time.monotonic()
                     try:
-                        await guardian.tick(self._windows or [], self._nudge, self.cfg)
+                        async def _close(wid: str) -> None:
+                            await asyncio.get_running_loop().run_in_executor(
+                                None, lambda: desktop.windows("close", wid=wid))
+
+                        await guardian.tick(self._windows or [], self._nudge, self.cfg, close=_close)
                     except Exception as e:
                         log.info("присмотр: %s", type(e).__name__)
                     # Филин сработал, пока его не было: фото ушли в Telegram, но за компьютером он

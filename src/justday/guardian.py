@@ -15,7 +15,7 @@ import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from . import config
+from . import config, focus
 
 STATE = config.STATE_DIR / "guardian.json"
 
@@ -44,7 +44,8 @@ def watched(windows: list[dict], apps: list[str]) -> str:
 
 
 async def tick(windows: list[dict], deliver: Callable[[str], Awaitable[None]], cfg: dict,
-               now: float | None = None, path: Path = STATE) -> str:
+               now: float | None = None, path: Path = STATE,
+               close: Callable[[str], Awaitable[None]] | None = None) -> str:
     """Один круг (раз в минуту). Возвращает сказанную фразу или пустую строку."""
     opts = cfg.get("watch") or {}
     if not opts.get("enabled", True):
@@ -53,6 +54,16 @@ async def tick(windows: list[dict], deliver: Callable[[str], Awaitable[None]], c
     day = dt.date.fromtimestamp(now).isoformat()
     st = load(path)
     app = watched(windows, [str(a) for a in opts.get("apps") or []])
+    # Дисциплина (его п.24, 28 дек): в рабочее окно расписания игра не ждёт десяти минут и
+    # вопроса — она закрывается сразу, кнопкой окна (как он сам нажал бы крестик), и он слышит почему.
+    slot = focus.current((cfg.get("focus") or {}).get("schedule") or [], dt.datetime.fromtimestamp(now))
+    if app and close and slot and slot["name"] in (opts.get("close_during") or []):
+        wid = next((str(w.get("id")) for w in windows if isinstance(w, dict) and w.get("active")), "")
+        if wid:
+            await close(wid)
+            text = f"Сейчас «{slot['name']}» до {slot['until']}. Игру закрыл."
+            await deliver(text)
+            return text
     since = st.get("since") or {}
     if not app:
         if since:
