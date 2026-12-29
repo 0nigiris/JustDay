@@ -5,7 +5,7 @@ name: check
 # (about 12 seconds, no torch or GPU: the heavy parts are optional extras and the tests do not need them).
 on:
   push:
-    branches: [main]
+    branches: [dev, main, stable]
   pull_request:
 
 jobs:

@@ -5,7 +5,7 @@ name: windows
 # вне экрана и снимает его — снимок лежит рядом с архивом, по нему видно, что островок жив.
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     paths: ["island/**", "src/**", "data/**", "installer/**", "brand/justday.ico", ".github/workflows/windows.yml"]
   workflow_dispatch:
 

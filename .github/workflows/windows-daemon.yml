@@ -4,7 +4,7 @@ name: windows-daemon
 # и стучится к нему так же, как островок, — по 127.0.0.1 с токеном. Журнал демона лежит в артефакте.
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     paths: ["src/**", "pyproject.toml", ".github/workflows/windows-daemon.yml"]
   workflow_dispatch:
 
