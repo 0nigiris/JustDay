@@ -57,3 +57,8 @@ def test_radio_from_his_own_file_finds_the_song_first(monkeypatch):
     assert media.radio_url({"url": "https://www.youtube.com/watch?v=zzz", "title": "x"}).endswith("list=RDzzz")
     assert media.control_word("радио от этой песни") == "radio"
     assert media.control_word("похоже на правду") is None
+
+
+def test_my_flow_plays_his_favourites():
+    """«Включи мой поток» уходило искать на YouTube песню «поток» вместо его любимого вперемешку."""
+    assert media.parse("включи мой поток") == ("library", "")

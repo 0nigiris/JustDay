@@ -57,8 +57,8 @@ _LOCAL = re.compile(r"\b(мо[йеёиюя]\w*|котор\w+|последн\w+|�
 
 # «включи мою музыку» — what is already on disk: the one request that works with no network at all
 _LIBRARY = re.compile(r"^(?:включи|поставь|вруби|запусти|сыграй|play|put on)\s+"
-                      r"(?:мне\s+|me\s+)?(?:мою|моё|мои|свою|нашу|любимую|любимое|my|our|some)?\s*"
-                      r"(?:музыку|песни|плейлист|фонотеку|что-нибудь|что нибудь|"
+                      r"(?:мне\s+|me\s+)?(?:мою|мой|моё|мои|свою|свой|нашу|любимую|любимое|my|our|some)?\s*"
+                      r"(?:музыку|песни|плейлист|фонотеку|что-нибудь|что нибудь|поток|волну|"
                       r"music|songs|playlist|something|anything)$", re.I)
 
 
