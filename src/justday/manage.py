@@ -177,7 +177,16 @@ RELEASES = "https://api.github.com/repos/0nigiris/JustDay/releases/latest"
 
 
 def _ver(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", v.split("-")[0])[:3])
+    """«v0.11.0-beta.2» → (0, 11, 0, 0, 2), «0.11.0» → (0, 11, 0, 1, 0): релиз старше любой своей беты.
+
+    Раньше хвост «-beta.N» отрезался, и бета с релизом выходили равны: сидящий на бете так и не
+    получил бы вышедший релиз той же версии.
+    """
+    head, _, tail = v.lstrip("v").partition("-")
+    nums = [int(x) for x in re.findall(r"\d+", head)[:3]]
+    nums += [0] * (3 - len(nums))
+    beta = re.search(r"(?:beta|b)\.?(\d+)", tail or head[len(".".join(map(str, nums))):])
+    return (*nums, 0 if beta else 1, int(beta.group(1)) if beta else 0)
 
 
 def exe_update_status() -> dict:
@@ -186,8 +195,14 @@ def exe_update_status() -> dict:
     from urllib.request import Request, urlopen
 
     try:
-        with urlopen(Request(RELEASES, headers={"Accept": "application/vnd.github+json"}), timeout=15) as r:
+        # releases/latest не отдаёт pre-release: сидящему на stable беты не предлагаются. Кто сам
+        # включил бету, берёт самый новый выпуск любого вида.
+        beta = str((config.load().get("updates") or {}).get("channel") or "") == "main"
+        with urlopen(Request(RELEASES.replace("/latest", "?per_page=1") if beta else RELEASES,
+                             headers={"Accept": "application/vnd.github+json"}), timeout=15) as r:
             rel = json.load(r)
+        if isinstance(rel, list):
+            rel = rel[0] if rel else {}
     except (OSError, ValueError) as e:
         return {"ok": False, "error": str(e)[:200] or "нет сети"}
     tag, cur = str(rel.get("tag_name", "")), app_version().split()[0]
@@ -210,7 +225,11 @@ def update_status(fetch: bool = True) -> dict:
     # Канал, а не текущая ветка: в main прилетают промежуточные правки по двадцать штук в день, и у
     # тех, кто обновлялся оттуда, док и трей ломались посреди работы. stable двигает человек, когда
     # проверил сам (scripts/promote-stable.sh).
-    branch = str((config.load().get("updates") or {}).get("channel") or "stable")
+    # Пусто — ехать по той ветке, на которой стоим: поставленный с --beta сидит на main и при
+    # обновлении молча переезжал на stable (канал по умолчанию был «stable» для всех, 29 дек.).
+    branch = str((config.load().get("updates") or {}).get("channel") or "")
+    if branch not in ("stable", "main", "dev"):
+        branch = here if here in ("stable", "main", "dev") else "stable"
     if fetch:
         f = git("fetch", "--quiet", "origin", branch)
         if f.returncode != 0:
@@ -251,6 +270,8 @@ def app_version() -> str:
         sha = git("rev-parse", "--short", "HEAD").stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return v
+    if "beta" in v or re.search(r"\db\d", v):  # номер беты уже сам говорит, что это бета
+        return f"{v} · {sha}" if sha else v
     return f"{v} beta · {sha}" if sha else v
 
 
