@@ -68,6 +68,10 @@ TOKEN_FILE = CONFIG_DIR / "control.token"
 CONFIG_FILE = CONFIG_DIR / "config.toml"
 MODELS_DIR = SHARED_DATA / "models"  # wake word, voice activity, Silero TTS: downloaded once, kept across reinstalls
 EVENTS_FILE = STATE_DIR / "events.jsonl"
+# Разговор со своей локальной нейросетью (29 дек.): видит его только она сама. Сюда Claude Code
+# пишет её историю, а облачный Джарвис, другие сессии Claude Code и OpenCode сюда не ходят —
+# запреты в brain/settings.json, ~/.claude/settings.json и opencode.json.
+PRIVATE_DIR = DATA_DIR / "private"
 STATE_FILE = STATE_DIR / "state.json"
 # The repository this package was installed from (editable install) — holds persona + plugin.
 REPO_DIR = Path(__file__).resolve().parents[2]

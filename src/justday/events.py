@@ -16,6 +16,10 @@ log = logging.getLogger("justday")
 
 _listeners: list = []
 _tightened = False
+# Думает своя локальная: в журнал (файл и journald) идёт только что случилось, без слов. Журнал
+# читают облачный мозг и сводки, и сказанное своей модели уехало бы через них наружу.
+private = False
+_PLAIN = {"model", "was", "provider", "why", "subtype", "source"}
 
 
 def subscribe(fn) -> None:
@@ -36,6 +40,8 @@ def live(kind: str, **data: Any) -> None:
 def emit(kind: str, **data: Any) -> None:
     """Append one event. Everything JustDay hears, says and does goes through here."""
     live(kind, **data)
+    if private:
+        data = {k: v for k, v in data.items() if not isinstance(v, str) or k in _PLAIN}
     # `ts` — для глаз, с точностью до секунды; `t` — для замеров: от конца фразы до `heard` и до первого `say`
     # по журналу с секундами не посчитать (пункт 16 плана: «не измерено»).
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "t": round(time.time(), 3), "kind": kind, **data}

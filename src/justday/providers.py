@@ -140,6 +140,19 @@ def is_claude(cfg: dict) -> bool:
     return cfg["brain"].get("provider", "claude") == "claude"
 
 
+def private(cfg: dict) -> bool:
+    """Думает своя модель на этом компьютере: тогда разговор не уходит ни в облако, ни в чужую сессию."""
+    return cfg["brain"].get("provider") == "ollama"
+
+
+def private_dir() -> str:
+    d = config.PRIVATE_DIR / "claude"
+    d.mkdir(parents=True, exist_ok=True)
+    for p in (config.PRIVATE_DIR, d):
+        os.chmod(p, 0o700)
+    return str(d)
+
+
 def env(cfg: dict) -> dict[str, str]:
     """Environment for every Claude Code process JustDay starts (brain and background workers)."""
     b = cfg["brain"]
@@ -169,6 +182,11 @@ def env(cfg: dict) -> dict[str, str]:
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     })
     # unknown model ids get a 200k window assumption; tell Claude Code the real one so it compacts in time
+    if name == "ollama":
+        # История в своей папке, а не в ~/.claude/projects: оттуда её видит любая сессия Claude Code,
+        # и облачный мозг при возврате продолжал тот же разговор — переписка уезжала в Anthropic.
+        out.update({"CLAUDE_CONFIG_DIR": private_dir(), "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1",
+                    "DISABLE_AUTOUPDATER": "1", "DISABLE_FEEDBACK_COMMAND": "1"})
     context = b.get("context_tokens") or (name == "ollama" and _ollama_ctx(model)) or p.get("context")
     if context:
         out["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = str(context)

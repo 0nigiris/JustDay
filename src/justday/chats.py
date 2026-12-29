@@ -13,7 +13,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import config
+from . import config, events
 
 CHAT_NOTE = ("\n\n# Режим чата\nТы пишешь в текстовом чате, а не говоришь вслух: можно разметку, списки и код. "
              "Ничего не озвучивается. Если человек просит сказать что-то голосом, используй `justday say`; "
@@ -119,6 +119,8 @@ def set_meta(chat_id: str, **fields) -> None:
 
 def append(chat_id: str, role: str, text: str) -> dict:
     row = {"role": role, "text": text, "ts": time.time()}
+    if events.private:      # думает своя локальная: переписка живёт только в её закрытой истории
+        return row
     with _path(chat_id).open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     if role == "user" and not meta(chat_id).get("title"):

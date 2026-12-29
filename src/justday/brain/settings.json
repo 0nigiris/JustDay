@@ -220,7 +220,12 @@
       "Read(~/.claude.json)",
       "Read(~/.local/share/opencode/auth.json)",
       "Read(~/.config/opencode/opencode.json)",
-      "Read(/proc/*/environ)"
+      "Read(/proc/*/environ)",
+      "Read(~/.local/share/justday/private/**)",
+      "Edit(~/.local/share/justday/private/**)",
+      "Read(~/.local/share/justday-profiles/*/private/**)",
+      "Edit(~/.local/share/justday-profiles/*/private/**)",
+      "Bash(*justday*private*)"
     ]
   },
   "autoMode": {

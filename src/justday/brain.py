@@ -306,8 +306,8 @@ class Brain:
         within = self.cfg["brain"]["resume_within_hours"] * 3600
         if fresh := self.cfg["brain"].get("fresh_after_minutes", 20):
             within = min(within, fresh * 60)  # тот же порог, что в stale(): после перезапуска тоже
-        if self.persist and state.get("brain_session_id") and time.time() - state.get("brain_last_active", 0) < within:
-            resume = state["brain_session_id"]
+        if self.persist and state.get(self._skey) and time.time() - state.get("brain_last_active", 0) < within:
+            resume = state[self._skey]
         try:
             await self._connect(resume)
         except Exception:
@@ -316,7 +316,14 @@ class Brain:
             log.exception("resume of %s failed, starting a fresh session", resume)
             await self._connect(None)
 
+    @property
+    def _skey(self) -> str:
+        """У своей локальной своя сессия: облачный мозг, продолжив общую, отправил бы её разговор в Anthropic."""
+        return "brain_private_session_id" if providers.private(self.cfg) else "brain_session_id"
+
     async def _connect(self, resume: str | None) -> None:
+        if self.persist and not self.chat:
+            events.private = providers.private(self.cfg)
         if self.cfg["brain"].get("provider") == "ollama_cloud":
             await asyncio.get_running_loop().run_in_executor(None, providers.ensure_cloud_model, self.cfg["brain"]["model"])
         self.client = ClaudeSDKClient(self._options(resume))
@@ -369,7 +376,7 @@ class Brain:
         """New instructions — another character, another name — for the same conversation."""
         async with self._conn_lock:
             await self._stop()
-            await self._connect(events.load_state().get("brain_session_id"))
+            await self._connect(events.load_state().get(self._skey))
 
     async def new_character(self) -> None:
         """Сменили характер или имя: тот же разговор под новой инструкцией.
@@ -386,7 +393,7 @@ class Brain:
     async def new_session(self) -> None:
         async with self._conn_lock:
             await self._stop()
-            events.save_state(brain_session_id=None)
+            events.save_state(**{self._skey: None})
             await self._connect(None)
 
     # ---------- turns ----------
@@ -608,12 +615,13 @@ class Brain:
                 self._pending = []
                 await self._speak(self._last_text)
                 # Background memory writing after response (plan 17.9: запись в фоне после ответа)
-                if self.persist and not self.chat:
+                # Своя локальная в общую память не пишет: её читает облачный мозг, и разговор ушёл бы туда.
+                if self.persist and not self.chat and not providers.private(self.cfg):
                     self._memory_task = asyncio.create_task(self._write_memory_background(self.request, self._last_text))
             self.session_id = msg.session_id
             self._tool_since = None
             if self.persist:
-                events.save_state(brain_session_id=msg.session_id, brain_last_active=time.time())
+                events.save_state(**{self._skey: msg.session_id}, brain_last_active=time.time())
             u = msg.usage or {}
             # Шаги хода перечитывают историю целиком, поэтому вес истории — сумма, делённая на шаги.
             self._context = (u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)

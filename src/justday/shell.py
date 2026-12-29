@@ -203,8 +203,41 @@ def ensure() -> None:
     # Правила: общие для всех сессий и правила самого проекта.
     want = [str(RULES), "AGENTS.md"]
     conf["instructions"] = sorted(set([*(conf.get("instructions") or []), *want]))
+    # Историю своей локальной нейросети видит только она (29 дек.). Запрет ставится последним:
+    # у OpenCode побеждает последнее совпавшее правило.
+    perm = conf.get("permission")
+    perm = dict(perm) if isinstance(perm, dict) else ({"*": perm} if perm else {})
+    for tool in ("read", "edit", "glob", "grep", "list", "bash"):
+        rule = perm.get(tool)
+        rule = dict(rule) if isinstance(rule, dict) else ({"*": rule} if rule else {})
+        rule.pop(PRIVATE_GLOB, None)
+        perm[tool] = {**rule, PRIVATE_GLOB: "deny"}
+    conf["permission"] = perm
     # 0600: сюда копируются env и заголовки MCP-серверов, а в них бывают токены.
     config.write_private(SETTINGS, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
+    lock_private()
+
+
+# Своя папка истории локальной нейросети (`config.PRIVATE_DIR`) и её двойники в профилях.
+PRIVATE_GLOB = "*justday*private*"
+CLAUDE_DENY = ["Read(~/.local/share/justday/private/**)", "Edit(~/.local/share/justday/private/**)",
+               "Read(~/.local/share/justday-profiles/*/private/**)", "Edit(~/.local/share/justday-profiles/*/private/**)",
+               "Bash(*justday*private*)"]
+
+
+def lock_private() -> None:
+    """Любая сессия Claude Code этого человека, даже не знающая про JustDay, не читает историю локальной."""
+    f = CLAUDE_HOME / "settings.json"
+    try:
+        conf = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except ValueError:
+        return          # сломанный руками файл не чиним
+    deny = conf.setdefault("permissions", {}).setdefault("deny", [])
+    if all(d in deny for d in CLAUDE_DENY):
+        return
+    deny += [d for d in CLAUDE_DENY if d not in deny]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(conf, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def logged_in() -> set[str]:

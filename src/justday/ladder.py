@@ -13,6 +13,7 @@ from . import (
     dispatch,
     events,
     fallback,
+    providers,
 )
 from .i18n import t
 
@@ -152,6 +153,8 @@ class LadderMixin:
         if not model:
             return t("Локальной нейросети нет: поставь её в Ollama, и я её возьму.")
         model = await asyncio.get_running_loop().run_in_executor(None, manage.ready_local, model)
+        from . import shell
+        shell.lock_private()      # и чужие сессии Claude Code, и OpenCode — мимо её истории
         if not await self._go(was, ("ollama", model), "", "сам попросил"):
             return t("Не вышло запустить {model}.").format(model=model)
         self._local = True
@@ -224,8 +227,8 @@ class LadderMixin:
 
     async def _fall_back(self, error: str) -> bool:
         """Перейти к запасному поставщику, если отказ похож на лимит. True — перешли."""
-        if not fallback.looks_like_limit(error):
-            return False
+        if not fallback.looks_like_limit(error) or providers.private(self.cfg):
+            return False        # со своей локальной — никуда: запрос ушёл бы в облако
         got = fallback.next_provider(self.cfg)
         if not got:
             log.info("лимит, но переходить некуда")
