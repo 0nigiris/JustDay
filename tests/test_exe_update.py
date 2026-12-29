@@ -93,3 +93,16 @@ def test_rollback_works_after_the_first_jump_from_old_stable(monkeypatch, tmp_pa
     except SystemExit as e:
         assert e.code == 0, e.code
     assert git("rev-parse", "HEAD", cwd=copy) == old and ran
+
+
+def test_version_bump_does_not_leave_user_copy_dirty():
+    """uv.lock с прошлой версией переписывался при установке, и `justday update` видел «ваши изменения»."""
+    import tomllib
+    from pathlib import Path
+
+    from packaging.version import Version
+
+    root = Path(__file__).resolve().parents[1]
+    want = Version(tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"])
+    lock = tomllib.loads((root / "uv.lock").read_text())
+    assert [Version(p["version"]) for p in lock["package"] if p["name"] == "justday"] == [want], "uv lock после смены версии"
