@@ -1407,6 +1407,7 @@ Singleton {
 
     property bool settingsOpen: false
     property string settingsPage: "general"
+    property string editApp: ""   // id ярлыка для страницы «Настроить приложение»
     function openSettings(page) { settingsPage = page || "general"; settingsOpen = true; expanded = false }
     function closeAll() { settingsOpen = false; expanded = false; composeOpen = false; playerOpen = false; trayMenu = null; closeTools() }
     // Островок с настройками лежит слоем поверх окон, и браузер (или папка) открывался под карточкой —

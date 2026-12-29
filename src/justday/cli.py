@@ -707,6 +707,15 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("module", help="отдельные части JustDay: list | restart ID (остров только перерисовывается, док остаётся)")
     sp.add_argument("action", choices=["list", "restart"])
     sp.add_argument("id", nargs="?", default="")
+    sp = sub.add_parser("app", help="ярлык программы: app ID — показать; app ID --set --name … --icon … --exec … [--autostart]; "
+                                    "app ID --reset — вернуть как было")
+    sp.add_argument("id")
+    sp.add_argument("--set", action="store_true")
+    sp.add_argument("--reset", action="store_true")
+    sp.add_argument("--name", default="")
+    sp.add_argument("--icon", default="")
+    sp.add_argument("--exec", dest="exec_", default="")
+    sp.add_argument("--autostart", action="store_true")
     sub.add_parser("ladders", help="роутеры: кто работает сейчас и кто подхватит (нейросеть, голос)")
     sp = sub.add_parser("suitcase", help="чемодан: перенос настроек и ключей на другой ПК одним файлом под паролем (export ФАЙЛ | import ФАЙЛ)")
     sp.add_argument("action", choices=["export", "import"])
@@ -1637,6 +1646,9 @@ def main(argv: list[str] | None = None) -> None:
 
         _print(modules.listing() if a.action == "list" else
                control("module_restart", id=a.id) if config.WINDOWS else modules.restart(a.id))
+    elif a.cmd == "app":
+        _print(control("app_config", id=a.id, op="set" if a.set else "reset" if a.reset else "get",
+                       name=a.name, icon=a.icon, exec=a.exec_, autostart=a.autostart))
     elif a.cmd == "ladders":
         _print(control("ladders"))
     elif a.cmd == "suitcase":

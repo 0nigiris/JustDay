@@ -1276,5 +1276,15 @@
   "Обычный": "Normal",
   "Отзвук": "Reverb",
   "Скорость": "Speed",
-  "Нравится": "Like"
+  "Нравится": "Like",
+  "Запускать при входе": "Start at login",
+  "Значок": "Icon",
+  "Имя значка из темы или путь к картинке": "Theme icon name or path to an image",
+  "Как программа зовётся, чем выглядит и с чем запускается": "What the app is called, how it looks and how it starts",
+  "Команда целиком: к ней можно дописать свои ключи": "The whole command: you can add your own flags",
+  "Не сохранилось": "Not saved",
+  "Настроить приложение": "Customize app",
+  "Ярлык этой программы не нашёлся": "This app's shortcut was not found",
+  "Параметры запуска": "Launch options",
+  "Панели › Док › Приложение": "Panels › Dock › App"
 }

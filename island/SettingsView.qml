@@ -68,7 +68,7 @@ Item {
         memoryPage: "memory", privacyPage: "privacy", diagnosticsPage: "diagnostics", aboutPage: "about" })
     readonly property var pageNames: ({ general: "Общие", character: "Характер", appearance: "Панели › Остров и анимации",
         "panel-top": "Панели › Верхняя панель", "panel-dock": "Панели › Док", "panel-tray": "Панели › Трей", dock: "Панели",
-        widgets: "Виджеты", notifications: "Уведомления", voice: "Голос и звук", media: "Музыка и видео",
+        app: "Панели › Док › Приложение", widgets: "Виджеты", notifications: "Уведомления", voice: "Голос и звук", media: "Музыка и видео",
         buttons: "Кнопки", model: "Модель", mail: "Почта и календарь", people: "Люди", cycle: "Цикл ассистента",
         memory: "Память", privacy: "Приватность", diagnostics: "Диагностика", about: "О программе" })
     FileView { id: selfSrc; path: Quickshell.shellDir + "/SettingsView.qml"; blockLoading: true; watchChanges: false }
@@ -641,7 +641,7 @@ Item {
                     // ссылки с островка и из подсказок.
                     sourceComponent: ({ general: generalPage, character: characterPage, appearance: appearancePage,
                                         dock: dockPage, "panel-top": panelTopPage, "panel-dock": panelDockPage, "panel-tray": panelTrayPage,
-                                        widgets: notifyPage, notifications: notifyPage,
+                                        app: appPage, widgets: notifyPage, notifications: notifyPage,
                                         voice: voicePage, media: mediaPage, buttons: buttonsPage, model: modelPage,
                                         mail: mailPage, people: peoplePage, memory: memoryPage, cycle: cyclePage, privacy: privacyPage,
                                         diagnostics: systemPage, about: systemPage })[win.page]
@@ -3602,6 +3602,50 @@ Item {
                         subtitle: modelData.detail
                         Glyph { name: modelData.ok ? "check" : "x"; size: 18 }
                     }
+                }
+            }
+        }
+    }
+
+    // «Настроить приложение» из меню дока: своя копия ярлыка поверх системной, её видят и меню, и KDE.
+    Component {
+        id: appPage
+        ColumnLayout {
+            id: ap
+            spacing: 6
+            property var c: ({})
+            property bool busy: false
+            function load() { win.run(["app", JD.editApp], v => { ap.c = v && v.app_config ? v.app_config : {} }) }
+            Component.onCompleted: load()
+            BackBar {}
+            PageTitle { title: ap.c.name || JD.editApp; subtitle: JD.tr("Как программа зовётся, чем выглядит и с чем запускается") }
+            Text { visible: ap.c.ok === false; text: JD.tr("Ярлык этой программы не нашёлся"); color: win.t2; font.family: win.font; font.pixelSize: 13 }
+            Group {
+                visible: ap.c.ok === true
+                Row { title: JD.tr("Имя"); Field { id: fName; initial: ap.c.name || "" } }
+                Row { title: JD.tr("Значок"); subtitle: JD.tr("Имя значка из темы или путь к картинке"); Field { id: fIcon; initial: ap.c.icon || "" } }
+                Row { title: JD.tr("Параметры запуска"); subtitle: JD.tr("Команда целиком: к ней можно дописать свои ключи"); Field { id: fExec; implicitWidth: 320; initial: ap.c.exec || "" } }
+                Row { title: JD.tr("Запускать при входе"); Toggle { id: fAuto; checked: !!ap.c.autostart; onToggled: v => checked = v } }
+            }
+            RowLayout {
+                visible: ap.c.ok === true
+                Layout.topMargin: 10
+                spacing: 8
+                Btn {
+                    primary: true; busy: ap.busy; text: JD.tr("Сохранить")
+                    onClicked: {
+                        ap.busy = true
+                        const args = ["app", JD.editApp, "--set", "--name", fName.text, "--icon", fIcon.text, "--exec", fExec.text]
+                        win.run(fAuto.checked ? args.concat(["--autostart"]) : args, v => {
+                            ap.busy = false
+                            win.notify(v && v.ok ? JD.tr("Сохранено") : JD.tr("Не сохранилось"))
+                            ap.load()
+                        })
+                    }
+                }
+                Btn {
+                    visible: !!ap.c.edited; text: JD.tr("Вернуть как было")
+                    onClicked: win.run(["app", JD.editApp, "--reset"], () => ap.load())
                 }
             }
         }

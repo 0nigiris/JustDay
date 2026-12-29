@@ -1948,6 +1948,9 @@ Item {
             }
             out.push({ id: "sep" })
         }
+        // Имя, значок, параметры запуска и автозапуск (пункт 10 его списка 28.12). Только для
+        // программ с ярлыком: у папок и файлов в доке настраивать нечего.
+        if (e.kind === "app" && e.id) out.push({ id: "edit", label: "Настроить приложение", icon: "pencil" })
         out.push({ id: "settings", label: "Настроить док", icon: "sliders-horizontal" })
         return out
     }
@@ -2001,6 +2004,7 @@ Item {
         const e = ctxEntry, wins = ctxWins
         if (what === "menu") JD.toggleStart()
         else if (what === "settings") JD.openSettings("panel-dock")
+        else if (what === "edit") { JD.editApp = e.id; JD.openSettings("app") }
         else if (what === "trash") Quickshell.execDetached(["xdg-open", "trash:///"])
         else if (what === "empty") JD.send({ cmd: "trash_empty" })
         else if (what === "load") JD.openTools("load")

@@ -36,6 +36,74 @@ def _app_dirs() -> list[Path]:
     return out
 
 
+# «Настроить приложение» в доке: своя копия ярлыка в ~/.local/share/applications перекрывает системную
+# для всех (KDE, меню, док), а метка X-JustDay-Edited отличает нашу копию от его собственных ярлыков:
+# «вернуть как было» удаляет только то, что сделали мы.
+_EDITED = "X-JustDay-Edited"
+
+
+def _desktop_path(desktop_id: str) -> Path | None:
+    if "/" in desktop_id or not desktop_id.endswith(".desktop"):
+        return None
+    return next((d / desktop_id for d in _app_dirs() if (d / desktop_id).is_file()), None)
+
+
+def _read_desktop(p: Path) -> configparser.ConfigParser:
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str  # ключи ярлыка различают регистр: Name и name — не одно и то же
+    cp.read(p, encoding="utf-8")
+    return cp
+
+
+def app_config(desktop_id: str) -> dict:
+    p = _desktop_path(desktop_id)
+    if not p:
+        return {"ok": False, "error": "no such app"}
+    e = _read_desktop(p)["Desktop Entry"]
+    return {"ok": True, "id": desktop_id, "name": e.get("Name", ""), "icon": e.get("Icon", ""), "exec": e.get("Exec", ""),
+            "autostart": (HOME / ".config/autostart" / desktop_id).is_file(), "edited": e.get(_EDITED) == "true"}
+
+
+def set_app_config(desktop_id: str, name: str, icon: str, exec_: str, autostart: bool) -> dict:
+    global _apps_cache
+    p = _desktop_path(desktop_id)
+    if not p or not exec_.strip():
+        return {"ok": False, "error": "no such app" if not p else "empty command"}
+    cp = _read_desktop(p)
+    e = cp["Desktop Entry"]
+    if name.strip() and name.strip() != e.get("Name", ""):
+        for k in [k for k in e if k.startswith("Name[")]:  # иначе русский Name[ru] перебил бы новое имя
+            del e[k]
+        e["Name"] = name.strip()
+    if icon.strip():
+        e["Icon"] = icon.strip()
+    e["Exec"] = exec_.strip()
+    if p.parent != HOME / ".local/share/applications" or e.get(_EDITED) == "true":
+        e[_EDITED] = "true"  # его собственный ярлык не метим: «вернуть как было» не должно его удалить
+    for d in (HOME / ".local/share/applications", HOME / ".config/autostart") if autostart else \
+            (HOME / ".local/share/applications",):
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / desktop_id, "w", encoding="utf-8") as f:
+            cp.write(f, space_around_delimiters=False)
+    if not autostart:
+        (HOME / ".config/autostart" / desktop_id).unlink(missing_ok=True)
+    _apps_cache = None
+    return {"ok": True}
+
+
+def reset_app_config(desktop_id: str) -> dict:
+    global _apps_cache
+    mine = HOME / ".local/share/applications" / desktop_id
+    if "/" in desktop_id or not mine.is_file() or _read_desktop(mine)["Desktop Entry"].get(_EDITED) != "true":
+        return {"ok": False, "error": "nothing to reset"}
+    mine.unlink()
+    auto = HOME / ".config/autostart" / desktop_id
+    if auto.is_file() and _read_desktop(auto)["Desktop Entry"].get(_EDITED) == "true":
+        auto.unlink()
+    _apps_cache = None
+    return {"ok": True}
+
+
 # None, а не (0.0, []). time.monotonic() считает секунды с загрузки, поэтому нулевая отметка
 # первые полминуты после включения выглядит свежей: list_apps() отдаёт пустой список, не читая
 # ни одного .desktop, а catalog() сохраняет док без закреплённых значков.

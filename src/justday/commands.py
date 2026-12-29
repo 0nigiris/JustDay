@@ -725,6 +725,20 @@ class CommandsMixin:
             None, lambda: launcher.items(req.get("query", ""), int(req.get("limit") or 40)))
         return {"ok": True, "apps": found}
 
+    async def _cmd_app_config(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """«Настроить приложение» в доке: get | set | reset своего ярлыка"""
+        did = str(req.get("id", ""))
+        did = did if did.endswith(".desktop") else f"{did}.desktop"
+        op = req.get("op", "get")
+        if op == "set":
+            r = await asyncio.to_thread(desktop.set_app_config, did, str(req.get("name", "")), str(req.get("icon", "")),
+                                        str(req.get("exec", "")), bool(req.get("autostart")))
+        elif op == "reset":
+            r = await asyncio.to_thread(desktop.reset_app_config, did)
+        else:
+            r = {"ok": True}
+        return {**r, "app_config": await asyncio.to_thread(desktop.app_config, did)}
+
     async def _cmd_apps_run(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         if req.get("kind") == "link":  # играет долго и сам спрашивает про микс: ответ островку не ждём
             spawn(self.play_music(str(req.get("id", ""))))
