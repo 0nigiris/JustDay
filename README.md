@@ -231,7 +231,7 @@ justday logs -f                          # what it hears and does
 
 ## Contributing
 
-Bugs and ideas — in [Issues](https://github.com/0nigiris/JustDay/issues). Code, comments and commit history are in English; the interface is in Russian and English (`island/i18n`, `src/justday/i18n.py`). The README screenshots are taken in an isolated KWin session with default settings, in both languages: `SHOTS_LANG=ru|en tests/ui/readme_shots.sh`.
+Bugs and ideas — in [Issues](https://github.com/0nigiris/JustDay/issues). Comments and commit messages are in Russian (one change per commit, `type(part): what was done`, see `CLAUDE.md`); the interface is in Russian and English (`island/i18n`, `src/justday/i18n.py`). The README screenshots are taken in an isolated KWin session with default settings, in both languages: `SHOTS_LANG=ru|en tests/ui/readme_shots.sh`.
 
 ## License
 
