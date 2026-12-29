@@ -344,14 +344,14 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         """Journal event → Dynamic Island message (full texts, icons, cards)."""
         if kind == "turn_done":
             self._preapproved_until = 0.0  # an approved draft covers only the task it was made for
-        if self._conf_mic and kind in ("heard", "say", "draft", "tool", "fast"):
+        if self._conf_mic and kind in ("heard", "say", "draft", "tool", "fast", "live"):
             return  # режим конференции: экран видят собеседники, ответ — только в наушниках
         if kind == "tool":  # one line, always: a pasted script must not stretch the island
             msg = {"kind": "tool", "detail": brain_mod.one_line(data.get("label") or data.get("desc", "")),
                    "icon": island.tool_icon(data.get("name", ""), data.get("input", ""))}
         elif kind == "fast":
             msg = {"kind": "fast", "detail": brain_mod.one_line(data.get("desc", "")), "icon": fastpath.last_icon}
-        elif kind in ("heard", "say", "draft"):
+        elif kind in ("heard", "say", "draft", "live"):
             msg = {"kind": kind, "detail": data.get("text", "")}
             # Острова может не быть вовсе (X11, Plasma 5, Quickshell не поставлен): тогда ответ
             # показывает обычное уведомление — иначе он существует только как звук.
@@ -359,7 +359,7 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
                 self.notify(data["text"], icon="dialog-information")
         elif kind == "approval_request":
             msg = {"kind": "approval", "detail": data.get("desc", ""), "reason": data.get("reason", "")}
-        elif kind in ("approval_result", "cancel", "turn_done", "listen_empty", "listen_cancelled"):
+        elif kind in ("approval_result", "cancel", "turn_done", "listen_empty", "listen_cancelled", "live_drop"):
             msg = {"kind": kind}
         elif kind == "worker_start":
             msg = {"kind": "tool", "detail": t("Клод взялся за задачу"), "icon": "applications-development"}

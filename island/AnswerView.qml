@@ -59,6 +59,8 @@ View {
             // движение на полпути, и выделение обрывается ровно там, где человек разогнался.
             // Листать остаётся колесо — им тут и листают.
             interactive: false
+            property bool atBottomish: true
+            onContentYChanged: atBottomish = contentY >= contentHeight - height - 40
             // Полоса видна, пока ответ не помещается: раньше было нечем ни понять, что внизу есть ещё,
             // ни схватиться мышью, если колесо не доходило до окна. За полосу можно тянуть.
             ScrollBar.vertical: ScrollBar {
@@ -75,7 +77,11 @@ View {
                 id: answerText
                 width: parent.width
                 text: JD.answer
-                TextSwap on text {}
+                // Пока ответ пишется, смена текста идёт десять раз в секунду: затухание на каждую мигало бы.
+                TextSwap on text { enabled: JD.animOn && !JD.answerLive }
+                // Пока пишется — держать низ на виду, если человек сам не отлистал выше.
+                onImplicitHeightChanged: if (JD.answerLive && answerScroll.atBottomish)
+                    answerScroll.contentY = Math.max(0, answerScroll.contentHeight - answerScroll.height)
             }
 
             // Кнопка у самого выделения, а не только в заголовке. Выделяют в середине длинного

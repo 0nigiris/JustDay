@@ -25,6 +25,7 @@ from claude_agent_sdk import (
     PermissionResultAllow,
     PermissionResultDeny,
     ResultMessage,
+    StreamEvent,
     SystemMessage,
     TextBlock,
     ToolResultBlock,
@@ -168,6 +169,9 @@ def _window_env(window: int) -> dict[str, str]:
     return {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(int(window))} if window else {}
 
 
+LIVE_MIN = 60          # знаков, после которых текст уже не похож на «сейчас открою…»
+LIVE_EVERY_S = 0.12    # чаще островку не нужно: глаз не успевает, а перерисовка стоит
+
 class BrainError(RuntimeError):
     """Ход кончился ошибкой (лимит, отказ API). Раньше её текст возвращался как ответ и читался
     вслух — «You've hit your session limit», — а запасной поставщик не включался ни разу за месяц
@@ -198,6 +202,7 @@ class Brain:
         self.client: ClaudeSDKClient | None = None
         self.session_id: str | None = None
         self._turn_done = asyncio.Event()
+        self._live, self._live_at, self._live_shown = "", 0.0, False
         self._turn_done.set()
         self._turn_lock = asyncio.Lock()
         self._conn_lock = asyncio.Lock()  # start / new_session / stop must not overlap (a second client orphans the first)
@@ -213,6 +218,7 @@ class Brain:
         self.cancelled = False
         self._spoke_in_turn = False
         self._used_tools = False
+        self._live, self._live_at, self._live_shown = "", 0.0, False
 
     # ---------- lifecycle ----------
     def _options(self, resume: str | None) -> ClaudeAgentOptions:
@@ -273,6 +279,9 @@ class Brain:
             can_use_tool=self._can_use_tool,
             resume=resume,
             extra_args=extra,
+            # Ответ по словам (29 дек.): без частичных сообщений текст приходит одним куском в конце хода,
+            # и человек ждёт, пока модель допишет всё, хотя она пишет быстрее, чем он читает.
+            include_partial_messages=True,
             max_buffer_size=64 * 1024 * 1024,  # screenshots come back as base64 images inside one JSON line
             stderr=lambda line: log.debug("claude: %s", line),
         )
@@ -530,7 +539,33 @@ class Brain:
         finally:
             self._turn_done.set()
 
+    def _stream(self, ev: dict) -> None:
+        """Текст ответа на островок по мере того, как модель его пишет.
+
+        Пояснение перед инструментом («сейчас открою…») показывать не надо, а заранее его не отличить:
+        оно короткое, поэтому текст выходит на экран, только набрав LIVE_MIN знаков, а начавшийся
+        после него инструмент убирает показанное. Голосу это не мешает: читает он по-прежнему
+        итог хода."""
+        if self.chat or not self.persist or self.cancelled:
+            return
+        kind = ev.get("type")
+        if kind == "content_block_start":
+            if (ev.get("content_block") or {}).get("type") == "tool_use" and self._live_shown:
+                events.live("live_drop")
+                self._live_shown = False
+            self._live = ""
+        elif kind == "content_block_delta" and (ev.get("delta") or {}).get("type") == "text_delta":
+            self._live += ev["delta"].get("text", "")
+            now = time.monotonic()
+            if len(self._live.strip()) >= LIVE_MIN and now - self._live_at >= LIVE_EVERY_S:
+                self._live_at = now
+                self._live_shown = True
+                events.live("live", text=self._live.strip())
+
     async def _handle(self, msg) -> None:
+        if isinstance(msg, StreamEvent):
+            self._stream(msg.event or {})
+            return
         if isinstance(msg, AssistantMessage):
             if self._turn_done.is_set():  # a turn Claude started by itself (late injected message, bg task)
                 self._turn_done.clear()

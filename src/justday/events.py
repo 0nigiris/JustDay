@@ -23,13 +23,19 @@ def subscribe(fn) -> None:
     _listeners.append(fn)
 
 
-def emit(kind: str, **data: Any) -> None:
-    """Append one event. Everything JustDay hears, says and does goes through here."""
+def live(kind: str, **data: Any) -> None:
+    """Событие только для экрана, без записи в журнал: ответ по словам шлёт их десятками в секунду,
+    и в журнале каждая буква лежала бы столько раз, сколько слов после неё."""
     for fn in _listeners:
         try:
             fn(kind, data)
         except Exception:
             log.exception("event listener failed")
+
+
+def emit(kind: str, **data: Any) -> None:
+    """Append one event. Everything JustDay hears, says and does goes through here."""
+    live(kind, **data)
     # `ts` — для глаз, с точностью до секунды; `t` — для замеров: от конца фразы до `heard` и до первого `say`
     # по журналу с секундами не посчитать (пункт 16 плана: «не измерено»).
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "t": round(time.time(), 3), "kind": kind, **data}
