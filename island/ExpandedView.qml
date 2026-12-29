@@ -739,9 +739,39 @@ View {
                         }
                         Label2 { text: JD.fmtTime(seek.pl ? seek.pl.length : 0); font.pixelSize: 11; font.features: { "tnum": 1 } }
                     }
+                    // Текст в такт и у чужого плеера: тот же lrclib, что у нашего, по названию из MPRIS
+                    Label2 {
+                        id: fLyric
+                        readonly property var pl: np.own ? null : ev.player
+                        readonly property string want: pl ? JD.cleanTitle(pl.trackTitle) : ""
+                        readonly property int at: {
+                            if (!pl || JD.lyricsFor !== want || !JD.lyrics.length) return -1
+                            let i = -1
+                            for (let k = 0; k < JD.lyrics.length && JD.lyrics[k][0] <= pl.position + 0.3; k++) i = k
+                            return i
+                        }
+                        function ask() {
+                            if (want && ev.shown && JD.lyricsFor !== want)
+                                JD.send({ cmd: "lyrics", title: want, artist: pl.trackArtist || "", duration: pl.length || 0 })
+                        }
+                        onWantChanged: ask()
+                        Connections { target: ev; function onShownChanged() { fLyric.ask() } }
+                        visible: at >= 0 && !np.low
+                        text: at >= 0 ? (JD.lyrics[at][1] || "♪") : ""
+                        color: np.tint; font.pixelSize: 12
+                        Layout.fillWidth: true; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
+                    }
                     RowLayout {
                         visible: !np.low
                         spacing: 8
+                        // «нравится» чужой песне: скачать к себе в фонотеку с отметкой — вкус учится и на Spotify
+                        ModeButton {
+                            property string kept: ""
+                            readonly property string now: ev.player ? JD.cleanTitle(ev.player.trackTitle) : ""
+                            visible: !np.own && !!now; icon: "love"; on: kept === now; tint: np.tint
+                            Accessible.name: JD.tr("Нравится")
+                            onClicked: if (kept !== now) { kept = now; JD.media("keep", { title: now, artist: ev.player.trackArtist || "" }) }
+                        }
                         ModeButton { visible: np.own; icon: "media-playlist-shuffle"; on: !!np.p.shuffle; tint: np.tint
                                      onClicked: JD.media("shuffle", np.p.shuffle ? "off" : "on") }
                         Item { Layout.fillWidth: true }

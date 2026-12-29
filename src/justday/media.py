@@ -654,6 +654,17 @@ def mark_liked(track: dict, like: int) -> None:
         _save_index(idx)
 
 
+def keep(title: str, artist: str = "") -> dict:
+    """«Нравится» песне чужого плеера (Spotify, браузер): скачать её к себе с отметкой. Иначе вкус знал бы
+    только то, что играло в нашем плеере, а слушает он и там."""
+    got = find(f"{artist} {title}".strip(), "music", 1)
+    if not got:
+        raise RuntimeError("not found")
+    track = download_audio(got[0])
+    mark_liked(track, 1)
+    return track
+
+
 def _liking(rec: dict) -> float:
     """Насколько нравится: доигранные плюс, быстрые пропуски вдвое минус. Старые записи без plays — одна игра.
     «Не нравится» выкидывает песню из «что угодно» насовсем, «нравится» — как пять доигрываний."""

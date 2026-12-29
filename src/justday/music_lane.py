@@ -492,6 +492,19 @@ class MusicMixin:
                 m.source = t("радио: {what}", what=seed.get("title", ""))
                 r["done"] = t("радио от «{what}»", what=seed.get("title", ""))
             return r
+        elif action == "keep":  # сердечко у чужого плеера: {"title", "artist"} — скачать к себе как любимое
+            v = value if isinstance(value, dict) else {"title": str(value or "")}
+            if not v.get("title"):
+                return {"ok": False, "error": "what to keep?"}
+
+            async def bg():
+                try:
+                    await asyncio.to_thread(media.keep, str(v["title"]), str(v.get("artist") or ""))
+                except Exception as e:
+                    log.warning("не сохранилась песня чужого плеера: %s", e)
+                    self.publish(kind="error", detail=t("Не сохранилась: {what}", what=v["title"]))
+            spawn(bg(), "keep-song")
+            return {"ok": True, "done": t("сохраняю в фонотеку")}
         elif action in ("like", "dislike", "unlike"):     # сердечко в плеере, «мне нравится эта песня»
             v = {"like": 1, "dislike": -1, "unlike": 0}[action]
             await m.set_like(v)

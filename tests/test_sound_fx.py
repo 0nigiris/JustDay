@@ -62,3 +62,25 @@ def test_radio_from_his_own_file_finds_the_song_first(monkeypatch):
 def test_my_flow_plays_his_favourites():
     """«Включи мой поток» уходило искать на YouTube песню «поток» вместо его любимого вперемешку."""
     assert media.parse("включи мой поток") == ("library", "")
+
+
+def test_foreign_player_gets_lyrics_of_its_own_song(monkeypatch):
+    """Текст в островке был только у нашего плеера: под Spotify или браузером брался текст песни,
+    что когда-то играла у нас, или ничего."""
+    import asyncio
+
+    from justday.commands import CommandsMixin
+
+    asked = []
+    monkeypatch.setattr(media, "lyrics", lambda a, ti, d: asked.append((a, ti)) or [[0.0, "la"]])
+
+    class Fake(CommandsMixin):
+        class music:
+            @staticmethod
+            def state():
+                return {"title": "наша", "artist": "мы"}
+
+    r = asyncio.run(Fake()._cmd_lyrics({"title": "Absolute Zero", "artist": "natori"}, None))
+    assert asked == [("natori", "Absolute Zero")] and r["lyrics_for"] == "Absolute Zero"
+    r = asyncio.run(Fake()._cmd_lyrics({}, None))
+    assert r["lyrics_for"] == "наша"

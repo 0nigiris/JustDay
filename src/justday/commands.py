@@ -479,8 +479,9 @@ class CommandsMixin:
         return {"ok": True, "tracks": rows}
 
     async def _cmd_lyrics(self, req: dict, writer: asyncio.StreamWriter) -> dict:
-        """Текст в такт под обложкой: островок просит его, когда сменилась песня"""
-        st = self.music.state() or {}
+        """Текст в такт под обложкой: островок просит его, когда сменилась песня.
+        title/artist в запросе — песня чужого плеера (Spotify, браузер): текст и ей нужен."""
+        st = {k: req[k] for k in ("title", "artist", "duration") if req.get(k)} if req.get("title") else self.music.state() or {}
         lines = await asyncio.to_thread(media.lyrics, st.get("artist", ""), st.get("title", ""), st.get("duration") or 0)
         return {"ok": True, "lyrics": lines, "lyrics_for": st.get("title", "")}
 
