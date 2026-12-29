@@ -1269,5 +1269,11 @@
   "Лёд": "Ice",
   "Лаванда": "Lavender",
   "Новый год": "New Year",
-  "Новый Claude Code": "New Claude Code"
+  "Новый Claude Code": "New Claude Code",
+  "Бас": "Bass",
+  "Громче": "Louder",
+  "Имя пресета": "Preset name",
+  "Обычный": "Normal",
+  "Отзвук": "Reverb",
+  "Скорость": "Speed"
 }
