@@ -1498,9 +1498,14 @@ def main(argv: list[str] | None = None) -> None:
 
         prev = config.STATE_DIR / "previous-version"
         sha = prev.read_text().strip() if prev.exists() else ""
+        repo = str(config.REPO_DIR)
+        if not sha:
+            # Первый скачок со stable от 5 октября делает ещё старый код, а он точку отката не писал.
+            # git pull сам оставляет прежнюю версию в ORIG_HEAD — её и возвращаем.
+            sha = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", "ORIG_HEAD"],
+                                 capture_output=True, text=True).stdout.strip()
         if not re.fullmatch(r"[0-9a-f]{7,40}", sha):
             sys.exit("нет записанной прошлой версии: обновления ещё не было")
-        repo = str(config.REPO_DIR)
         if subprocess.run(["git", "-C", repo, "status", "--porcelain", "--untracked-files=no"],
                           capture_output=True, text=True).stdout.strip():
             sys.exit("в папке JustDay есть ваши изменения — откат остановлен, чтобы их не потерять")

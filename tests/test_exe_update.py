@@ -63,3 +63,33 @@ def test_windows_on_stable_never_asks_for_prereleases(monkeypatch):
     monkeypatch.setattr(manage.config, "load", lambda: {"updates": {"channel": "main"}})
     assert manage.exe_update_status()["changes"] == ["v0.11.0-beta.1"]
     assert asked[0].endswith("/releases/latest") and "per_page" in asked[1]
+
+
+def test_rollback_works_after_the_first_jump_from_old_stable(monkeypatch, tmp_path):
+    """Со stable от 5 октября обновляет ещё старый код, а он не писал точку отката: --back отвечал «обновления не было»."""
+    import subprocess
+
+    from justday import cli
+
+    def git(*a, cwd):
+        return subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+    origin, copy, state = tmp_path / "origin", tmp_path / "copy", tmp_path / "state"
+    origin.mkdir()
+    state.mkdir()
+    git("init", "-q", "-b", "stable", cwd=origin)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "октябрь", cwd=origin)
+    old = git("rev-parse", "HEAD", cwd=origin)
+    git("clone", "-q", "--depth", "1", "-b", "stable", f"file://{origin}", str(copy), cwd=tmp_path)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "декабрь", cwd=origin)
+    git("pull", "-q", "--ff-only", cwd=copy)                  # так обновляет старый `justday update`
+    monkeypatch.setattr(cli.config, "REPO_DIR", copy)
+    monkeypatch.setattr(cli.config, "STATE_DIR", state)
+    ran, real = [], subprocess.run
+    monkeypatch.setattr(cli.subprocess, "run", lambda c, **k: ran.append(c) or subprocess.CompletedProcess(c, 0, "", "")
+                        if str(c[0]).endswith("install.sh") else real(c, **k))
+    try:
+        cli.main(["update", "--back"])
+    except SystemExit as e:
+        assert e.code == 0, e.code
+    assert git("rev-parse", "HEAD", cwd=copy) == old and ran
