@@ -477,6 +477,21 @@ class MusicMixin:
             await m.set_sound(want)
             return {"ok": True, "done": {"off": t("обычный звук"), "slowed": t("slowed"), "bass": t("больше баса"),
                                          "fast": t("sped up")}.get(want, want)}
+        elif action == "radio":  # «радио от этой песни»; value — имя плейлиста: радио от случайной песни из него
+            import random
+            if value:
+                _, tracks = media.playlist_tracks(str(value))
+                seed = random.choice(tracks) if tracks else None
+            else:
+                seed = m.state()
+            url = seed and await asyncio.to_thread(media.radio_url, seed)
+            if not url:
+                return {"ok": False, "error": t("не от чего включить радио")}
+            r = await self.play_music(url, playlist=True)
+            if r.get("ok"):
+                m.source = t("радио: {what}", what=seed.get("title", ""))
+                r["done"] = t("радио от «{what}»", what=seed.get("title", ""))
+            return r
         elif action in ("like", "dislike", "unlike"):     # сердечко в плеере, «мне нравится эта песня»
             v = {"like": 1, "dislike": -1, "unlike": 0}[action]
             await m.set_like(v)

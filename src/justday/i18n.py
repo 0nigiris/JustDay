@@ -119,7 +119,8 @@ EN = {
     "вперемешку": "shuffle on", "по порядку": "shuffle off", "обычный звук": "normal sound", "больше баса": "more bass",
     "Бас": "Bass", "Громче": "Louder", "Имя пресета": "Preset name", "Обычный": "Normal", "Отзвук": "Reverb",
     "Скорость": "Speed", "звук настроен": "sound set", "пресет сохранён": "preset saved", "пресет удалён": "preset removed", "запомнил, что нравится": "noted, you like it",
-    "больше не поставлю": "won't play it again", "снял отметку": "mark removed",
+    "больше не поставлю": "won't play it again", "снял отметку": "mark removed", "не от чего включить радио": "nothing to start a radio from",
+    "радио: {what}": "radio: {what}", "радио от «{what}»": "radio from “{what}”",
     "в плейлисте «{name}»: {n}": "in playlist «{name}»: {n}", "убрал из плейлиста": "removed from the playlist",
     "видео в острове": "video in the island", "видео в окне": "video in a window", "видео на YouTube": "video on YouTube",
     # mail

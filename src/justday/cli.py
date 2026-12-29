@@ -692,7 +692,8 @@ def main(argv: list[str] | None = None) -> None:
                                        "seek SECONDS | volume 0-130 | repeat off|all|one | shuffle on|off | jump INDEX | "
                                        "color жёлтый|#ffd23f|auto (the colour of the track on the island) | "
                                        "sound slowed|bass|fast|off (slowed for the night, bass for the car, sped up) | "
-                                       "playlists | playlist NAME | playlist_add NAME | playlist_remove NAME (his own playlists)")
+                                       "playlists | playlist NAME | playlist_add NAME | playlist_remove NAME (his own playlists) | "
+                                       "radio [PLAYLIST] (endless mix like this song / like his playlist) | like | dislike | unlike")
     sp.add_argument("action", nargs="?", default="status")
     sp.add_argument("value", nargs="?")
     sp = sub.add_parser("config", help="get / set a setting: config set audio.earcons false; "
@@ -1624,7 +1625,7 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(r, ensure_ascii=False))
         sys.exit(0 if r.get("ok") else 1)
     elif a.cmd == "player":
-        r = control("media", timeout=15, action=a.action, value=a.value)
+        r = control("media", timeout=60 if a.action == "radio" else 15, action=a.action, value=a.value)  # радио ищет микс
         print(json.dumps(r, ensure_ascii=False, indent=1))
         sys.exit(0 if r.get("ok") else 1)
     elif a.cmd == "confirm-message":

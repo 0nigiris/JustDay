@@ -48,3 +48,12 @@ def test_disliked_song_never_comes_back_in_anything(monkeypatch, tmp_path):
     assert any("song0" in s for s in media.taste()["skipped"])
     media.mark_liked({"id": "0", "kind": "music"}, 0)
     assert "song0" in [r["title"] for r in media.favourites()]
+
+
+def test_radio_from_his_own_file_finds_the_song_first(monkeypatch):
+    """Радио от песни с диска (без ссылки YouTube) не включалось: микс строится от id ролика, а у файла его нет."""
+    monkeypatch.setattr(media, "find", lambda q, kind, n: [{"id": "abc123"}] if "Kanaria BRAIN" in q else [])
+    assert media.radio_url({"title": "BRAIN", "artist": "Kanaria", "file": "/x.m4a"}).endswith("v=abc123&list=RDabc123")
+    assert media.radio_url({"url": "https://www.youtube.com/watch?v=zzz", "title": "x"}).endswith("list=RDzzz")
+    assert media.control_word("радио от этой песни") == "radio"
+    assert media.control_word("похоже на правду") is None

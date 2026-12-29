@@ -259,6 +259,8 @@ _CONTROLS = [
     (re.compile(r"^(сделай |включи |добавь |давай )?(больше )?(бас\w*|bass)( побольше)?$"), "sound_bass"),
     (re.compile(r"^(сделай |включи |давай )?(sped up|спид ап|ускорь|ускоренн\w*|побыстрее)( версию| звук| песню| трек)?$"), "sound_fast"),
     (re.compile(r"^(верни|сделай|включи) (обычный|нормальный) звук$|^(убери|выключи|сними) (эффект\w*|slowed|слоуд|бас\w*)$"), "sound_off"),
+    (re.compile(r"^(включи |поставь |давай )?(радио|микс|похож\w*)( от| по| на основе| как)? (эт\w+|тако\w+)( песн\w+| трек\w*| музык\w*)?$"), "radio"),
+    (re.compile(r"^(включи |поставь )?(похож\w+|такое же|такую же)( музык\w*| песн\w+)?$|^(start )?radio( from this| like this)?$"), "radio"),
     (re.compile(r"^(мне )?(нравится|люблю|лайк)( эт\w+)?( песн\w+| трек)?$|^(i )?like (this|it)( song| track)?$"), "like"),
     (re.compile(r"^(мне )?не нравится( эт\w+)?( песн\w+| трек)?$|^(больше )?не (ставь|включай) (эту|это|её|ее)( песню)?$|^dislike( this)?$"), "dislike"),
     (re.compile(r"^(перемешай|перемешать|включи перемешивание|в случайном порядке|вперемешку|shuffle( on)?)( все| всё| песни| плейлист| очередь)?$"), "shuffle_on"),
@@ -676,6 +678,16 @@ def taste(n: int = 12) -> dict:
             "skipped": disliked[:n], "liked_count": len(liked)}
 
 
+def radio_url(track: dict) -> str | None:
+    """Бесконечный микс YouTube от этой песни (`list=RD<id>`) — то же радио, что у YouTube Music.
+    Песня с диска без ссылки ищется по названию: иначе радио от своих файлов не включалось бы вовсе."""
+    vid = (parse_youtube(track.get("url", "")) or {}).get("video") if is_url(track.get("url", "")) else None
+    if not vid and track.get("title"):
+        got = find(f"{track.get('artist', '')} {track['title']}".strip(), "music", 1)
+        vid = got[0].get("id") if got else None
+    return f"https://www.youtube.com/watch?v={vid}&list=RD{vid}" if vid else None
+
+
 def favourites() -> list[dict]:
     """То, что ему нравится, — для «включи что угодно / мою музыку». Пропущенные не попадают вовсе;
     если вкуса ещё нет (новая установка), вся фонотека."""
@@ -896,6 +908,8 @@ def playlist_word(text: str) -> tuple[str, str] | None:
     for rx, act in ((_PL_ADD, "playlist_add"), (_PL_DEL, "playlist_remove")):
         if m := rx.match(t):
             return act, m[1]
+    if (m := re.match(r"^(?:включи |поставь )?(?:радио|микс) (?:по|от|из) плейлист\w* (.+)$", t)) and playlist_tracks(m[1])[1]:
+        return "radio", m[1]
     if (m := _PL_PLAY.match(t)) and playlist_tracks(m[1])[1]:
         return "playlist", m[1]
     return None
