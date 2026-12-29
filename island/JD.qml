@@ -266,6 +266,7 @@ Singleton {
         }
     }
 
+    property bool answerLive: false        // ответ ещё пишется: без мерцания смены текста, лист едет вниз
     property string activity: ""           // one line of what is happening (heard text, tool, draft)
     // the status line is one line by definition: a pasted script would otherwise stretch the island
     function flat(s) { return String(s || "").replace(/\s+/g, " ").trim().slice(0, 160) }
@@ -699,6 +700,11 @@ Singleton {
         send({ cmd: "apps_pin", kind: item.kind, id: item.id })
         pinRefresh.restart()
     }
+    function unsuggestFromMenu(item) {
+        if (!item) return
+        send({ cmd: "apps_unsuggest", kind: item.kind, id: item.id })
+        pinRefresh.restart()
+    }
     function folderFromMenu(name, item) {
         if (!item || !String(name).trim()) return
         send({ cmd: "apps_folder", name: String(name), kind: item.kind, id: item.id })
@@ -859,6 +865,24 @@ Singleton {
             return who.length > 2 && name.indexOf(who) >= 0
         }) || null
     }
+
+    // Наушники отключились (сели Buds, вынул провод) — музыка встаёт на паузу, а не продолжает из
+    // колонок на всю комнату. Подсмотрено у Alnyz/dynamic-island (MIT), 29 дек. Смотрим только
+    // переход «личный → нет»: при запуске, с колонок на колонки и с колонок на наушники — тишина.
+    readonly property bool privateOut: {
+        const s = Pipewire.defaultAudioSink
+        if (!s) return false
+        const pr = s.properties || {}
+        return /^bluez_output/.test(s.name || "") || /headphone|headset/i.test((s.name || "") + " " + (s.description || ""))
+            || pr["device.form_factor"] === "headphone" || pr["device.form_factor"] === "headset"
+    }
+    property bool privateWas: false
+    onPrivateOutChanged: {
+        if (privateWas && !privateOut)
+            for (const p of Mpris.players.values) if (p.isPlaying && p.canPause) p.pause()
+        privateWas = privateOut
+    }
+    PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
 
     readonly property string dockPlace: dockCfg.position || "bottom"
     readonly property string trayPlace: trayCfg.position || "left"
@@ -1735,7 +1759,7 @@ Singleton {
         // значки панели инструментов
         "smile", "clipboard", "memory-stick", "hard-drive", "thermometer", "network", "wifi", "bluetooth", "gauge",
         "trash-2", "grip-vertical", "camera", "minus", "star", "wifi-off", "list-plus", "arrow-left", "pencil", "minimize-2",
-        "mic-off", "sliders-horizontal", "volume-1", "lock", "star",
+        "mic-off", "sliders-horizontal", "volume-1", "lock", "star", "pin", "pin-off", "eye-off",
         "arrow-right", "circle-stop", "coffee", "anchor", "cat", "drama"
     ]
     // "" when the island has no glyph of its own for this name
@@ -2113,7 +2137,11 @@ Singleton {
         case "heard": activity = "«" + flat(m.detail) + "»"; activityIcon = "audio-input-microphone"; break
         case "tool": activity = flat(m.detail); activityIcon = m.icon || ""; break
         case "draft": activity = flat(m.detail); break
-        case "say": answer = m.detail; answerOpen = true; answerTimer.stop(); break
+        case "say": answer = m.detail; answerLive = false; answerOpen = true; answerTimer.stop(); break
+        // Ответ по словам, пока модель его пишет; «say» в конце заменит его тем же текстом целиком.
+        case "live": answer = m.detail; answerLive = true; answerOpen = true; answerTimer.stop(); break
+        // Это было пояснение перед инструментом, а не ответ: убрать.
+        case "live_drop": if (answerLive) { answerOpen = false; answerLive = false } break
         case "fast": flash(m.detail, m.icon, accentGreen); break
         case "approval": approvalText = m.detail; approvalReason = m.reason || ""; break
         case "approval_result": approvalText = ""; break

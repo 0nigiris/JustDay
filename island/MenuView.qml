@@ -471,12 +471,6 @@ Item {
                                           : (modelData.sub || "")
                                 }
                             }
-                            Icon {
-                                visible: modelData.kind !== "file" && modelData.kind !== "window" && JD.isPinned(modelData)
-                                name: "star"
-                                implicitSize: 13
-                                tint: JD.accentOrange
-                            }
                         }
                         ColumnLayout {
                             visible: !mv.asList
@@ -506,14 +500,8 @@ Item {
                                 text: modelData.name
                             }
                         }
-                        // Звёздочка в углу: закреплённое видно, не наводя мышь.
-                        Icon {
-                            anchors { top: parent.top; right: parent.right; topMargin: 6; rightMargin: 6 }
-                            visible: !mv.asList && modelData.kind !== "file" && modelData.kind !== "window" && JD.isPinned(modelData) && !JD.menuSearching
-                            name: "star"
-                            implicitSize: 13
-                            tint: JD.accentOrange
-                        }
+                        // Звёздочек в углу больше нет (29 дек.: «грязно и мусорно»): закреплённое стоит первым,
+                        // а что закреплено, говорит меню правой кнопки — «Открепить» или «Закрепить».
                         // Открытое окно — это переход к нему, а не второй запуск, и об этом надо сказать.
                         Label2 {
                             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: -2 }
@@ -525,7 +513,7 @@ Item {
                         onHoveredChanged: mv.hintFor(hovered, (modelData.sub ? modelData.name + "  ·  " + modelData.sub : modelData.name)
                             + (modelData.kind === "window" ? "  ·  перейти к окну"
                                : modelData.kind === "file" ? "  ·  открыть"
-                               : "  ·  правой кнопкой — закрепить или в каталог"))
+                               : "  ·  правой кнопкой — закрепить, убрать или в каталог"))
                         onClicked: JD.runFromMenu(modelData)
                         // Правой кнопкой — короткий список: закрепить и разложить по своим каталогам.
                         // Раньше правая кнопка сразу закрепляла, но каталогам (28.12) нужен выбор куда.
@@ -709,7 +697,11 @@ Item {
             y: 6
             width: parent.width - 12
             Repeater {
-                model: ctx.item === null ? [] : [{ id: "pin", label: JD.isPinned(ctx.item) ? "Открепить" : "Закрепить", icon: "star" }]
+                model: ctx.item === null ? [] : [{ id: "pin", label: JD.isPinned(ctx.item) ? "Открепить" : "Закрепить",
+                                                   icon: JD.isPinned(ctx.item) ? "pin-off" : "pin" }]
+                    // Предложенное из недавних можно убрать: у него эти программы и так в доке (29 дек.).
+                    .concat(JD.menuGroup === "fav" && !JD.isPinned(ctx.item)
+                            ? [{ id: "hide", label: "Не предлагать", icon: "eye-off" }] : [])
                     .concat(JD.menuFolders.map(n => ({ id: "f", name: n, label: n, icon: "folder-open",
                                                        on: (ctx.item.folders || []).indexOf(n) >= 0 })))
                     .concat([{ id: "new", label: "Новый каталог…", icon: "plus" }])
@@ -750,6 +742,7 @@ Item {
                         onTapped: {
                             if (crow.modelData.id === "new") { ctx.naming = true; nameIn.text = ""; nameIn.forceActiveFocus(); return }
                             if (crow.modelData.id === "pin") JD.pinFromMenu(ctx.item)
+                            else if (crow.modelData.id === "hide") JD.unsuggestFromMenu(ctx.item)
                             else JD.folderFromMenu(crow.modelData.name, ctx.item)
                             ctx.close()
                         }

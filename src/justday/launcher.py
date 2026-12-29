@@ -23,6 +23,8 @@ from . import config, desktop, filesearch, glyphs, media
 RECENT_FILE = config.STATE_DIR / "launcher-recent.json"
 FAV_FILE = config.STATE_DIR / "launcher-favourites.json"
 FOLDERS_FILE = config.STATE_DIR / "launcher-folders.json"
+# Что не предлагать в «Избранном» среди недавних: у него эти программы и так в доке (29 дек.).
+HIDDEN_FILE = config.STATE_DIR / "launcher-hidden.json"
 RECENT_MAX = 40
 FAV_MAX = 24
 
@@ -335,6 +337,26 @@ def pin(kind: str, ident: str, on: bool | None = None) -> dict:
     return {"ok": True, "pinned": on, "favourites": favourites()}
 
 
+def hidden() -> list[str]:
+    try:
+        got = json.loads(HIDDEN_FILE.read_text(encoding="utf-8"))
+        return [str(k) for k in got] if isinstance(got, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def unsuggest(kind: str, ident: str) -> dict:
+    """Больше не предлагать среди недавних. Закрепить по-прежнему можно, и закреплённое видно."""
+    key = f"{kind}:{ident}"
+    keep = [k for k in hidden() if k != key] + [key]
+    config.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        HIDDEN_FILE.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        return {"ok": False}
+    return {"ok": True}
+
+
 def folders() -> dict[str, list[str]]:
     """Свои каталоги: имя → ключи программ. Порядок — в каком создавал."""
     try:
@@ -399,7 +421,8 @@ def catalog() -> dict:
     # Закреплённые, а за ними недавние. Раньше недавние показывались, только пока избранное пусто:
     # первое же закреплённое их вытесняло, и он закрепил половину программ, чтобы было что открыть.
     pinned = [by_key[k] for k in fav if k in by_key]
-    pinned += [by_key[k] for k in recents() if k in by_key and k not in fav][:12]
+    off = set(hidden())
+    pinned += [by_key[k] for k in recents() if k in by_key and k not in fav and k not in off][:12]
 
     counts: dict[str, int] = {}
     for r in rows:

@@ -791,6 +791,9 @@ class CommandsMixin:
     async def _cmd_apps_pin(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         return launcher.pin(str(req.get("kind", "app")), str(req.get("id", "")), req.get("on"))
 
+    async def _cmd_apps_unsuggest(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        return launcher.unsuggest(str(req.get("kind", "app")), str(req.get("id", "")))
+
     async def _cmd_apps_folder(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         return launcher.folder(str(req.get("name", "")), str(req.get("kind", "app")), str(req.get("id", "")), req.get("on"))
 

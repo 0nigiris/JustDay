@@ -365,6 +365,10 @@ def docked(monkeypatch, tmp_path):
     monkeypatch.setattr(dock.config, "STATE_DIR", tmp_path)
     monkeypatch.setattr(dock, "PIN_FILE", tmp_path / "dock.json")
     monkeypatch.setattr(dock, "CATALOG_FILE", tmp_path / "dock-catalog.json")
+    # Пустой док засевается из «Избранного» меню. Без этого тест читал его настоящее избранное
+    # и падал, стоило ему закрепить там Steam (29 дек.).
+    monkeypatch.setattr(dock.launcher, "favourites", lambda: [])
+    monkeypatch.setattr(dock.launcher, "recents", lambda: [])
     monkeypatch.setattr(desktop, "list_apps", lambda: [
         {"id": "org.kde.dolphin", "name": "Dolphin", "name_ru": "", "generic": "", "keywords": "",
          "icon": "system-file-manager", "categories": "System;FileManager;", "exec": "dolphin %u", "wmclass": ""},
@@ -901,3 +905,22 @@ def test_fresh_user_dock_is_not_grey_sheets(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(dock.kde, "KREAD", "/nonexistent")
     monkeypatch.setattr(dock.config, "CONFIG_DIR", tmp_path / "cfg" / "justday")
     assert dock.icon_theme() == "breeze"
+
+
+def test_suggested_app_can_be_told_to_stay_out_of_favourites(monkeypatch, tmp_path):
+    """Он держит программы в доке, а «Избранное» всё равно предлагало их среди недавних (29 дек.)."""
+    from justday import desktop, launcher
+
+    monkeypatch.setattr(launcher, "RECENT_FILE", tmp_path / "r.json")
+    monkeypatch.setattr(launcher, "FAV_FILE", tmp_path / "f.json")
+    monkeypatch.setattr(launcher, "HIDDEN_FILE", tmp_path / "h.json")
+    monkeypatch.setattr(launcher, "FOLDERS_FILE", tmp_path / "d.json")
+    monkeypatch.setattr(launcher.config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(desktop, "list_games", lambda: [])
+    monkeypatch.setattr(desktop, "list_apps", lambda: [
+        {"id": i, "name": i, "name_ru": "", "generic": "", "keywords": "", "icon": "", "categories": "Network;",
+         "exec": i, "wmclass": ""} for i in ("claude-code", "firefox")])
+    launcher.remember("app", "claude-code")
+    launcher.remember("app", "firefox")
+    launcher.unsuggest("app", "claude-code")
+    assert launcher.catalog()["pinned"] == ["app:firefox"]
