@@ -117,6 +117,8 @@ EN = {
     "Где включить: в острове, в окне или на ютубе?": "Where should I play it: in the island, in a window or on YouTube?",
     "переключил": "switched", "повтор выключен": "repeat off", "повтор всего": "repeat all", "повтор песни": "repeat one",
     "вперемешку": "shuffle on", "по порядку": "shuffle off", "обычный звук": "normal sound", "больше баса": "more bass",
+    "Бас": "Bass", "Громче": "Louder", "Имя пресета": "Preset name", "Обычный": "Normal", "Отзвук": "Reverb",
+    "Скорость": "Speed", "звук настроен": "sound set", "пресет сохранён": "preset saved", "пресет удалён": "preset removed",
     "в плейлисте «{name}»: {n}": "in playlist «{name}»: {n}", "убрал из плейлиста": "removed from the playlist",
     "видео в острове": "video in the island", "видео в окне": "video in a window", "видео на YouTube": "video on YouTube",
     # mail

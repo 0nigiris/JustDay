@@ -472,11 +472,28 @@ class MusicMixin:
             value = action[6:] or value
             want = {"slow": "slowed", "медленно": "slowed", "speed": "fast", "sped": "fast", "быстро": "fast",
                     "бас": "bass", "обычно": "off", "normal": "off"}.get(str(value or "off"), str(value or "off"))
-            if want not in media.SOUNDS:
-                return {"ok": False, "error": f"unknown sound {value!r}: slowed | bass | fast | off"}
+            if want not in media.presets():
+                return {"ok": False, "error": f"unknown sound {value!r}: " + " | ".join(media.presets())}
             await m.set_sound(want)
             return {"ok": True, "done": {"off": t("обычный звук"), "slowed": t("slowed"), "bass": t("больше баса"),
-                                         "fast": t("sped up")}[want]}
+                                         "fast": t("sped up")}.get(want, want)}
+        elif action == "fx":                # ползунки из островка: {"speed": 0.9, "bass": 6, …}
+            await m.set_sound("custom", value if isinstance(value, dict) else {})
+            return {"ok": True, "done": t("звук настроен")}
+        elif action == "fx_save":           # «сохранить как»: имя пресета, текущие ползунки
+            name = str(value or "").strip()[:24]
+            if not name or name in media.SOUNDS:
+                return {"ok": False, "error": "name"}
+            media.save_preset(name, m.fx)
+            m.sound = name
+            m._changed(force=True)
+            return {"ok": True, "done": t("пресет сохранён")}
+        elif action == "fx_forget":
+            if str(value) in media.SOUNDS:
+                return {"ok": False, "error": "built-in"}
+            media.save_preset(str(value), None)
+            m._changed(force=True)
+            return {"ok": True, "done": t("пресет удалён")}
         else:
             return {"ok": False, "error": f"unknown action {action}"}
         return {"ok": True, "done": {"pause": t("пауза"), "resume": t("воспроизведение"), "toggle": t("пауза"),

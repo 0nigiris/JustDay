@@ -1279,8 +1279,74 @@ def window_command(*args) -> bool:
 
 
 # ───────────── the music player (mpv over JSON IPC) ─────────────
-SOUNDS = {"off": (1.0, ""), "slowed": (0.85, "aecho=0.8:0.6:70|140:0.35|0.2"),
-          "bass": (1.0, "bass=g=9:f=90,alimiter=limit=0.95"), "fast": (1.2, "")}
+# Ползунки звука как в grab: скорость, отзвук, бас, громче, lo-fi, hi-fi и пять полос эквалайзера.
+# Готовые режимы — те же ползунки, поэтому «slowed, только баса побольше» делается одним движением.
+FX = {"speed": 1.0, "reverb": 0.0, "bass": 0.0, "louder": 0.0, "lofi": 0.0, "hifi": 0.0,
+      "eq": [0.0, 0.0, 0.0, 0.0, 0.0]}
+EQ_HZ = (60, 250, 1000, 4000, 12000)
+SOUNDS = {"off": {}, "slowed": {"speed": 0.85, "reverb": 0.5}, "bass": {"bass": 9.0}, "fast": {"speed": 1.2}}
+PRESETS_FILE = config.DATA_DIR / "sound-presets.json"
+
+
+def fx_clean(fx: dict | None) -> dict:
+    """Ползунки в своих пределах: из островка и из голоса приходит что угодно."""
+    out = {**FX, "eq": list(FX["eq"])}
+    lim = {"speed": (0.5, 1.5), "reverb": (0, 1), "bass": (0, 15), "louder": (0, 10), "lofi": (0, 1), "hifi": (0, 1)}
+    for k, (lo, hi) in lim.items():
+        try:
+            out[k] = min(hi, max(lo, float((fx or {}).get(k, out[k]))))
+        except (TypeError, ValueError):
+            pass
+    eq = (fx or {}).get("eq")
+    if isinstance(eq, list):
+        for i, g in enumerate(eq[:5]):
+            try:
+                out["eq"][i] = min(12.0, max(-12.0, float(g)))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def fx_chain(fx: dict) -> str:
+    """Ползунки → фильтры ffmpeg для mpv. Пустая строка — звук как есть."""
+    f, parts = fx_clean(fx), []
+    parts += [f"equalizer=f={hz}:t=o:w=1.2:g={g:g}" for hz, g in zip(EQ_HZ, f["eq"]) if g]
+    if f["bass"]:
+        parts.append(f"bass=g={f['bass']:g}:f=90")
+    if f["lofi"]:       # приглушённый верх и узкая полоса — как с кассеты
+        parts.append(f"lowpass=f={round(16000 - f['lofi'] * 12500)},highpass=f={round(20 + f['lofi'] * 180)}")
+    if f["hifi"]:       # больше воздуха сверху и шире стерео
+        parts.append(f"treble=g={f['hifi'] * 6:g}:f=8000,extrastereo=m={1 + f['hifi'] * 0.6:g}")
+    if f["reverb"]:
+        r = f["reverb"]
+        parts.append(f"aecho=0.8:{0.4 + r * 0.4:.2f}:{round(40 + r * 60)}|{round(90 + r * 100)}:{r * 0.5:.2f}|{r * 0.3:.2f}")
+    if f["louder"]:
+        parts.append(f"volume={f['louder']:g}dB")
+    if parts:           # бас и «громче» иначе хрипят на пиках
+        parts.append("alimiter=limit=0.95")
+    return ",".join(parts)
+
+
+def presets() -> dict:
+    """Свои пресеты человека поверх готовых."""
+    try:
+        own = json.loads(PRESETS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = {}
+    return {**{k: fx_clean(v) for k, v in SOUNDS.items()}, **{k: fx_clean(v) for k, v in own.items() if isinstance(v, dict)}}
+
+
+def save_preset(name: str, fx: dict | None) -> None:
+    try:
+        own = json.loads(PRESETS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = {}
+    if fx is None:
+        own.pop(name, None)
+    else:
+        own[name] = fx_clean(fx)
+    PRESETS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PRESETS_FILE.write_text(json.dumps(own, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 class MusicPlayer:
@@ -1303,7 +1369,7 @@ class MusicPlayer:
         self._task: asyncio.Task | None = None
         self.loading: dict | None = None  # {"title", "progress"} while a song downloads
         self.shuffle = False
-        self.sound = "off"
+        self.sound, self.fx = "off", fx_clean({})
         self._order: dict[str, int] = {}
         self._seq = 0
         self.source = ""  # what is playing as a whole: a playlist / album / artist name
@@ -1336,7 +1402,7 @@ class MusicPlayer:
             # Оба запуска — в потоке: до десяти секунд ожидания в цикле событий — это замёрзший демон (Р-33).
             await asyncio.to_thread(subprocess.run, ["systemctl", "--user", "stop", UNIT], capture_output=True, timeout=10)
             SOCK.unlink(missing_ok=True)
-        self.sound = "off"  # новый mpv начинает без slowed/баса, и кнопка не должна врать
+        self.sound, self.fx = "off", fx_clean({})  # новый mpv начинает без slowed/баса, и кнопка не должна врать
         args = ["mpv", "--idle=yes", "--no-video", "--no-terminal", "--audio-display=no",
                 f"--input-ipc-server={PIPE if config.WINDOWS else SOCK}",
                 "--audio-client-name=JustDay", f"--volume={self.volume}", "--volume-max=200", "--gapless-audio=weak",
@@ -1480,7 +1546,8 @@ class MusicPlayer:
                   "thumb": (self._tracks.get(f["filename"]) or {}).get("thumb", ""),
                   "cover": cover_color(self._tracks.get(f["filename"]) or {})}
                  for i, f in enumerate(playlist[max(0, start - 2):start + 40], max(0, start - 2))]
-        return {"repeat": self.repeat, "shuffle": self.shuffle, "sound": self.sound,
+        return {"repeat": self.repeat, "shuffle": self.shuffle, "sound": self.sound, "fx": self.fx,
+                "presets": sorted(presets()),
                 "source": self.source, "queue": queue,"title": t.get("title") or (self.loading or {}).get("title", ""), "artist": t.get("artist", ""),
                 "thumb": t.get("thumb", ""), "file": cur, "url": t.get("url", ""),
                 # what the music is about, when that is known; otherwise the brightest pixel of the cover
@@ -1613,16 +1680,17 @@ class MusicPlayer:
         self.shuffle = on
         self._changed(force=True)
 
-    async def set_sound(self, mode: str) -> None:
-        """Как в grab: slowed на ночь (медленнее, ниже и с отзвуком), bass для машины, sped up для зала.
-        Скорость без коррекции высоты — так звучат настоящие slowed/sped up, а не растянутая запись."""
-        speed, chain = SOUNDS[mode]
-        await self.command("set_property", "audio-pitch-correction", speed == 1.0)
-        await self.command("set_property", "speed", speed)
+    async def set_sound(self, mode: str, fx: dict | None = None) -> None:
+        """Как в grab: slowed на ночь (медленнее, ниже и с отзвуком), bass для машины, sped up для зала,
+        или свои ползунки (`fx`). Скорость без коррекции высоты — так звучат настоящие slowed/sped up."""
+        fx = fx_clean(presets().get(mode) if fx is None else fx)
+        chain = fx_chain(fx)
+        await self.command("set_property", "audio-pitch-correction", fx["speed"] == 1.0)
+        await self.command("set_property", "speed", fx["speed"])
         await self.command("af", "remove", "@fx")
         if chain:
             await self.command("af", "add", f"@fx:lavfi=[{chain}]")
-        self.sound = mode
+        self.sound, self.fx = mode, fx
         self._changed(force=True)
 
     async def seek(self, seconds: float) -> None:

@@ -12,6 +12,13 @@ View {
     Behavior on tint { enabled: JD.animOn; ColorAnimation { duration: JD.durSlow; easing.type: JD.easeOut } }
     property real now: Date.now()
     property bool queueOpen: false
+    property bool fxOpen: false
+    // Ползунок звука сдвинут: шлём все ползунки разом, демон сам держит их в пределах
+    function setFx(key, v, band) {
+        const fx = Object.assign({ eq: [0, 0, 0, 0, 0] }, pl.p.fx || {})
+        if (key === "eq") { fx.eq = fx.eq.slice(); fx.eq[band] = v } else fx[key] = v
+        JD.media("fx", fx); pl.optimistic({ fx: fx, sound: "custom" })
+    }
     property int volumeWas: 0      // where the mute button came from
     Timer { interval: 250; repeat: true; running: pl.visible && !pl.p.paused; onTriggered: pl.now = Date.now() }
     readonly property real pos: { pl.now; return JD.playerPos(Date.now()) }
@@ -256,16 +263,13 @@ View {
                     JD.media("repeat", next); pl.optimistic({ repeat: next })
                 }
             }
-            // звук как в grab: slowed на ночь (S), бас для машины (B), ускоренный для зала (F) — по кругу
+            // звук как в grab: открывает пресеты и ползунки; буква — какой режим сейчас
             ModeButton {
                 icon: "audio-speakers-symbolic"; tint: pl.tint
-                on: !!pl.p.sound && pl.p.sound !== "off"
-                badge: ({ slowed: "S", bass: "B", fast: "F" })[pl.p.sound] || ""
+                on: pl.fxOpen || (!!pl.p.sound && pl.p.sound !== "off")
+                badge: ({ slowed: "S", bass: "B", fast: "F", off: "" })[pl.p.sound || "off"] ?? (pl.p.sound || "").slice(0, 1).toUpperCase()
                 Accessible.name: JD.tr("Звук: ") + (pl.p.sound || "off")
-                onClicked: {
-                    const next = ({ off: "slowed", slowed: "bass", bass: "fast", fast: "off" })[pl.p.sound || "off"]
-                    JD.media("sound", next); pl.optimistic({ sound: next })
-                }
+                onClicked: pl.fxOpen = !pl.fxOpen
             }
             // повтор отрезка: включил — на ползунке появились ручки A и B, тяни их
             ModeButton {
@@ -305,6 +309,95 @@ View {
                 text: Math.round(pl.p.volume || 0) + "%"
                 color: JD.text3; font.pixelSize: 11; font.features: { "tnum": 1 }
                 Layout.minimumWidth: 34; horizontalAlignment: Text.AlignRight
+            }
+        }
+        // звук как в grab: готовые и свои пресеты, ползунки, «сохранить как»
+        ColumnLayout {
+            visible: pl.fxOpen
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            spacing: 8
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: pl.p.presets || ["off", "slowed", "bass", "fast"]
+                    Chip {
+                        required property string modelData
+                        label: ({ off: JD.tr("Обычный"), slowed: "Slowed", bass: JD.tr("Бас"), fast: "Sped up" })[modelData] || modelData
+                        tint: pl.p.sound === modelData ? Qt.rgba(pl.tint.r, pl.tint.g, pl.tint.b, 0.35) : JD.fill1
+                        onClicked: { JD.media("sound", modelData); pl.optimistic({ sound: modelData }) }
+                    }
+                }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 4
+                columnSpacing: 10
+                rowSpacing: 4
+                Repeater {
+                    model: [
+                        { k: "speed", n: JD.tr("Скорость"), from: 0.5, to: 1.5, def: 1 },
+                        { k: "reverb", n: JD.tr("Отзвук"), from: 0, to: 1, def: 0 },
+                        { k: "bass", n: JD.tr("Бас"), from: 0, to: 15, def: 0 },
+                        { k: "louder", n: JD.tr("Громче"), from: 0, to: 10, def: 0 },
+                        { k: "lofi", n: "Lo-fi", from: 0, to: 1, def: 0 },
+                        { k: "hifi", n: "Hi-fi", from: 0, to: 1, def: 0 },
+                        { k: "eq", b: 0, n: "60 Гц", from: -12, to: 12, def: 0 },
+                        { k: "eq", b: 1, n: "250 Гц", from: -12, to: 12, def: 0 },
+                        { k: "eq", b: 2, n: "1 кГц", from: -12, to: 12, def: 0 },
+                        { k: "eq", b: 3, n: "4 кГц", from: -12, to: 12, def: 0 },
+                        { k: "eq", b: 4, n: "12 кГц", from: -12, to: 12, def: 0 }
+                    ]
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.columnSpan: 2
+                        spacing: 8
+                        Label2 { text: modelData.n; color: JD.text3; font.pixelSize: 11; Layout.preferredWidth: 58 }
+                        JSlider {
+                            Layout.fillWidth: true
+                            thickness: 3
+                            tint: Qt.rgba(pl.tint.r, pl.tint.g, pl.tint.b, 0.75)
+                            from: modelData.from; to: modelData.to
+                            value: { const fx = pl.p.fx || {}
+                                     return modelData.k === "eq" ? ((fx.eq || [])[modelData.b] ?? 0) : (fx[modelData.k] ?? modelData.def) }
+                            Accessible.name: modelData.n
+                            onMoved: v => pl.setFx(modelData.k, Math.round(v * 100) / 100, modelData.b)
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 30; radius: 15; color: JD.fill1
+                    TextInput {
+                        id: fxName
+                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: JD.text1; font.family: JD.fontFamily; font.pixelSize: 12
+                        maximumLength: 24; clip: true
+                        Accessible.name: JD.tr("Имя пресета")
+                        onAccepted: saveFx.clicked()
+                        Label2 { visible: !fxName.text; anchors.verticalCenter: parent.verticalCenter
+                                 text: JD.tr("Имя пресета"); color: JD.text3; font.pixelSize: 12 }
+                    }
+                }
+                Chip {
+                    id: saveFx
+                    label: JD.tr("Сохранить")
+                    onClicked: { if (!fxName.text.trim()) return
+                                 JD.media("fx_save", fxName.text.trim()); fxName.text = "" }
+                }
+                Chip {
+                    visible: !["off", "slowed", "bass", "fast", "custom"].includes(pl.p.sound || "off")
+                    label: JD.tr("Удалить")
+                    onClicked: { JD.media("fx_forget", pl.p.sound); JD.media("sound", "off") }
+                }
             }
         }
         // queue · folder · stop
