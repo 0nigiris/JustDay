@@ -240,6 +240,12 @@ View {
         RowLayout {
             spacing: 10
             Item { Layout.fillWidth: true }
+            // нравится: сердечко весит как пять доигрываний; ещё раз — снять. «Не нравится» — голосом
+            ModeButton {
+                icon: "love"; on: pl.p.like === 1; tint: pl.tint
+                Accessible.name: JD.tr("Нравится")
+                onClicked: { const v = pl.p.like === 1 ? 0 : 1; JD.media(v ? "like" : "unlike"); pl.optimistic({ like: v }) }
+            }
             ModeButton {
                 icon: "media-playlist-shuffle"; on: !!pl.p.shuffle; tint: pl.tint
                 onClicked: { JD.media("shuffle", pl.p.shuffle ? "off" : "on"); pl.optimistic({ shuffle: !pl.p.shuffle }) }

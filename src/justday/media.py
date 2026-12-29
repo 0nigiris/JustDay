@@ -259,6 +259,8 @@ _CONTROLS = [
     (re.compile(r"^(сделай |включи |добавь |давай )?(больше )?(бас\w*|bass)( побольше)?$"), "sound_bass"),
     (re.compile(r"^(сделай |включи |давай )?(sped up|спид ап|ускорь|ускоренн\w*|побыстрее)( версию| звук| песню| трек)?$"), "sound_fast"),
     (re.compile(r"^(верни|сделай|включи) (обычный|нормальный) звук$|^(убери|выключи|сними) (эффект\w*|slowed|слоуд|бас\w*)$"), "sound_off"),
+    (re.compile(r"^(мне )?(нравится|люблю|лайк)( эт\w+)?( песн\w+| трек)?$|^(i )?like (this|it)( song| track)?$"), "like"),
+    (re.compile(r"^(мне )?не нравится( эт\w+)?( песн\w+| трек)?$|^(больше )?не (ставь|включай) (эту|это|её|ее)( песню)?$|^dislike( this)?$"), "dislike"),
     (re.compile(r"^(перемешай|перемешать|включи перемешивание|в случайном порядке|вперемешку|shuffle( on)?)( все| всё| песни| плейлист| очередь)?$"), "shuffle_on"),
 ]
 
@@ -641,10 +643,22 @@ def mark_skipped(track: dict) -> None:
         _save_index(idx)
 
 
+def mark_liked(track: dict, like: int) -> None:
+    """Сердечко в плеере: 1 — нравится, -1 — не нравится, 0 — снять. Сказанное прямо весит больше счёта."""
+    idx = _load_index()
+    key = _index_key(idx, track)
+    if key:
+        idx[key]["like"] = like
+        _save_index(idx)
+
+
 def _liking(rec: dict) -> float:
-    """Насколько нравится: доигранные плюс, быстрые пропуски вдвое минус. Старые записи без plays — одна игра."""
+    """Насколько нравится: доигранные плюс, быстрые пропуски вдвое минус. Старые записи без plays — одна игра.
+    «Не нравится» выкидывает песню из «что угодно» насовсем, «нравится» — как пять доигрываний."""
+    if rec.get("like") == -1:
+        return -100
     plays = rec.get("plays", 1 if rec.get("played") else 0)
-    return plays - 2 * rec.get("skips", 0)
+    return plays - 2 * rec.get("skips", 0) + (5 if rec.get("like") == 1 else 0)
 
 
 def taste(n: int = 12) -> dict:
@@ -1546,7 +1560,7 @@ class MusicPlayer:
                   "thumb": (self._tracks.get(f["filename"]) or {}).get("thumb", ""),
                   "cover": cover_color(self._tracks.get(f["filename"]) or {})}
                  for i, f in enumerate(playlist[max(0, start - 2):start + 40], max(0, start - 2))]
-        return {"repeat": self.repeat, "shuffle": self.shuffle, "sound": self.sound, "fx": self.fx,
+        return {"repeat": self.repeat, "shuffle": self.shuffle, "sound": self.sound, "fx": self.fx, "like": t.get("like", 0),
                 "presets": sorted(presets()),
                 "source": self.source, "queue": queue,"title": t.get("title") or (self.loading or {}).get("title", ""), "artist": t.get("artist", ""),
                 "thumb": t.get("thumb", ""), "file": cur, "url": t.get("url", ""),
@@ -1629,6 +1643,18 @@ class MusicPlayer:
 
     async def resume(self) -> None:
         await self.command("set_property", "pause", False)
+
+    async def set_like(self, like: int) -> None:
+        """Нравится / не нравится — песне, что играет. «Не нравится» сразу переключает дальше."""
+        cur = (self.state() or {}).get("file") or ""
+        if not cur:
+            return
+        t = self._tracks.get(cur) or track_for(cur)
+        await asyncio.to_thread(mark_liked, t, like)
+        self._tracks[cur] = {**t, "like": like}
+        if like == -1:
+            await self.next()
+        self._changed(force=True)
 
     async def next(self) -> None:
         s = self.state()

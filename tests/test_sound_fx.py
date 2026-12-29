@@ -31,3 +31,20 @@ def test_own_preset_survives_and_builtins_stay(monkeypatch, tmp_path):
     assert got["машина"]["bass"] == 12 and {"off", "slowed", "bass", "fast"} <= set(got)
     media.save_preset("машина", None)
     assert "машина" not in media.presets()
+
+
+def test_disliked_song_never_comes_back_in_anything(monkeypatch, tmp_path):
+    """«Не нравится» должно значить «больше не ставь»: раньше песню, которую он доигрывал часто, а потом
+    разлюбил, «включи что угодно» продолжало ставить — пропусков не хватало перебить счёт игр."""
+    monkeypatch.setattr(media, "INDEX", tmp_path / "media.json")
+    idx = {}
+    for i in range(6):
+        f = tmp_path / f"{i}.m4a"
+        f.write_bytes(b"x")
+        idx[f"music:{i}"] = {"id": str(i), "kind": "music", "title": f"song{i}", "file": str(f), "plays": 10}
+    media._save_index(idx)
+    media.mark_liked({"id": "0", "kind": "music"}, -1)
+    assert "song0" not in [r["title"] for r in media.favourites()]
+    assert any("song0" in s for s in media.taste()["skipped"])
+    media.mark_liked({"id": "0", "kind": "music"}, 0)
+    assert "song0" in [r["title"] for r in media.favourites()]

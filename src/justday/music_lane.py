@@ -477,6 +477,10 @@ class MusicMixin:
             await m.set_sound(want)
             return {"ok": True, "done": {"off": t("обычный звук"), "slowed": t("slowed"), "bass": t("больше баса"),
                                          "fast": t("sped up")}.get(want, want)}
+        elif action in ("like", "dislike", "unlike"):     # сердечко в плеере, «мне нравится эта песня»
+            v = {"like": 1, "dislike": -1, "unlike": 0}[action]
+            await m.set_like(v)
+            return {"ok": True, "done": {1: t("запомнил, что нравится"), -1: t("больше не поставлю"), 0: t("снял отметку")}[v]}
         elif action == "fx":                # ползунки из островка: {"speed": 0.9, "bass": 6, …}
             await m.set_sound("custom", value if isinstance(value, dict) else {})
             return {"ok": True, "done": t("звук настроен")}
