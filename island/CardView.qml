@@ -246,15 +246,15 @@ View {
                 anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                 verticalAlignment: TextInput.AlignVCenter
                 color: JD.text1
+                font.family: JD.fontFamily
                 font.pixelSize: 14
                 clip: true
                 onAccepted: if (own.text.trim()) { JD.send({ cmd: "answer", value: own.text.trim() }); own.text = "" }
-                Text {
+                Label2 {
                     visible: !own.text && !own.activeFocus
                     anchors.verticalCenter: parent.verticalCenter
                     text: JD.tr("Свой ответ…")
                     color: JD.text3
-                    font.pixelSize: 14
                 }
             }
         }
