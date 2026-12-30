@@ -41,3 +41,36 @@ def test_button_tap_waits_for_second_tap_but_wake_word_stops_on_pause(monkeypatc
     Rec.made = []
     asyncio.run(Fake("wake")._listen_body(False))
     assert len(Rec.made) == 1  # только свой обычный recorder: пауза в 1,5 с по-прежнему конец фразы
+
+
+def test_button_works_again_while_jarvis_is_still_answering(monkeypatch) -> None:
+    """После ответа нажатие на кнопку молча ничего не делало: прослушивание ждало, пока Джарвис
+    договорит, и он говорил длинную фразу в пустоту. Помогало только двойное нажатие-отмена."""
+    import numpy as np
+
+    class Heard(Rec):
+        async def record(self, *a):
+            return np.ones(hearing.audio.RATE, dtype=np.int16)
+
+    monkeypatch.setattr(hearing.audio, "UtteranceRecorder", Heard)
+    monkeypatch.setattr(hearing.fastpath, "unfinished", lambda t: False)
+
+    async def go():
+        f = Fake("button")
+        f.cfg = {"audio": {"followup_seconds": 6}, "voiceprint": {"mode": "off"}}
+        f._cancel_gen, f._names = 0, []
+        f.stt = type("S", (), {"transcribe": lambda s, pcm: "длинная просьба"})()
+        answering = asyncio.Event()
+
+        async def handle_utterance(text):
+            answering.set()
+            await asyncio.sleep(30)  # Джарвис думает и говорит
+        f.handle_utterance = handle_utterance
+        f.mic_on = lambda: True
+        f._listen_task = None
+        assert f.listen()
+        await asyncio.wait_for(answering.wait(), 5)
+        await asyncio.sleep(0)
+        assert f.listen(), "кнопка снова должна слушать, пока он ещё отвечает"
+
+    asyncio.run(go())

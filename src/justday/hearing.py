@@ -109,8 +109,7 @@ class HearingMixin:
         if not self.mic_on():  # keyboard mode: the talk key opens the text field
             self.publish(kind="compose")
             return "compose"
-        self.listen()
-        return "listening"
+        return "listening" if self.listen() else "busy"
 
     async def _watch_release(self) -> None:
         while self._holding and self.state == "listening":
@@ -164,6 +163,12 @@ class HearingMixin:
                 self.state = "thinking" if self.brain.busy else "idle"
             await self.earcon("error")
 
+    def _hand_over(self, text: str) -> None:
+        """Услышанное уходит дальше отдельной задачей, а прослушивание кончается сразу. Раньше оно ждало,
+        пока Джарвис ответит и договорит, и всё это время новое нажатие кнопки молча ничего не делало:
+        он говорил длинную фразу в пустоту, и помогало только двойное нажатие-отмена."""
+        spawn(self.handle_utterance(text), "utterance")
+
     async def _listen_body(self, followup: bool, prefill=None, carry: str = "") -> None:
         self.mic.start()
         self._last_mic_use = time.monotonic()
@@ -213,7 +218,7 @@ class HearingMixin:
             events.emit("listen_empty", source=self._activation)
             if carry:  # договаривать никто не стал: уходит то, что есть
                 self.state = after
-                await self.handle_utterance(carry)
+                self._hand_over(carry)
                 return
             # Разбудили и никто не заговорил — скорее всего, показалось. Следующие
             # полминуты слово пробуждения слушаем строже: ложные срабатывания идут
@@ -255,7 +260,7 @@ class HearingMixin:
             text = f"{carry} {text}"   # продолжение: одна просьба из двух кусков
         if not text:
             if carry:
-                await self.handle_utterance(carry)
+                self._hand_over(carry)
                 return
             # Пустое после слова пробуждения или в разговоре — чужой звук, а не просьба: молчим.
             # Звук ошибки уместен, только если человек сам нажал кнопку и ждёт ответа.
@@ -270,7 +275,7 @@ class HearingMixin:
             events.emit("heard_unfinished", text=text)
             await self._listen_body(True, None, carry=text)
             return
-        await self.handle_utterance(text)
+        self._hand_over(text)
 
     # ---------------- background: wake word, mic idle, worker reports ----------------
     def _wake_threshold(self) -> float:
