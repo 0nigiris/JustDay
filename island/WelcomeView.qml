@@ -116,7 +116,7 @@ Item {
         JD.faceLook = null
         JD.onboardDone = true  // настройки с демона придут позже, а пускать дальше надо сразу
         JD.setConfig("user.onboarded", true)
-        JD.closeTools()
+        JD.openTools("tour")   // сразу за приветствием — как всем пользоваться (TourView)
     }
     function next() {
         nextPress.restart()

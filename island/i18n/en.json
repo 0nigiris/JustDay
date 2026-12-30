@@ -1291,5 +1291,21 @@
   "Отстаёт и тянется, как на резинке, пока не оторвётся из дока": "Lags and stretches like a rubber band until it tears off the dock",
   "Вплотную": "Tight",
   "На резинке": "Rubber band",
-  "Свой ответ…": "Your own answer…"
+  "Свой ответ…": "Your own answer…",
+  "Наведите — покажет подробности того, что идёт сейчас: музыку, таймер, ответ. Нажмите — откроется главное меню.": "Hover to see what's going on right now: music, a timer, an answer. Click to open the main menu.",
+  "Сказать или написать": "Say it or type it",
+  "Кнопка микрофона в меню слушает голос, строка сверху — для текста.": "The mic button in the menu listens; the field at the top is for typing.",
+  "Первое сочетание — сказать голосом, второе — написать. Передумали — третье отменяет всё, что он делает.": "The first shortcut is for speaking, the second for typing. Changed your mind? The third cancels whatever he's doing.",
+  "Он спросит, прежде чем": "He asks first",
+  "Отправить, удалить, оплатить — только после вашего «да». Иногда он сам задаёт вопрос с вариантами: щёлкните, напишите свой или ответьте голосом.": "Sending, deleting, paying happen only after your yes. Sometimes he asks a question with options: click one, type your own or answer by voice.",
+  "Программы, файлы, настройки, расчёты — одна строка. Начните печатать сразу.": "Apps, files, settings and math in one field. Just start typing.",
+  "Буфер и эмодзи": "Clipboard and emoji",
+  "Всё скопированное за день, и эмодзи с поиском. Выбранное вставится туда, где был курсор.": "Everything you copied today, plus searchable emoji. Your pick is pasted where the cursor was.",
+  "Программы по порядку открываются цифрами. Правый щелчок по значку — закрепить, переименовать, сменить значок.": "Number keys open apps in order. Right-click an icon to pin it, rename it or change its icon.",
+  "Meta+1…9": "Meta+1…9",
+  "Всё остальное": "Everything else",
+  "Почта, голос, вид островка — в настройках, шестерёнка в меню. Там же, в «Общих», это знакомство можно пройти снова.": "Mail, voice and the island's look live in Settings, the gear in the menu. You can replay this tour from General there.",
+  "Понятно": "Got it",
+  "Знакомство": "Tour",
+  "Коротко: где что нажимать и какие клавиши": "A quick look at what to click and which keys to use"
 }

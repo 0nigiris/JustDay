@@ -1149,6 +1149,11 @@ Item {
                     subtitle: JD.tr("Оставляет самое нужное, тонкая подстройка прячется")
                     Toggle { checked: win.get("ui.settings_simple") !== false; onToggled: v => win.set("ui.settings_simple", v) }
                 }
+                Row {
+                    title: JD.tr("Знакомство")
+                    subtitle: JD.tr("Коротко: где что нажимать и какие клавиши")
+                    Btn { text: JD.tr("Показать"); onClicked: JD.openTools("tour") }
+                }
             }
             GroupTitle { text: JD.tr("КАК ОБЩАТЬСЯ") }
             Group {

@@ -86,7 +86,7 @@ Item {
             // про «Звук» и «Машину» узнавали случайно. Не влезло — ряд переносится.
             Flow {
                 id: tabRow
-                visible: tv.page !== "welcome"
+                visible: tv.page !== "welcome" && tv.page !== "tour"
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignTop
                 spacing: 8
@@ -581,6 +581,12 @@ Item {
 
         WelcomeView {
             visible: tv.page === "welcome"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
+        TourView {
+            visible: tv.page === "tour"
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
