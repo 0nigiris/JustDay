@@ -29,6 +29,7 @@ from . import (
     events,
     filejobs,
     glyphs,
+    history,
     inbox,
     island,
     launcher,
@@ -608,9 +609,9 @@ class CommandsMixin:
             cid = chats.create(title={"phone": "Телефон", "telegram": "Telegram"}.get(source, source))
             events.save_state(**{key: cid})
         self.chat_say(cid, "user", text)
-        return await self._chat_turn(cid, text)
+        return await self._chat_turn(cid, text, await blocking(history.elsewhere, source, timeout=5))
 
-    async def _chat_turn(self, cid: str, text: str) -> str:
+    async def _chat_turn(self, cid: str, text: str, note: str = "") -> str:
         brain = self._chat_brains.get(cid)
         if brain is None:
             async def on_text(reply: str, cid: str = cid) -> None:
@@ -621,6 +622,8 @@ class CommandsMixin:
         self.publish(kind="chat_busy", chat=cid, busy=True)
         reply = ""
         try:
+            if note:
+                brain.note(note)
             reply = await brain.ask(text, source="chat")
             if brain.session_id:
                 chats.set_meta(cid, session=brain.session_id)

@@ -38,6 +38,7 @@ from . import (
     filejobs,
     focus,
     geo,
+    history,
     island,
     jobs,
     mail,
@@ -950,6 +951,8 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         # сброшенный кэш промпта на каждом ходу (Р-24). Теперь выбранная модель остаётся, пока
         # следующий выбор или «НУЖНА: …» не скажут другое.
         await self._pick_model(text)
+        if note := history.elsewhere(source):
+            self.brain.note(note)
         try:
             reply = await self.brain.ask(text, source=source)
             # Ничего не говоря вслух про пересадку: человек услышит только ответ.

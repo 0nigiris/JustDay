@@ -43,3 +43,49 @@ def _secret_word(w: str) -> bool:
     w = w.strip(".,!?;:«»\"'()—…")
     return clipboard.looks_secret(w) and (clipboard._classes(w) >= 3 or any(c.isdigit() for c in w))
 
+
+REMOTE = ("telegram", "phone")
+_seen: dict[str, float] = {}
+
+
+def elsewhere(here: str, hours: float = 3, n: int = 6) -> str:
+    """Последние реплики из других мест разговора — заметкой к ходу.
+
+    Голос и Telegram — два разных разговора мозга: написал с телефона «напомни про это дома», а дома
+    Джарвис не знал, о чём речь (30 дек., «один Джарвис везде»). Свежий хвост другого места
+    подкладывается к ходу, и разговор продолжается, где бы он ни шёл."""
+    import time
+
+    from . import chats
+
+    since = time.time() - hours * 3600
+    lines: list[tuple[float, str]] = []
+    if here in REMOTE:                   # пишет издалека — подложить, что было голосом
+        for r in items(limit=40):
+            ts = _epoch(r["ts"])
+            if ts >= since and r["src"] not in REMOTE:
+                lines.append((ts, f"{'он' if r['who'] == 'you' else 'ты'}: {r['text'][:300]}"))
+    state = events.load_state()
+    for src in REMOTE:
+        cid = state.get(f"chat_{src}")
+        if src == here or not cid or not chats.exists(cid):
+            continue
+        for m in chats.messages(cid)[-n:]:
+            if m.get("ts", 0) >= since and m.get("text"):
+                lines.append((m["ts"], f"{'он' if m['role'] == 'user' else 'ты'} ({src}): {str(m['text'])[:300]}"))
+    # Уже подложенное не повторять: разговор мозга помнит его сам, а каждый ход платит за каждую строку.
+    lines = [x for x in lines if x[0] > _seen.get(here, 0)]
+    if not lines:
+        return ""
+    _seen[here] = max(ts for ts, _ in lines)
+    body = "\n".join(t for _, t in sorted(lines)[-n:])
+    return f"(Недавно в другом месте разговора — тот же ты, продолжай с учётом этого:\n{body})"
+
+
+def _epoch(ts: str) -> float:
+    import datetime as dt
+
+    try:
+        return dt.datetime.fromisoformat(ts).timestamp()
+    except ValueError:
+        return 0.0
