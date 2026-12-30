@@ -200,6 +200,10 @@ class SpeechMixin:
             if rest.size:
                 yield rest.tobytes()
 
+        # Пока ждали первые байты, его могли перебить кнопкой: тогда «говорю» затирало «слушаю», значок
+        # гас, а запись шла дальше невидимо (30 дек.).
+        if gen != self._speech_gen:
+            return True
         self.state = "speaking"
         try:
             await self.player.play_stream(chunks(), rate)

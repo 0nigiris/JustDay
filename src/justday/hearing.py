@@ -95,7 +95,9 @@ class HearingMixin:
             self.stop_speaking()
             self._conf_task = spawn(self._conference_answer())
             return "conference"
-        if self.state == "listening" and self._listen_cancel:
+        # Слушаем — значит жива задача записи, а не надпись в state: её переписывал голос, и второе
+        # нажатие считалось новым вызовом, а listen() молча отказывал, пока запись шла (30 дек.).
+        if self._listen_task and not self._listen_task.done() and self._listen_cancel and self.state != "transcribing":
             if gap < 1.0:
                 if not self._holding:
                     self._holding = True

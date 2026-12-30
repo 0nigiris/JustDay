@@ -74,3 +74,24 @@ def test_button_works_again_while_jarvis_is_still_answering(monkeypatch) -> None
         assert f.listen(), "кнопка снова должна слушать, пока он ещё отвечает"
 
     asyncio.run(go())
+
+
+def test_second_tap_ends_recording_even_if_his_voice_took_over_the_state(monkeypatch) -> None:
+    """Нажал кнопку, пока Джарвис договаривал: голос следующей фразы переписал «слушаю» на «говорю»,
+    значок погас, а запись шла дальше. Следующие нажатия молча ничего не делали — их считали новым
+    вызовом, а новый вызов отказывал, пока жива запись."""
+    async def go():
+        f = Fake("button")
+        f._last_toggle, f._holding, f._conf_mic = 0.0, False, False
+        f.cfg = {"audio": {"followup_seconds": 6, "double_tap_seconds": 0}}
+        f.mic_on = lambda: True
+        f.stop_speaking = lambda: None
+        f._listen_cancel = asyncio.Event()
+        f._listen_task = asyncio.ensure_future(f._listen_cancel.wait())
+        f.state = "speaking"  # голос перехватил надпись
+        f._last_toggle = -10.0
+        assert await f.toggle() == "stop-listening"
+        assert f._listen_cancel.is_set()
+        await f._listen_task
+
+    asyncio.run(go())
