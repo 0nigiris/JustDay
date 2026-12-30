@@ -312,7 +312,8 @@ ShellRoot {
         // под ними оставалось без фокуса, хотя печатать в панели было нечего. Щелчок по панели даёт фокус.
         readonly property bool toolsTyping: ["emoji", "clip", "history"].includes(JD.toolsPage)
         WlrLayershell.keyboardFocus: island.mode === "compose" || (island.mode === "tools" && toolsTyping) || (island.mode === "player" && JD.playerPage === "library") ? WlrKeyboardFocus.Exclusive
-                                   : island.mode === "settings" || island.mode === "tools" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+                                   : island.mode === "settings" || island.mode === "tools"
+                                     || (island.mode === "card" && (JD.card || {}).type === "question") ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         // Р2-31: плеер, видео и expanded клавиатуру не берут. Раньше у них стоял OnDemand, и щелчок по
         // громкости в игре отдавал островку клавиатуру — игра переставала слышать клавиши. Поля ввода
         // есть только в настройках (OnDemand), в compose и в инструментах (Exclusive).

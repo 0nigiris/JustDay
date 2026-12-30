@@ -135,7 +135,8 @@ class AskMixin:
             for q in questions[:4]:
                 labels = [o.get("label", "") for o in q.get("options", []) if o.get("label")]
                 self.publish(kind="card", card={"type": "question", "question": q.get("question", ""),
-                                                "header": q.get("header", ""), "options": q.get("options", [])})
+                                                "header": q.get("header", ""), "options": q.get("options", []),
+                                                "multiSelect": bool(q.get("multiSelect"))})
                 spoken = q.get("question", "")
                 if labels:
                     spoken += " " + (t("{a} или {b}?", a=", ".join(labels[:-1]), b=labels[-1]) if len(labels) > 1 else labels[0])

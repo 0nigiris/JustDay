@@ -8,7 +8,13 @@ View {
     id: cv
     readonly property var c: JD.card || ({})
     property int openLetter: 0           // номер раскрытого письма в списке почты, 0 — все свёрнуты
-    onCChanged: openLetter = 0
+    onCChanged: { openLetter = 0; picked = [] }
+    // Вопрос, где можно выбрать несколько (multiSelect): отмеченное копится здесь и уходит по «Готово».
+    property var picked: []
+    function pick(label) {
+        if (!c.multiSelect) { JD.send({ cmd: "answer", value: label }); return }
+        picked = picked.includes(label) ? picked.filter(x => x !== label) : picked.concat([label])
+    }
     // Цвет кружка от всего адреса, а не от первой буквы: у «Google», «Gmail» и «GitHub» он был
     // один и тот же, и список выглядел набором повторов.
     function hue(s) {
@@ -204,7 +210,7 @@ View {
                             Layout.alignment: Qt.AlignHCenter
                         }
                     }
-                    onClicked: JD.send({ cmd: "answer", value: modelData.label })
+                    onClicked: cv.pick(modelData.label)
                 }
             }
         }
@@ -215,7 +221,7 @@ View {
                 Layout.fillWidth: true
                 implicitHeight: optCol.implicitHeight + 16
                 radius: 12
-                color: hovered ? JD.fill2 : JD.fill1
+                color: cv.picked.includes(modelData.label) ? Qt.rgba(JD.accentBlue.r, JD.accentBlue.g, JD.accentBlue.b, 0.28) : hovered ? JD.fill2 : JD.fill1
                 ColumnLayout {
                     id: optCol
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
@@ -223,7 +229,33 @@ View {
                     Label1 { text: modelData.label; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2 }
                     Label2 { visible: !!modelData.description; text: modelData.description || ""; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2 }
                 }
-                onClicked: JD.send({ cmd: "answer", value: modelData.label })
+                onClicked: cv.pick(modelData.label)
+            }
+        }
+        // Свой ответ, как «Другое» в вопросах Claude Code: варианты Джарвиса не обязаны угадать.
+        Rectangle {
+            visible: cv.c.type === "question"
+            Layout.fillWidth: true
+            implicitHeight: 40
+            radius: 12
+            color: JD.fill1
+            border.width: own.activeFocus ? 1 : 0
+            border.color: JD.accentBlue
+            TextInput {
+                id: own
+                anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                verticalAlignment: TextInput.AlignVCenter
+                color: JD.text1
+                font.pixelSize: 14
+                clip: true
+                onAccepted: if (own.text.trim()) { JD.send({ cmd: "answer", value: own.text.trim() }); own.text = "" }
+                Text {
+                    visible: !own.text && !own.activeFocus
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: JD.tr("Свой ответ…")
+                    color: JD.text3
+                    font.pixelSize: 14
+                }
             }
         }
         RowLayout {
@@ -231,6 +263,10 @@ View {
             Layout.alignment: Qt.AlignRight
             spacing: 10
             PillButton { label: JD.tr("Пропустить"); onClicked: JD.send({ cmd: "deny" }) }
+            PillButton {
+                visible: !!cv.c.multiSelect; label: JD.tr("Готово"); tint: JD.accentBlue
+                onClicked: if (cv.picked.length) JD.send({ cmd: "answer", value: cv.picked.join(", ") })
+            }
             PillButton { visible: JD.micOn; label: JD.tr("Ответить голосом"); tint: JD.accentBlue; onClicked: JD.send({ cmd: "listen" }) }
         }
 
