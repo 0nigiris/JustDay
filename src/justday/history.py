@@ -30,7 +30,16 @@ def items(query: str = "", limit: int = 80) -> list[dict]:
         if kind not in ("heard", "say") or (mailish and kind == "say"):
             continue
         text = str(ev.get("text") or "").strip()
-        if not text or any(clipboard.looks_secret(w) for w in (text, *text.split())) or any(w not in text.lower() for w in words):
+        if not text or clipboard.looks_secret(text) or any(_secret_word(w) for w in text.split()) or any(w not in text.lower() for w in words):
             continue
-        out.append({"ts": ev.get("ts", ""), "who": "you" if kind == "heard" else "jarvis", "text": text})
+        out.append({"ts": ev.get("ts", ""), "who": "you" if kind == "heard" else "jarvis", "text": text, "src": ev.get("source", "")})
     return out[::-1][:limit]
+
+
+def _secret_word(w: str) -> bool:
+    """Слово из речи похоже на ключ. Мерка буфера тут слишком строга: «Запомнил.» и «вечером.» —
+    восемь знаков двух родов, и `justday said` молча терял почти все ответы. В речи пароль — это
+    цифры среди букв или смесь трёх родов знаков, без знаков препинания по краям."""
+    w = w.strip(".,!?;:«»\"'()—…")
+    return clipboard.looks_secret(w) and (clipboard._classes(w) >= 3 or any(c.isdigit() for c in w))
+
