@@ -39,6 +39,11 @@ View {
                 icon: "volume-x"; size: 26
                 onClicked: JD.send({ cmd: "hush" })
             }
+            IconButton {
+                icon: JD.answerPinned ? "pin-off" : "pin"; size: 26
+                color: JD.answerPinned ? Qt.rgba(JD.accentBlue.r, JD.accentBlue.g, JD.accentBlue.b, 0.35) : hovered ? JD.fill2 : JD.fill1
+                onClicked: JD.answerPinned = !JD.answerPinned
+            }
             // Выделено что-то — кнопка забирает выделенное и остаётся на месте: человек
             // продолжает читать. Не выделено — забирает весь ответ и уходит, как раньше.
             IconButton {

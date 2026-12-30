@@ -2245,9 +2245,13 @@ Singleton {
         id: answerTimer
         // without a voice the text is all there is: give time to read it
         interval: jd.voiceOn && jd.micOn ? Math.min(15000, 4000 + jd.answer.length * 45) : Math.min(60000, 8000 + jd.answer.length * 70)
-        onTriggered: if (jd.islandHovered || jd.dstate === "listening") restart(); else jd.answerOpen = false
+        onTriggered: if (jd.answerPinned || jd.islandHovered || jd.dstate === "listening") restart(); else jd.answerOpen = false
     }
     Timer { id: cardTimer; onTriggered: if (jd.islandHovered) restart(); else jd.card = null }
+    // Закреплённый ответ не уходит по времени (30 дек.: «чтобы ответ висел»), но закрывается как обычно —
+    // щелчком или новой просьбой; закрылся — закрепление снимается.
+    property bool answerPinned: false
+    onAnswerOpenChanged: if (!answerOpen) answerPinned = false
     property bool revealLock: false
     function holdIsland() { leaveTimer.stop() }
     function revealFromEdge() {
