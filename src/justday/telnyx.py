@@ -200,9 +200,38 @@ def _tunnel(port: int, wait: float = 25.0) -> tuple[subprocess.Popen, str]:
             break
         hit = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line or "")
         if hit:
-            return p, hit.group(0)
+            # Дальше вывод не читаем, но сливать его надо: забитая труба останавливает cloudflared.
+            threading.Thread(target=lambda: [None for _ in p.stdout], daemon=True).start()
+            if _reachable(hit.group(0)):
+                return p, hit.group(0)
+            break
     p.terminate()
-    raise RuntimeError("туннель не поднялся: cloudflared не назвал адрес за отведённое время")
+    raise RuntimeError("туннель не поднялся: адрес не открылся из интернета за отведённое время")
+
+
+def _reachable(url: str, wait: float = 60.0) -> bool:
+    """Дождаться, пока Cloudflare начнёт пускать на свежий адрес туннеля.
+
+    Адрес cloudflared называет за 5–20 секунд до того, как край Cloudflare узнаёт о туннеле. Звонок
+    31.12 ушёл в этот промежуток: событие «трубку сняли» не дошло, и Джарвис молчал в трубку.
+    Спрашиваем край напрямую (`--resolve` на адрес самого trycloudflare.com), минуя DNS:
+    ранний запрос через DNS запоминается как «имени нет» — и у нас, и у того, кто спросит потом.
+    Любой ответ нашего слушателя (501 на GET) значит «дошло»; 530 — туннель краю ещё не известен.
+    """
+    host = url.split("//", 1)[1]
+    try:
+        edge = socket.gethostbyname("trycloudflare.com")
+    except OSError:
+        return False
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        code = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}",
+                               "--resolve", f"{host}:443:{edge}", url],
+                              capture_output=True, text=True).stdout.strip()
+        if code not in ("", "000", "530"):
+            return True
+        time.sleep(1)
+    return False
 
 
 def call(to: str, text: str, *, seconds: int = MAX_SECONDS) -> dict:
