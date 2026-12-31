@@ -209,7 +209,7 @@ def _tunnel(port: int, wait: float = 25.0) -> tuple[subprocess.Popen, str]:
     raise RuntimeError("туннель не поднялся: адрес не открылся из интернета за отведённое время")
 
 
-def _reachable(url: str, wait: float = 60.0) -> bool:
+def _reachable(url: str, wait: float = 75.0) -> bool:
     """Дождаться, пока Cloudflare начнёт пускать на свежий адрес туннеля.
 
     Адрес cloudflared называет за 5–20 секунд до того, как край Cloudflare узнаёт о туннеле. Звонок
@@ -263,7 +263,11 @@ def call(to: str, text: str, *, seconds: int = MAX_SECONDS) -> dict:
     _Hook.said = {}
     _Hook.public_key = str(s.get("public_key") or "")
     try:
-        tun, url = _tunnel(port)
+        try:
+            tun, url = _tunnel(port)
+        except RuntimeError:
+            # Быстрый туннель иногда так и не доходит до края Cloudflare; новый обычно поднимается.
+            tun, url = _tunnel(port)
         limit = max(10, min(MAX_SECONDS, int(seconds)))
         # Адрес событий — в самом звонке, а не правкой приложения: правка применялась с запозданием,
         # и первый звонок 31.12 ушёл со старым адресом — Джарвис не узнал, что трубку сняли, и молчал.
