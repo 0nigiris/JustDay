@@ -816,7 +816,7 @@ DEFAULTS: dict = {
     # Настоящий звонок (`src/justday/telnyx.py`). Ключ живёт только в связке ключей под именем
     # telnyx — здесь его нет и быть не должно: конфиг уезжает в репозиторий, связка нет.
     # from — купленный номер, app_id — приложение Call Control из портала. Пусто — звонков нет.
-    "phone": {"telnyx": {"from": "", "app_id": "", "voice": "female", "language": "ru-RU",
+    "phone": {"telnyx": {"from": "", "app_id": "", "voice": "Azure.ru-RU-DmitryNeural", "language": "ru-RU",
                          "public_key": ""}},   # публичный ключ вебхуков (не секрет): подпись событий звонка
     # Оболочка в терминале (`justday terminal`): один терминал, роутер движков.
     #

@@ -167,7 +167,7 @@ class _Hook(http.server.BaseHTTPRequestHandler):
             job["answered"] = time.time()
             with contextlib.suppress(RuntimeError):
                 _api("POST", f"/calls/{ccid}/actions/speak",
-                     {"payload": job["text"], "voice": job.get("voice", "female"),
+                     {"payload": job["text"], "voice": job.get("voice", "Azure.ru-RU-DmitryNeural"),
                       "language": job.get("language", "ru-RU")})
         elif kind in ("call.speak.ended", "call.hangup"):
             job["done"] = True
@@ -258,7 +258,7 @@ def call(to: str, text: str, *, seconds: int = MAX_SECONDS) -> dict:
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), _Hook)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     tun = None
-    job = {"text": text[:3000], "voice": s.get("voice", "female"),
+    job = {"text": text[:3000], "voice": s.get("voice", "Azure.ru-RU-DmitryNeural"),
            "language": s.get("language", "ru-RU"), "answered": 0.0, "done": False}
     _Hook.said = {}
     _Hook.public_key = str(s.get("public_key") or "")
