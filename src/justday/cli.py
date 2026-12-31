@@ -585,6 +585,8 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("text", nargs="+")
     sp.add_argument("--urgent", action="store_true", help="телефон зазвонит: только для того, "
                                                          "ради чего не жалко оторвать человека от дела")
+    sp.add_argument("--must", action="store_true", help="с --urgent: услышать обязательно — "
+                                                       "после неотвеченного в приложении сразу сотовый")
     sp.add_argument("--subject", default="", help="тема письма")
     sp.add_argument("--to", default="", help="имя устройства, если их несколько")
     sp = sub.add_parser("call", help="позвонить на номер и сказать: justday call +34612345678 «текст»")
@@ -1335,7 +1337,8 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "reach":
         from . import phone
 
-        _print(phone.reach(" ".join(a.text), urgent=a.urgent, subject=a.subject, which=a.to))
+        _print(phone.reach(" ".join(a.text), urgent=a.urgent, subject=a.subject, which=a.to,
+                                 must=a.must))
     elif a.cmd == "call":
         from . import telnyx
 

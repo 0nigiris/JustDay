@@ -14,6 +14,7 @@ import logging
 import os
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import ClassVar
@@ -343,6 +344,22 @@ class CommandsMixin:
         else:
             resp = {"ok": True, **(await loop.run_in_executor(None, session_mod.saved) or {"apps": []})}
         return resp
+
+    async def _cmd_ring(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Звонок Джарвиса через приложение: телефон спрашивает, отвечает; Джарвис или CLI звонит"""
+        from . import ring
+
+        act = req.get("action", "poll")
+        if act == "poll":
+            return ring.poll()
+        if act in ("answered", "declined"):
+            return ring.reply(str(req.get("id") or ""), act)
+        if act == "call":
+            # Дозвон длится минутами — ответ сразу, сам дозвон в потоке.
+            text, must = str(req.get("text") or ""), bool(req.get("must_hear"))
+            threading.Thread(target=ring.call_him, args=(text, must), daemon=True).start()
+            return {"ok": True, "started": True, "app_online": ring.online()}
+        return {"ok": False, "error": f"непонятное действие: {act}"}
 
     async def _cmd_inbox_add(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Сообщение с телефона: компьютера могло не быть рядом"""

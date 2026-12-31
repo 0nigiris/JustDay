@@ -266,9 +266,9 @@ ABILITIES: list[tuple[str, str, str]] = [
      "`justday server off` restores everything. Turn it on when he leaves work running, and off "
      "when it is done."),
     ("", "Дотянуться до него, когда его нет за компьютером: `justday reach \"текст\"` — письмо; "
-         "`--urgent` — ещё и звонок на телефон. Звонок только ради того, что правда не ждёт.",
+         "`--urgent` — ещё и звонок (`--must` — услышать обязательно), только если правда не ждёт.",
      "Reach him when he is away from the computer: `justday reach \"text\"` — email; "
-     "`--urgent` also rings the phone. Ring only for what truly cannot wait."),
+     "`--urgent` also calls, `--must` when he has to hear it. Ring only for what truly cannot wait."),
 ]
 
 

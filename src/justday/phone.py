@@ -93,7 +93,7 @@ def ring(which: str = "") -> dict:
     return {"ok": True, "to": dev["name"], "rang": True}
 
 
-def reach(text: str, urgent: bool = False, subject: str = "", which: str = "") -> dict:
+def reach(text: str, urgent: bool = False, subject: str = "", which: str = "", must: bool = False) -> dict:
     """Дотянуться до человека, когда его нет за компьютером.
 
     Обычное дело — письмо: оно подождёт, пока он сам до него дойдёт, и ничего не прервёт. Срочное —
@@ -113,11 +113,20 @@ def reach(text: str, urgent: bool = False, subject: str = "", which: str = "") -
         return {"ok": False, "error": "нечего передавать"}
 
     if urgent:
-        try:
-            ring(which)
+        # Звонит демон (ring.py): приложение, через 5 минут ещё раз, потом сотовый. Дозвон идёт
+        # минутами, а держит его состояние демон — телефон спрашивает именно его.
+        from .cli import control
+
+        got = control("ring", action="call", text=text, must_hear=bool(must))
+        if got.get("ok"):
             out["sent"].append("звонок")
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-            out["ring_error"] = str(e)
+        else:
+            # Демона нет — хотя бы прозвонить через KDE Connect, как раньше.
+            try:
+                ring(which)
+                out["sent"].append("звонок")
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                out["ring_error"] = str(e)
         try:
             notify(text[:200], which)
             out["sent"].append("уведомление")

@@ -722,6 +722,10 @@ def test_the_letter_goes_out_even_when_the_phone_is_unreachable(monkeypatch) -> 
     import justday.config as config_mod
     monkeypatch.setattr(config_mod, "load", lambda: {"mail": {"address": "oni@example.com"}})
 
+    # Настоящий демон начал бы дозвон, а он доходит до платного сотового.
+    import justday.cli as cli_mod
+    monkeypatch.setattr(cli_mod, "control", lambda cmd, **kw: {"ok": False, "error": "демона нет"})
+
     got = phone.reach("пора вынести мусор", urgent=True)
     assert got["ok"] is True
     assert sent and sent[0][0] == "oni@example.com"
