@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import AsyncIterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi import Path as PathParam
@@ -157,6 +157,11 @@ async def justday_player(
     )
 
 
+class JustDayRing(BaseModel):
+    action: Literal["poll", "answered", "declined"]
+    id: str = Field("", max_length=40)
+
+
 class JustDayInbox(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     created: float | None = None
@@ -170,6 +175,17 @@ class JustDayPlan(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     note: str = Field("", max_length=120)
     done: bool = False
+
+
+@router.post("/{pc_id}/justday/ring", response_model=ApiResponse[dict[str, Any]], tags=["JustDay"])
+async def justday_ring(
+    pc_id: str, payload: JustDayRing, request: Request, _session: Session, request_id: RequestId
+) -> ApiResponse[dict[str, Any]]:
+    """Телефон спрашивает, не звонит ли Джарвис, и отвечает на звонок."""
+    client = _registry(request).get(pc_id).client
+    return ApiResponse[dict[str, Any]].success(
+        await client.justday_ring(payload.action, payload.id), request_id
+    )
 
 
 @router.post("/{pc_id}/justday/inbox", response_model=ApiResponse[dict[str, Any]], tags=["JustDay"])

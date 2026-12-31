@@ -25,6 +25,16 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Звонок Джарвиса через приложение: служба на связи с компьютером, экран входящего
+         поверх блокировки, запуск после перезагрузки. Разрешение не усыплять — иначе Samsung
+         убивает службу, и звонок не доходит. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Видим только приложение Tailscale, чтобы предложить открыть его, если
          частная сеть недоступна; список установленных приложений не читаем. -->
     <queries>
@@ -60,6 +70,27 @@
                 <data android:scheme="remo32" android:host="pair" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".RingService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
+
+        <activity
+            android:name=".IncomingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Отдать скачанный файл установщику можно только через провайдер:
              начиная с Android 7 прямая ссылка file:// на чужой процесс

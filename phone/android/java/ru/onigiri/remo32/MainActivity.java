@@ -55,12 +55,13 @@ public class MainActivity extends Activity {
      * (оба в git не идут). Если не подставить — приложение просто покажет
      * экран настройки и попросит ввести адрес руками.
      */
-    private static final String DEFAULT_URL = "http://remo32.example:8080/";
+    static final String DEFAULT_URL = "http://remo32.example:8080/";
 
-    private static final String PREFS = "remo32";
-    private static final String KEY_URL = "url";
+    static final String PREFS = "remo32";
+    static final String KEY_URL = "url";
 
     private static final int ASK_MIC = 1;
+    private static final int ASK_NOTIFY = 2;
 
     private WebView web;
     private FrameLayout root;
@@ -186,12 +187,60 @@ public class MainActivity extends Activity {
 
         web.loadUrl(url());
         offerPairing(getIntent());
+        answerRing(getIntent());
+        setupRinging();
+    }
+
+    /**
+     * Чтобы Джарвис мог позвонить: служба, уведомления и разрешение не усыплять приложение.
+     * Samsung без последнего убивает службу через несколько минут, и звонок не приходит.
+     */
+    private void setupRinging() {
+        RingService.start(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFY);
+            return;
+        }
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            @SuppressLint("BatteryLife")
+            Intent ask = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName()));
+            try { startActivity(ask); } catch (ActivityNotFoundException ignored) { }
+            return;
+        }
+        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) {
+            toast("Разреши JustDay показывать звонок на весь экран");
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException ignored) { }
+        }
+    }
+
+    /** «Ответить» на звонок Джарвиса: открыть его экран и сказать вслух, зачем звонил. */
+    private void answerRing(Intent intent) {
+        final String text = intent == null ? null : intent.getStringExtra(RingService.EXTRA_TEXT);
+        if (text == null) return;
+        intent.removeExtra(RingService.EXTRA_TEXT);
+        String base = url();
+        web.loadUrl(base + (base.endsWith("/") ? "" : "/") + "#/jarvis");
+        if (text.isEmpty()) return;
+        final android.speech.tts.TextToSpeech[] tts = new android.speech.tts.TextToSpeech[1];
+        tts[0] = new android.speech.tts.TextToSpeech(this, status -> {
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) return;
+            tts[0].setLanguage(new java.util.Locale("ru", "RU"));
+            tts[0].speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ring");
+        });
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         offerPairing(intent);
+        answerRing(intent);
     }
 
     /**
@@ -291,6 +340,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == ASK_NOTIFY) {
+            setupRinging();
+            return;
+        }
         if (code != ASK_MIC) {
             super.onRequestPermissionsResult(code, permissions, results);
             return;

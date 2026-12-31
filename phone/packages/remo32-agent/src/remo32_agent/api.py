@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
@@ -81,6 +81,11 @@ class JustDayCommand(BaseModel):
 class JustDayPlayer(BaseModel):
     action: str = Field(min_length=1, max_length=32)
     value: int | str | None = None
+
+
+class JustDayRing(BaseModel):
+    action: Literal["poll", "answered", "declined"]
+    id: str = Field("", max_length=40)
 
 
 class JustDayInbox(BaseModel):
@@ -425,6 +430,20 @@ def build_router(ctx: AgentContext) -> APIRouter:
         """
         return ApiResponse[dict[str, Any]].success(
             await justday.inbox_add(command.text, command.created or 0.0), request_id
+        )
+
+    @router.post(
+        "/api/justday/ring",
+        dependencies=[auth],
+        response_model=ApiResponse[dict[str, Any]],
+        tags=["JustDay"],
+        summary="Звонок Джарвиса: спросить или ответить",
+    )
+    async def justday_ring(
+        command: JustDayRing, request_id: RequestId
+    ) -> ApiResponse[dict[str, Any]]:
+        return ApiResponse[dict[str, Any]].success(
+            await justday.ring(command.action, command.id), request_id
         )
 
     @router.get(

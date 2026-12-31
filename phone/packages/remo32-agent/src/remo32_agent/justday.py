@@ -195,6 +195,11 @@ async def inbox_photo(
             os.unlink(path)
 
 
+async def ring(action: str, ring_id: str = "") -> dict[str, Any]:
+    """Звонок Джарвиса: телефон спрашивает («poll») и отвечает («answered»/«declined»)."""
+    return await call("ring", action=action, id=ring_id)
+
+
 async def inbox_list(limit: int = 20) -> dict[str, Any]:
     return await call("inbox_list", limit=limit)
 

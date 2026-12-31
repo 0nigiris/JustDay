@@ -321,6 +321,12 @@ class AgentClient:
         )
         return got
 
+    async def justday_ring(self, action: str, ring_id: str = "") -> dict[str, Any]:
+        got: dict[str, Any] = await self._request(
+            "POST", "/api/justday/ring", json={"action": action, "id": ring_id}, timeout=10.0
+        )
+        return got
+
     async def justday_inbox_add(self, text: str, created: float = 0.0) -> dict[str, Any]:
         got: dict[str, Any] = await self._request(
             "POST", "/api/justday/inbox", json={"text": text, "created": created}, timeout=20.0
