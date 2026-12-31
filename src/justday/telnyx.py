@@ -12,7 +12,7 @@
     cloudflared tunnel --url http://127.0.0.1:8787   →   https://что-то.trycloudflare.com
 
 Адрес у быстрого туннеля каждый раз новый, поэтому мы не вписываем его никуда руками: подняли
-туннель — сами же сказали Telnyx, куда слать события (`PATCH /call_control_applications/…`).
+туннель — сами же сказали Telnyx, куда слать события (`webhook_url` в запросе звонка).
 
 **Чего здесь нарочно нет.** Ни одного открытого порта на внешнем интерфейсе, ни одной записи
 ключа вне связки, ни одного звонка без потолка по времени и без проверки префикса.
@@ -235,13 +235,15 @@ def call(to: str, text: str, *, seconds: int = MAX_SECONDS) -> dict:
     _Hook.public_key = str(s.get("public_key") or "")
     try:
         tun, url = _tunnel(port)
-        _api("PATCH", f"/call_control_applications/{s['app_id']}",
-             {"webhook_event_url": url, "webhook_api_version": "2"})
+        limit = max(10, min(MAX_SECONDS, int(seconds)))
+        # Адрес событий — в самом звонке, а не правкой приложения: правка применялась с запозданием,
+        # и первый звонок 31.12 ушёл со старым адресом — Джарвис не узнал, что трубку сняли, и молчал.
+        # time_limit_secs — потолок на стороне Telnyx: положит трубку, даже если мы упали.
         got = _api("POST", "/calls", {"connection_id": str(s["app_id"]), "to": num,
-                                      "from": s["from"], "timeout_secs": 30})
+                                      "from": s["from"], "timeout_secs": 30,
+                                      "time_limit_secs": limit + 5, "webhook_url": url})
         ccid = got.get("call_control_id") or ""
         _Hook.said = {ccid: job}
-        limit = max(10, min(MAX_SECONDS, int(seconds)))
         deadline = time.monotonic() + limit + 35      # +35 на гудки до ответа
         while time.monotonic() < deadline and not job["done"]:
             if job["answered"] and time.time() - job["answered"] > limit:
