@@ -580,6 +580,9 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--no-letter", action="store_true", help="не писать письмо по окончании")
     sp.add_argument("--status", action="store_true", help="идёт ли ночная работа и где журнал")
     sp.add_argument("--stop", action="store_true", help="остановить работу и вернуть машину")
+    sp = sub.add_parser("bridge", help="соединить тебя с номером через Telnyx: сначала звонит твой "
+                                      "сотовый, снимешь — набирается номер (платно, обе ноги)")
+    sp.add_argument("to", help="номер в международном виде: +7…")
     sp = sub.add_parser("reach", help="дотянуться до человека, когда его нет за компьютером: "
                                      "письмо — обычное, --urgent — ещё и звонок на телефон")
     sp.add_argument("text", nargs="+")
@@ -1339,6 +1342,10 @@ def main(argv: list[str] | None = None) -> None:
 
         _print(phone.reach(" ".join(a.text), urgent=a.urgent, subject=a.subject, which=a.to,
                                  must=a.must))
+    elif a.cmd == "bridge":
+        from . import telnyx
+
+        _print(telnyx.bridge(a.to))
     elif a.cmd == "call":
         from . import telnyx
 

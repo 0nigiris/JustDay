@@ -90,7 +90,9 @@ def _api(method: str, path: str, body: dict | None = None) -> dict:
         headers={"Authorization": f"Bearer {key()}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            return json.loads(r.read().decode() or "{}").get("data") or {}
+            got = json.loads(r.read().decode() or "{}")
+            # Ответы TeXML приходят без обёртки data — их отдаём как есть.
+            return (got.get("data") if "data" in got else got) or {}
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"Telnyx {e.code}: {e.read().decode(errors='replace')[:300]}") from e
     except (urllib.error.URLError, OSError, ValueError) as e:
@@ -294,3 +296,40 @@ def call(to: str, text: str, *, seconds: int = MAX_SECONDS) -> dict:
         srv.shutdown()
         if tun is not None:
             tun.terminate()
+
+
+# Разговор через мост — не «вы открыты?»: потолок щедрый, но он есть. Деньги ещё держит дневной
+# лимит профиля исходящих в Telnyx, он срабатывает раньше.
+BRIDGE_SECONDS = 30 * 60
+
+
+def bridge(to: str, *, seconds: int = BRIDGE_SECONDS) -> dict:
+    """Соединить его с номером: Telnyx звонит ему на сотовый, он снимает — и идёт набор `to`.
+
+    Зачем так, а не программой-звонилкой на телефоне: для неё нужны SIP-логин и пароль, а пароли
+    модель не заводит и не видит. Зачем TeXML, а не Call Control, как в `call`: весь сценарий
+    уходит в самом запросе, и событий ждать не нужно — ни туннеля, ни его лимитов и срывов.
+    Собеседник видит наш номер Telnyx, а платим за обе ноги: его испанскую и её.
+    """
+    import html
+
+    try:
+        num = check_number(to)
+    except RuntimeError as e:
+        return {"ok": False, "error": str(e)}
+    ok, why = ready()
+    if not ok:
+        return {"ok": False, "error": why}
+    s = settings()
+    me, app = str(s.get("to") or ""), str(s.get("texml_app_id") or "")
+    if not me or not app:
+        return {"ok": False, "error": "нужны phone.telnyx.to (его сотовый) и phone.telnyx.texml_app_id"}
+    limit = max(60, min(BRIDGE_SECONDS, int(seconds)))
+    texml = (f'<Response><Dial callerId="{html.escape(s["from"])}" timeLimit="{limit}">'
+             f"<Number>{html.escape(num)}</Number></Dial></Response>")
+    try:
+        got = _api("POST", f"/texml/calls/{app}", {"From": s["from"], "To": me, "Texml": texml})
+    except RuntimeError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": True, "to": num, "via": me, "status": got.get("status", ""),
+            "note": "сначала зазвонит твой сотовый; снимешь — пойдёт набор"}

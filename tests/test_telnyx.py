@@ -183,3 +183,23 @@ def test_calling_needs_the_webhook_public_key_to_be_set(monkeypatch) -> None:
     monkeypatch.setattr(telnyx, "settings", lambda: {"from": "+1", "app_id": "A"})
     ok, why = telnyx.ready()
     assert not ok and "публичного ключа" in why
+
+
+def test_bridge_rings_him_first_and_caps_the_talk(monkeypatch) -> None:
+    """Мост к подруге: звонит сначала его сотовый, её номер — в сценарии, у разговора есть потолок.
+
+    Перепутай From/To — и Telnyx звонил бы ей с вопросом «соединить?», а он бы не знал.
+    """
+    sent: list = []
+    monkeypatch.setattr(telnyx, "ready", lambda: (True, ""))
+    monkeypatch.setattr(telnyx, "settings", lambda: {"from": "+17544321777", "to": "+34600000000",
+                                                     "texml_app_id": "APP"})
+    monkeypatch.setattr(telnyx, "_api", lambda m, path, body=None: sent.append((path, body)) or {"status": "queued"})
+    got = telnyx.bridge("+7 950 000-00-00", seconds=10**6)
+    assert got["ok"]
+    path, body = sent[0]
+    assert path == "/texml/calls/APP" and body["To"] == "+34600000000"
+    assert "<Number>+79500000000</Number>" in body["Texml"]
+    assert f'timeLimit="{telnyx.BRIDGE_SECONDS}"' in body["Texml"]
+    sent.clear()
+    assert not telnyx.bridge("+7900555")["ok"] and not sent   # платная справочная не набирается
