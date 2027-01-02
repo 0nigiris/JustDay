@@ -251,8 +251,8 @@ def tick(now: float | None = None, path: Path = STATE) -> list[str]:
     tpl = template(st["day"])
     if not st["wake"]:
         # Не сказал «проснулся» — считаем, что встал по будильнику. В особый день (каникулы)
-        # будильника нет, и день начинается не раньше полудня, чтобы не будить его сообщениями.
-        first = _at(st["day"], "12:00" if st["day"] in plans() else "06:30")
+        # будильника нет, но он просил гнать его с утра: с 7:00 напоминания идут всё равно.
+        first = _at(st["day"], "07:00" if st["day"] in plans() else "06:30")
         if now < first:
             return []
         st["wake"] = st["anchor"] = first
