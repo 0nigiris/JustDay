@@ -2143,7 +2143,7 @@ function plansCard() {
    дело» — оно сдвигает весь день, а не ломает его. Без связи виден последний план. */
 const DAY_COLORS = { school: "#8e8e93", sport: "#ff6b4a", jp: "#ff5c8a", en: "#5aa9ff",
   de: "#ffd24a", draw: "#c58bff", money: "#3ddc84", proj: "#4fd1c5", home: "#ffa94d",
-  rest: "#5f6470", life: "#6b6f7a", sleep: "#3a3d46" };
+  read: "#e0b07a", rest: "#5f6470", life: "#6b6f7a", sleep: "#3a3d46" };
 
 function dayCard() {
   const d = state.day;

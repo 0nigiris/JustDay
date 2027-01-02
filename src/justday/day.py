@@ -23,9 +23,9 @@ STATE = config.STATE_DIR / "day.json"
 CUTOFF_H = 5
 
 SKILLS = {"sport": "Сила", "jp": "Японский", "en": "Английский", "de": "Немецкий", "draw": "Рисование",
-          "money": "Заработок", "proj": "Проекты", "home": "Учёба"}
+          "money": "Заработок", "proj": "Проекты", "home": "Учёба", "read": "Чтение"}
 # Что выпадает первым, если не влезло: 3 — раньше всех. Еда и сон не выпадают никогда.
-PRIO = {"life": 1, "home": 1, "jp": 1, "sport": 1, "money": 2, "draw": 2, "en": 2, "rest": 2,
+PRIO = {"life": 1, "home": 1, "jp": 1, "sport": 1, "read": 2, "money": 2, "draw": 2, "en": 2, "rest": 2,
         "proj": 3, "de": 3}
 
 
