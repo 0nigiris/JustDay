@@ -161,57 +161,23 @@ argv = ["justday", "terminal"]
 icon = "panel-top"
 group = "JustDay"
 
-# --- Игры и стрим -----------------------------------------------------------
+# --- Приложения --------------------------------------------------------------
 
 [[actions]]
 id = "steam"
 name = "Steam"
 kind = "desktop"
 argv = ["steam"]
-icon = "🎮"
-group = "Игры"
+icon = "lucide:gamepad-2"
+group = "Приложения"
 
 [[actions]]
 id = "obs"
 name = "OBS Studio"
 kind = "desktop"
 argv = ["obs"]
-icon = "🎥"
-group = "Игры"
-
-# --- Minecraft --------------------------------------------------------------
-#
-# Предполагается пользовательский systemd-юнит ~/.config/systemd/user/minecraft.service.
-# Готовый пример: deploy/systemd/minecraft.service.example
-
-[[actions]]
-id = "mc-start"
-name = "Minecraft: запустить"
-kind = "systemd_user"
-unit = "minecraft.service"
-verb = "start"
-icon = "⛏️"
-group = "Minecraft"
-
-[[actions]]
-id = "mc-stop"
-name = "Minecraft: остановить"
-kind = "systemd_user"
-unit = "minecraft.service"
-verb = "stop"
-icon = "🛑"
-group = "Minecraft"
-dangerous = true
-
-[[actions]]
-id = "mc-restart"
-name = "Minecraft: перезапустить"
-kind = "systemd_user"
-unit = "minecraft.service"
-verb = "restart"
-icon = "🔄"
-group = "Minecraft"
-dangerous = true
+icon = "lucide:video"
+group = "Приложения"
 
 # --- Звук (PipeWire) --------------------------------------------------------
 

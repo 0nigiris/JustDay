@@ -129,7 +129,7 @@ guard_snooze_minutes = 480       # 8 часов тишины: хватает н�
 [[pcs]]
 id = "server"
 name = "Серверный ПК"
-description = "Minecraft и прочее"
+description = "Второй компьютер, службы"
 agent_url = "http://100.x.y.z:8765"
 agent_token_env = "REMO32_AGENT_TOKEN_SERVER"
 # mac_address = "??:??:??:??:??:??"   # посмотреть на самом ПК: cat /sys/class/net/<iface>/address
