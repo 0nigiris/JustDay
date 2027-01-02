@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,7 +18,7 @@
 <!-- Экран входа -->
 <div class="login" id="login" hidden>
   <div class="login-box">
-    <img class="login-mark" src="/static/mark.svg?v=__ASSET_VERSION__" alt="" width="140" height="56">
+    <img class="login-mark" src="/static/mark.svg?v=__ASSET_VERSION__" alt="" width="58" height="56">
     <h1>JustDay</h1>
     <p>Ваш компьютер под рукой</p>
 
@@ -43,11 +42,11 @@
   <header class="top" id="top">
     <div class="bar-row">
       <button class="icon-btn" id="btn-pc" title="Сменить компьютер" hidden></button>
-      <div class="title-sm" id="page-title-sm" aria-hidden="true">Стримдек</div>
+      <div class="title-sm" id="page-title-sm" aria-hidden="true">Кнопки</div>
       <button class="icon-btn" id="btn-refresh" title="Обновить" aria-label="Обновить"><i class="i" style="--src:url(/static/icons/refresh-cw.svg)" aria-hidden="true"></i></button>
     </div>
     <div class="top-text">
-      <h1 id="page-title">Стримдек</h1>
+      <h1 id="page-title">Кнопки</h1>
       <div class="sub" id="conn-status">подключение…</div>
     </div>
   </header>
@@ -56,7 +55,7 @@
 
   <!-- Ссылки, а не кнопки: так работает системная кнопка «назад». -->
   <nav class="tabbar" id="tabbar">
-    <a class="tab" href="#/deck" data-tab="deck"><span class="ico"><i class="i" style="--src:url(/static/icons/layout-grid.svg)" aria-hidden="true"></i></span><span>Стримдек</span></a>
+    <a class="tab" href="#/deck" data-tab="deck"><span class="ico"><i class="i" style="--src:url(/static/icons/layout-grid.svg)" aria-hidden="true"></i></span><span>Кнопки</span></a>
     <a class="tab" href="#/jarvis" data-tab="jarvis"><span class="ico"><i class="i" style="--src:url(/static/icons/panel-top.svg)" aria-hidden="true"></i></span><span>JustDay</span></a>
     <a class="tab" href="#/pcs" data-tab="pcs"><span class="ico"><i class="i" style="--src:url(/static/icons/monitor.svg)" aria-hidden="true"></i></span><span>ПК</span></a>
     <a class="tab" href="#/schedule" data-tab="schedule"><span class="ico"><i class="i" style="--src:url(/static/icons/timer.svg)" aria-hidden="true"></i></span><span>Расписание</span></a>

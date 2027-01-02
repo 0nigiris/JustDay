@@ -26,15 +26,18 @@ def _on(block: str, name: str, bg) -> float:
     return _contrast(tuple(f * a + g * (1 - a) for f, g in zip(rgb, bg, strict=True)), bg)
 
 
-def test_secondary_text_and_hints_are_readable_in_both_themes() -> None:
+def test_secondary_text_and_hints_are_readable() -> None:
     css = CSS.read_text(encoding="utf-8")
-    dark = [(0, 0, 0), (28, 28, 30), (44, 44, 46), (58, 58, 60)]
-    light = [(255, 255, 255), (242, 242, 247), (229, 229, 234)]
-    themes = {"тёмная": (css.split(LIGHT)[0], dark), "светлая": (css[css.index(LIGHT):], light)}
-    for name, (block, surfaces) in themes.items():
-        for bg in surfaces:
-            assert _on(block, "text-dim", bg) >= 4.5, f"{name}: text-dim на {bg}"
-            assert _on(block, "text-faint", bg) >= 3, f"{name}: text-faint на {bg}"
+    for bg in [(0, 0, 0), (28, 28, 30), (44, 44, 46), (58, 58, 60)]:
+        assert _on(css, "text-dim", bg) >= 4.5, f"text-dim на {bg}"
+        assert _on(css, "text-faint", bg) >= 3, f"text-faint на {bg}"
+
+
+def test_phone_stays_dark() -> None:
+    """Светлая тема его бесит (30.12): телефон днём сам переключал приложение в белое."""
+    css = CSS.read_text(encoding="utf-8")
+    assert LIGHT not in css
+    assert "color-scheme: dark;" in css
 
 
 def test_hints_people_read_are_not_set_in_faint() -> None:

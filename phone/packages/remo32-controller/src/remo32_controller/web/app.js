@@ -52,7 +52,23 @@ const fmtUptime = (seconds) => {
   return `${m} мин`;
 };
 
-const buzz = (pattern) => navigator.vibrate?.(pattern);
+/* Отклик под пальцем. В приложении — системный щелчок через мост (в WebView
+   navigator.vibrate молчит), в браузере — обычная вибрация. Массив — «не вышло»,
+   короткое число — лёгкий тик (листание, таббар), остальное — нажатие. Два
+   отклика подряд (общий на кнопку и свой у действия) сливаются в один. */
+let buzzAt = 0;
+function buzz(pattern = 8) {
+  const now = performance.now();
+  if (now - buzzAt < 60) return;
+  buzzAt = now;
+  const kind = Array.isArray(pattern) ? "reject" : pattern <= 6 ? "tick" : "tap";
+  if (window.Haptics) window.Haptics.tap(kind);
+  else navigator.vibrate?.(pattern);
+}
+// Вибрация везде (его просьба 02.01): любая кнопка, ссылка и вкладка отвечают пальцу.
+document.addEventListener("pointerdown", (event) => {
+  if (event.target.closest?.("button:not([disabled]), a[href], .tab, label.btn, summary, input[type=checkbox]")) buzz(6);
+}, { passive: true, capture: true });
 
 /* ============================================ настройки этого телефона ==
 
@@ -601,7 +617,7 @@ async function registerPasskey() {
    она отдаёт родителю. */
 
 const ROUTES = {
-  deck: { title: "Стримдек", view: () => viewDeck() },
+  deck: { title: "Кнопки", view: () => viewDeck() },
   pcs: { title: "Компьютеры", view: () => viewPcs() },
   jarvis: { title: "JustDay", view: () => viewJarvis() },
   schedule: { title: "Расписание", view: () => viewSchedule() },
@@ -652,7 +668,9 @@ function syncChrome() {
   }
 
   const highlight = ROUTES[current].parent || current;
-  for (const link of document.querySelectorAll("#tabbar .tab")) {
+  const tabs = [...document.querySelectorAll("#tabbar .tab")];
+  el("tabbar").style.setProperty("--i", Math.max(0, tabs.findIndex((t) => t.dataset.tab === highlight)));
+  for (const link of tabs) {
     const on = link.dataset.tab === highlight;
     link.classList.toggle("on", on);
     link.setAttribute("aria-current", on ? "page" : "false");
@@ -661,6 +679,43 @@ function syncChrome() {
   // Запоминаем именно вкладку из адреса: иначе телефон, убранный в карман
   // боком, в следующий раз открылся бы на пульте вместо нужного экрана.
   store.set(KEY_ROUTE, route());
+}
+
+// Раскрытый «весь день» не должен схлопываться при каждом живом обновлении.
+document.addEventListener("toggle", (e) => { if (e.target.id === "day-more") state.dayAll = e.target.open; }, true);
+
+/* Вкладки переключаются, если вести пальцем по панели: подложка едет за
+   пальцем, на каждой вкладке щелчок, отпустил — открылась та, где палец.
+   Клавиатура по-прежнему ходит по ссылкам: клик без указателя не трогаем. */
+{
+  const bar = el("tabbar");
+  const tabs = [...bar.querySelectorAll(".tab")];
+  let drag = null;
+  const at = (x) => {
+    const r = bar.getBoundingClientRect();
+    return Math.max(0, Math.min(tabs.length - 1, Math.floor(((x - r.left) / r.width) * tabs.length)));
+  };
+  const move = (i) => { bar.style.setProperty("--i", i); };
+  bar.addEventListener("pointerdown", (e) => {
+    drag = at(e.clientX);
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add("drag");
+    move(drag);
+  });
+  bar.addEventListener("pointermove", (e) => {
+    if (drag === null) return;
+    const i = at(e.clientX);
+    if (i !== drag) { drag = i; buzz(5); move(i); }
+  });
+  bar.addEventListener("pointerup", () => {
+    if (drag === null) return;
+    bar.classList.remove("drag");
+    const href = tabs[drag].getAttribute("href");
+    drag = null;
+    if (location.hash !== href) location.hash = href; else syncChrome();
+  });
+  bar.addEventListener("pointercancel", () => { drag = null; bar.classList.remove("drag"); syncChrome(); });
+  bar.addEventListener("click", (e) => { if (e.detail > 0) e.preventDefault(); });
 }
 
 document.addEventListener("submit", async (event) => {
@@ -880,18 +935,35 @@ function powerFor(pc) {
   return ids.map((id) => ({ id, available: true, group: "Питание", ...POWER[id] }));
 }
 
+// Без связи кнопка всё равно показывается — так видно, что пульт на месте
+// и чего ждать, когда компьютер вернётся, — но нажимать её нечем.
+const keyOff = (pc, action) =>
+  action.available === false || !state.online || pc.state === "offline" || pc.state === "unknown";
+const keyIcon = (action, size = "") =>
+  action.icon?.startsWith("lucide:") ? icon(action.icon.slice(7), size) : esc(action.icon || "•");
+
 function deckButton(pc, action) {
-  // Без связи кнопка всё равно показывается — так видно, что пульт на месте
-  // и чего ждать, когда компьютер вернётся, — но нажимать её нечем.
-  const off = action.available === false || !state.online || pc.state === "offline" || pc.state === "unknown";
+  const off = keyOff(pc, action);
   return `<button class="key ${action.dangerous ? "danger" : ""} ${isFavorite(pc.id, action.id) ? "fav" : ""}
     ${action.active ? "on" : ""}"
     data-key-pc="${esc(pc.id)}" data-key-action="${esc(action.id)}"
     ${off ? "disabled" : ""}
     title="${esc(action.description || action.name)}">
-    <span class="key-ico">${action.icon?.startsWith("lucide:")
-      ? icon(action.icon.slice(7), "lg") : esc(action.icon || "•")}</span>
+    <span class="key-ico">${keyIcon(action, "lg")}</span>
     <span class="key-cap">${esc(action.name)}</span>
+  </button>`;
+}
+
+/* Та же кнопка строкой меню — для телефона в руке. Данные те же, что у
+   клавиши, поэтому нажатие и удержание (меню кнопки) работают одинаково. */
+function deckRow(pc, action) {
+  return `<button class="list-row key-row ${action.dangerous ? "danger" : ""}"
+    data-key-pc="${esc(pc.id)}" data-key-action="${esc(action.id)}" ${keyOff(pc, action) ? "disabled" : ""}>
+    <span class="ico">${keyIcon(action)}</span>
+    <span class="body"><span class="title">${esc(action.name)}</span>${action.description
+      ? `<span class="sub">${esc(action.description)}</span>` : ""}</span>
+    ${action.active ? `<span class="dot online"></span>` : ""}
+    ${isFavorite(pc.id, action.id) ? `<span class="chev">${icon("star", "sm")}</span>` : ""}
   </button>`;
 }
 
@@ -936,24 +1008,32 @@ function viewDeck() {
   if (power.length) groups.set("Питание", power);
 
   const offline = pc.state !== "online";
+  if (!deckMode()) return deckMenu(pc, fav, groups, offline);
+  // Пустое избранное боком не показываем: стримдек открывался пустым листом.
   const pages = [
-    deckPage(pc, "Избранное", fav,
-      offline
-        ? `${pc.name} выключен. Включить его можно на странице «Питание» — листни влево.`
-        : "Долгое нажатие на любой кнопке добавляет её сюда."),
+    ...(fav.length ? [deckPage(pc, "Избранное", fav)] : []),
     ...[...groups].map(([name, actions]) => deckPage(pc, name, actions)),
   ];
+  if (!pages.length) pages.push(deckPage(pc, "Стримдек", [], `${pc.name} выключен, кнопок нет.`));
 
   const dots = pages.map((_, i) => `<i class="${i === 0 ? "on" : ""}"></i>`).join("");
-  if (deckMode()) return deckStage(pc, pages, dots);
+  return deckStage(pc, pages, dots);
+}
 
+/* Телефон в руке — обычное меню, как в настройках: избранное сверху крупными
+   клавишами, ниже группы строками. Стримдек с листами и точками остаётся
+   только боком — вертикальный он был ни рыба ни мясо (его слова 02.01). */
+function deckMenu(pc, fav, groups, offline) {
   const warn = offline
     ? `<div class="banner">${esc(pc.name)} — ${esc(STATE_LABEL[pc.state] || pc.state)}. Действия недоступны.</div>`
     : "";
-
-  return `${warn}
-    <div class="pager" id="pager">${pages.join("")}</div>
-    <div class="dots" id="dots">${dots}</div>`;
+  const favBlock = fav.length
+    ? `<div class="group-title">Избранное</div><div class="keys fav-keys">${fav.map((a) => deckButton(pc, a)).join("")}</div>`
+    : `<div class="meta deck-tip">Удержите любую кнопку — она попадёт в избранное наверху.
+        Боком телефон становится стримдеком.</div>`;
+  return `${warn}${favBlock}
+    ${[...groups].map(([name, actions]) => `<div class="group-title">${esc(name)}</div>
+      <div class="list">${actions.map((a) => deckRow(pc, a)).join("")}</div>`).join("")}`;
 }
 
 /* Стримдек: телефон лежит набок, и всё, кроме клавиш, уходит с экрана.
@@ -978,9 +1058,9 @@ function deckStage(pc, pages, dots) {
     <aside class="deck-side">
       <div class="deck-brand">${icon("panel-top", "sm")} JustDay</div>
       <div class="deck-pc"><span class="dot ${esc(pc.state)}"></span><span>${esc(pc.name)}</span></div>
-      <div class="deck-title" id="deck-title">${esc(pages.length ? "Избранное" : "Стримдек")}</div>
+      <div class="deck-title" id="deck-title"></div>
       ${line}
-      <div class="dots" id="dots">${dots}</div>
+      <div class="dots" id="dots" aria-label="Страницы: ведите пальцем">${dots}</div>
       <button class="icon-btn" data-refresh="1" aria-label="Обновить">${icon("refresh-cw", "sm")} Обновить</button>
       <div class="deck-hint">Поверните телефон — вернётся приложение</div>
     </aside>
@@ -1005,9 +1085,28 @@ function bindPager() {
       if (deckTitle) deckTitle.textContent = title;
     }
     [...dots.children].forEach((dot, i) => dot.classList.toggle("on", i === index));
+    current = index;
   };
+  let current = 0;
   pager.addEventListener("scroll", update, { passive: true });
   update();
+
+  /* Точки — как page control в iOS: по ним можно вести пальцем, и листы
+     перелистываются под ним, со щелчком на каждом. Раньше это были мёртвые
+     точки размером с булавку (его жалоба 02.01). */
+  const scrub = (e) => {
+    const r = dots.getBoundingClientRect();
+    const n = dots.children.length;
+    const i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    if (i === current) return;
+    buzz(5);
+    pager.scrollTo({ left: i * pager.clientWidth, behavior: "instant" });
+  };
+  dots.addEventListener("pointerdown", (e) => { dots.setPointerCapture(e.pointerId); dots.classList.add("drag"); scrub(e); });
+  dots.addEventListener("pointermove", (e) => { if (dots.hasPointerCapture(e.pointerId)) scrub(e); });
+  const stop = () => dots.classList.remove("drag");
+  dots.addEventListener("pointerup", stop);
+  dots.addEventListener("pointercancel", stop);
 }
 
 /* ======================================================= вкладка «ПК» === */
@@ -2168,7 +2267,10 @@ function dayCard() {
     <div class="row"><span class="meta">Влезло дело:</span>
       ${[15, 30, 60].map((m) => `<button class="btn tiny" data-day-add="${m}" ${off}>+${m} мин</button>`).join("")}
     </div>
-    <div class="list">${(d.next || []).map(row).join("")}</div>
+    <div class="list">${(d.next || []).slice(0, 3).map(row).join("")}</div>
+    ${(d.next || []).length > 3 ? `<details class="day-more" id="day-more" ${state.dayAll ? "open" : ""}>
+      <summary>Весь день · ещё ${d.next.length - 3}</summary>
+      <div class="list">${d.next.slice(3).map((r, i) => row(r, i + 3)).join("")}</div></details>` : ""}
     ${d.dropped?.length ? `<div class="meta">Не влезает сегодня: ${d.dropped.map(esc).join(", ")}</div>` : ""}
     ${hero}
   </section>`;
@@ -2321,13 +2423,12 @@ function viewJarvis() {
 
   ${dayCard()}
 
-  ${justdayTerminalCard(pc)}
-
+  <div class="rail" id="rail">
   ${playerCard(pc, now)}
-
   ${outboxCard()}
   ${tasksCard()}
   ${plansCard()}
+  ${justdayTerminalCard(pc)}
 
   <section class="card">
     <div class="card-head"><h2>Рабочий стол</h2></div>
@@ -2351,7 +2452,8 @@ function viewJarvis() {
       value: jd?.volume ?? 100, action: "voice_volume",
     })}
     <div class="meta">Это громкость самого ассистента, не системная: её и меняют чаще всего.</div>
-  </section>`;
+  </section>
+  </div>`;
 }
 
 /* Одна дорога к плееру ассистента. Действие «toggle» он раскладывает сам:
@@ -2651,81 +2753,51 @@ async function jarvisAsk(text, { aloud = false } = {}) {
   render(true);
 }
 
+/* «Ещё» — как настройки iPhone: тихие заголовки групп, в группе строки с
+   иконкой, названием и пояснением в одну строку. Раньше здесь были карточки
+   с кнопками в ряд, и на узком экране они вылезали за край (его жалоба 02.01). */
 function viewMore() {
   const passkeyReady = state.auth?.passkey_configured && window.PublicKeyCredential;
-  const note = passkeyReady
-    ? "Вход по отпечатку или лицу вместо пароля."
-    : "Нужен HTTPS и заданный auth.webauthn_rp_id — см. справку.";
-
-  const pcButtons = state.pcs
-    .map((p) => `<button class="btn ${p.id === activePc()?.id ? "primary" : ""}" data-pick-pc="${esc(p.id)}">
-      <span class="dot ${esc(p.state)}"></span>${esc(p.name)}</button>`)
+  const row = (attrs, ico, title, sub = "", extra = "") => `<button class="list-row ${extra}" ${attrs}>
+      <span class="ico">${ico}</span>
+      <span class="body"><span class="title">${esc(title)}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</span>
+      <span class="chev">${icon("chevron-right", "sm")}</span></button>`;
+  const pcs = state.pcs
+    .map((p) => row(`data-pick-pc="${esc(p.id)}"`, `<span class="dot ${esc(p.state)}"></span>`, p.name,
+      p.id === activePc()?.id ? "Сейчас на пульте" : "Сделать главным"))
     .join("");
+  const app = shell().app ? `версия ${shell().version}` : shell().webview ? "старая сборка — обновите" : "сейчас открыто в браузере";
 
   return `
-  <section class="card">
-    <div class="card-head"><h2>Компьютер на пульте</h2></div>
-    <div class="row">${pcButtons || `<div class="meta">ПК не настроены</div>`}</div>
-  </section>
+  ${pcs ? `<div class="group-title">Компьютер на пульте</div><div class="list">${pcs}</div>` : ""}
 
-  <section class="card">
-    <div class="card-head"><h2>Вход</h2></div>
-    <div class="row">
-      <button class="btn" id="more-passkey" ${passkeyReady ? "" : "disabled"}>${icon("key-round")} Зарегистрировать passkey</button>
-    </div>
-    <div class="meta">${esc(note)}</div>
-  </section>
+  <div class="group-title">Пульт</div>
+  <div class="list">
+    ${row('data-go="buttons"', icon("layout-grid"), "Свои кнопки", "Приложение, служба или команда")}
+    ${row('data-go="files"', icon("folder-open"), "Файлы компьютера", "Посмотреть и сохранить, только чтение")}
+  </div>
 
-  <section class="card">
-    <div class="card-head"><h2>Вход в компьютер</h2></div>
-    <div class="row"><button class="btn" id="more-session"
-      ${state.approvalsEnabled ? "" : "disabled"}>${icon("key-round")} Разрешить следующий вход</button></div>
-    <div class="meta">${state.approvalsEnabled
-      ? "Нажмите перед тем, как идти к компьютеру: следующий вход пройдёт без пароля. Разрешение сгорает через пару минут и после первого использования."
-      : "Выключено. Включается в конфигурации агента: approvals.enabled — и настройкой PAM, см. справку."}</div>
-  </section>
+  <div class="group-title">Вход</div>
+  <div class="list">
+    ${row(`id="more-session" ${state.approvalsEnabled ? "" : "disabled"}`, icon("lock"), "Войти в компьютер без пароля",
+      state.approvalsEnabled ? "Один раз, в ближайшие минуты" : "Выключено в настройках агента")}
+    ${row(`id="more-passkey" ${passkeyReady ? "" : "disabled"}`, icon("shield"), "Вход по отпечатку",
+      passkeyReady ? "Вместо пароля на этом телефоне" : "Нужен HTTPS — см. справку")}
+  </div>
 
-  <section class="card">
-    <div class="card-head"><h2>Приложение на телефон</h2>
-      <span class="meta">${esc(shell().app ? shell().version : shell().webview ? "старая сборка" : "браузер")}</span></div>
-    <div class="row">
-      <button class="btn" id="more-apk">${icon("download")} Скачать APK</button>
-      <button class="btn" id="more-mic">${icon("mic")} Проверить микрофон</button>
-    </div>
-    <div class="meta" id="apk-note">Значок на рабочем столе вместо вкладки браузера.
-      Дальше приложение обновляется само: при запуске спрашивает эту же машину.</div>
-  </section>
+  <div class="group-title">Приложение</div>
+  <div class="list">
+    ${row('id="more-apk"', icon("download"), "Скачать приложение", app)}
+    ${row('id="more-mic"', icon("mic"), "Проверить микрофон")}
+    ${row('data-go="help"', icon("book-open"), "Как этим пользоваться")}
+    ${row('id="more-docs"', icon("code"), "Документация API")}
+  </div>
 
-  <section class="card">
-    <div class="card-head"><h2>Свои кнопки</h2></div>
-    <div class="row"><button class="btn" data-go="buttons">${icon("layout-grid")} Настроить кнопки пульта</button></div>
-    <div class="meta">Добавить свою кнопку: запуск приложения, службы или команды в tmux.</div>
-  </section>
-
-  <section class="card">
-    <div class="card-head"><h2>Файлы компьютера</h2></div>
-    <div class="row"><button class="btn" data-go="files">${icon("folder-open")} Открыть файлы</button></div>
-    <div class="meta">Фотографии, загрузки и документы — посмотреть на телефоне,
-      сохранить или отправить. Только чтение: изменить или удалить отсюда нельзя.</div>
-  </section>
-
-  <section class="card">
-    <div class="card-head"><h2>Справка и служебное</h2></div>
-    <div class="row">
-      <button class="btn" data-go="help">${icon("book-open")} Как этим пользоваться</button>
-      <button class="btn" id="more-docs">${icon("code")} Документация API</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card-head"><h2>Сеанс</h2></div>
-    <div class="row">
-      <button class="btn" id="more-logout">${icon("log-out")} Выйти</button>
-      <button class="btn danger" id="more-logout-all">${icon("users")} Выйти на всех устройствах</button>
-    </div>
-    <div class="meta">Второе — если телефон потерялся: завершит сессии везде,
-      включая это устройство. Войти заново придётся всюду.</div>
-  </section>`;
+  <div class="group-title">Сеанс</div>
+  <div class="list">
+    ${row('id="more-logout"', icon("log-out"), "Выйти")}
+    ${row('id="more-logout-all"', icon("users"), "Выйти на всех устройствах", "Если телефон потерялся", "danger")}
+  </div>`;
 }
 
 function viewHelp() {
@@ -2835,19 +2907,15 @@ async function render(force = false) {
 
     // Лист, на котором стоит палец, при обновлении данных сбрасываться
     // не должен.
-    const pager = el("pager");
-    const offset = pager ? pager.scrollLeft : 0;
+    const kept = ["pager", "rail"].map((id) => [id, el(id)?.scrollLeft ?? 0]);
 
     syncChrome();
     // В стримдеке запрос на подтверждение не показываем карточкой: там нет
     // места для текста, и о нём сообщает строка в рейке.
     el("view").innerHTML = (deckMode() ? "" : approvalBlock()) + ROUTES[current].view();
 
-    if (current === "deck") {
-      const fresh = el("pager");
-      if (fresh) fresh.scrollLeft = offset;
-      bindPager();
-    }
+    for (const [id, x] of kept) if (el(id)) el(id).scrollLeft = x;
+    if (current === "deck") bindPager();
     if (current === "schedule" && state.form.open) {
       fillActionSelect(state.schedules.find((s) => s.id === state.form.editId)?.action_id);
     }
@@ -2920,7 +2988,7 @@ let pressTimer = null;
 let pressedButton = null;
 
 document.addEventListener("pointerdown", (event) => {
-  const button = event.target.closest("button.key");
+  const button = event.target.closest("button.key, button.key-row");
   if (!button) return;
   pressedButton = button;
   // Если после прошлого удержания click почему-то не пришёл (кнопка успела
