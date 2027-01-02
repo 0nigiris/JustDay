@@ -83,6 +83,12 @@ class JustDayPlayer(BaseModel):
     value: int | str | None = None
 
 
+class JustDayDay(BaseModel):
+    action: Literal["now", "woke", "done", "skip", "add"] = "now"
+    what: str = Field("", max_length=200)
+    minutes: int = Field(0, ge=0, le=600)
+
+
 class JustDayRing(BaseModel):
     action: Literal["poll", "answered", "declined"]
     id: str = Field("", max_length=40)
@@ -489,6 +495,20 @@ def build_router(ctx: AgentContext) -> APIRouter:
     )
     async def justday_work_drop(task_id: str, request_id: RequestId) -> ApiResponse[dict[str, Any]]:
         return ApiResponse[dict[str, Any]].success(await justday.work_drop(task_id), request_id)
+
+    @router.post(
+        "/api/justday/day",
+        dependencies=[auth],
+        response_model=ApiResponse[dict[str, Any]],
+        tags=["JustDay"],
+        summary="Распорядок дня: что сейчас, сделал, пропустил, вставить дело",
+    )
+    async def justday_day(
+        command: JustDayDay, request_id: RequestId
+    ) -> ApiResponse[dict[str, Any]]:
+        return ApiResponse[dict[str, Any]].success(
+            await justday.day(command.action, command.what, command.minutes), request_id
+        )
 
     @router.get(
         "/api/justday/plans",

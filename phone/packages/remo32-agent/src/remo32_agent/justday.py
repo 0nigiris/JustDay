@@ -224,6 +224,11 @@ async def work_drop(task_id: str) -> dict[str, Any]:
     return await call("work_drop", id=task_id)
 
 
+async def day(action: str = "now", what: str = "", minutes: int = 0) -> dict[str, Any]:
+    """Распорядок дня: очередь дел, которая сдвигается от вставок."""
+    return await call("day", action=action, what=what, minutes=minutes)
+
+
 async def plans(only_open: bool = True) -> dict[str, Any]:
     """Планы из хранилища Obsidian."""
     return await call("plan_list", open=only_open)

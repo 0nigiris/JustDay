@@ -157,6 +157,12 @@ async def justday_player(
     )
 
 
+class JustDayDay(BaseModel):
+    action: Literal["now", "woke", "done", "skip", "add"] = "now"
+    what: str = Field("", max_length=200)
+    minutes: int = Field(0, ge=0, le=600)
+
+
 class JustDayRing(BaseModel):
     action: Literal["poll", "answered", "declined"]
     id: str = Field("", max_length=40)
@@ -244,6 +250,17 @@ async def justday_work_drop(
     log.info("задача ночи снята с телефона", pc_id=pc_id)
     return ApiResponse[dict[str, Any]].success(
         await _registry(request).get(pc_id).client.justday_work_drop(task_id), request_id
+    )
+
+
+@router.post("/{pc_id}/justday/day", response_model=ApiResponse[dict[str, Any]], tags=["JustDay"])
+async def justday_day(
+    pc_id: str, payload: JustDayDay, request: Request, _session: Session, request_id: RequestId
+) -> ApiResponse[dict[str, Any]]:
+    """Распорядок дня: что сейчас и дальше; «сделал», «пропусти», «мама попросила на 30 минут»."""
+    client = _registry(request).get(pc_id).client
+    return ApiResponse[dict[str, Any]].success(
+        await client.justday_day(payload.action, payload.what, payload.minutes), request_id
     )
 
 

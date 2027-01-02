@@ -345,6 +345,18 @@ class CommandsMixin:
             resp = {"ok": True, **(await loop.run_in_executor(None, session_mod.saved) or {"apps": []})}
         return resp
 
+    async def _cmd_day(self, req: dict, writer: asyncio.StreamWriter) -> dict:
+        """Распорядок дня для островка и телефона: что сейчас, сделал, пропустил, вставка."""
+        from . import day
+
+        act = str(req.get("action") or "now")
+        if act not in ("now", "woke", "done", "skip", "add", "hero"):
+            return {"ok": False, "error": f"непонятное действие: {act}"}
+        got = day.act(act, str(req.get("what") or ""), int(req.get("minutes") or 0))
+        if got.get("ok"):
+            got["hero"] = day.hero(day.load())
+        return got
+
     async def _cmd_ring(self, req: dict, writer: asyncio.StreamWriter) -> dict:
         """Звонок Джарвиса через приложение: телефон спрашивает, отвечает; Джарвис или CLI звонит"""
         from . import ring

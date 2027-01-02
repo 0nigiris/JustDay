@@ -353,6 +353,15 @@ class AgentClient:
         )
         return got
 
+    async def justday_day(
+        self, action: str = "now", what: str = "", minutes: int = 0
+    ) -> dict[str, Any]:
+        got: dict[str, Any] = await self._request(
+            "POST", "/api/justday/day", json={"action": action, "what": what, "minutes": minutes},
+            timeout=15.0,
+        )
+        return got
+
     async def justday_plans(self, closed: bool = False) -> dict[str, Any]:
         got: dict[str, Any] = await self._request(
             "GET", "/api/justday/plans", params={"closed": str(closed).lower()}, timeout=15.0

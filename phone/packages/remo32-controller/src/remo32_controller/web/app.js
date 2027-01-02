@@ -154,6 +154,7 @@ const state = {
   online: true,          // отвечает ли контроллер
   syncedAt: 0,           // когда в последний раз получили настоящие данные
   plans: null,           // планы из Obsidian на активном ПК
+  day: null,             // распорядок дня: что сейчас, что дальше, уровни
   inbox: null,           // поручения, переданные ассистенту, и его ответы
   files: { path: "", listing: null, error: "" },   // где мы в файлах компьютера
 };
@@ -170,6 +171,7 @@ function rememberState() {
     at: Date.now(),
     pcs: state.pcs.map((pc) => ({ ...pc, state: "unknown" })),
     plans: state.plans,
+    day: state.day,
   });
 }
 
@@ -178,6 +180,7 @@ function restoreState() {
   if (!saved) return;
   if (!state.pcs.length) state.pcs = saved.pcs || [];
   if (!state.plans) state.plans = saved.plans || null;
+  if (!state.day) state.day = saved.day || null;
   state.syncedAt = saved.at || 0;
 }
 
@@ -2135,6 +2138,41 @@ function plansCard() {
   </section>`;
 }
 
+/* Распорядок дня. Он просил видеть план в своём приложении, а не в календаре, куда
+   не заходит. Главное — одно дело «сейчас» и три кнопки: сделал, пропусти и «влезло
+   дело» — оно сдвигает весь день, а не ломает его. Без связи виден последний план. */
+const DAY_COLORS = { school: "#8e8e93", sport: "#ff6b4a", jp: "#ff5c8a", en: "#5aa9ff",
+  de: "#ffd24a", draw: "#c58bff", money: "#3ddc84", proj: "#4fd1c5", home: "#ffa94d",
+  rest: "#5f6470", life: "#6b6f7a", sleep: "#3a3d46" };
+
+function dayCard() {
+  const d = state.day;
+  if (!d || !d.ok || !d.now) return "";
+  const off = !state.online ? "disabled" : "";
+  const row = (r) => `<div class="day-row"><span class="day-dot" style="background:${DAY_COLORS[r.kind] || "#6b6f7a"}"></span>
+      <span class="day-at">${esc(r.at)}</span><b>${esc(r.what)}</b></div>`;
+  const hero = d.hero ? `<div class="meta">Уровень ${esc(String(d.hero.level))}${d.hero.streak_days
+    ? ` · серия ${esc(String(d.hero.streak_days))} дн.` : ""} · ${d.hero.skills
+    .filter((s) => s.hours > 0).map((s) => `${esc(s.skill)} ${esc(String(s.level))}`).join(", ") || "опыт пойдёт с первого дела"}</div>` : "";
+  return `<section class="card day-card">
+    <div class="card-head"><h2>Сейчас</h2><span class="meta">сон в ${esc(d.bed)}</span></div>
+    <div class="day-now" style="--k:${DAY_COLORS[d.now.kind] || "#6b6f7a"}">
+      <span class="day-at">${esc(d.now.at)}–${esc(d.now.end)}${d.late ? " · затянулось" : ""}</span>
+      <b>${esc(d.now.what)}</b>${d.now.note ? `<span class="meta">${esc(d.now.note)}</span>` : ""}
+    </div>
+    <div class="row">
+      <button class="btn primary" data-day-act="done" ${off}>${icon("check")} Сделал</button>
+      <button class="btn" data-day-act="skip" ${off}>Пропустить</button>
+    </div>
+    <div class="row"><span class="meta">Влезло дело:</span>
+      ${[15, 30, 60].map((m) => `<button class="btn tiny" data-day-add="${m}" ${off}>+${m} мин</button>`).join("")}
+    </div>
+    <div class="list">${(d.next || []).slice(0, 4).map(row).join("")}</div>
+    ${d.dropped?.length ? `<div class="meta">Не влезает сегодня: ${d.dropped.map(esc).join(", ")}</div>` : ""}
+    ${hero}
+  </section>`;
+}
+
 /* Поручения ассистенту и чем они кончились. Без этого дело, переданное на ПК,
    пропадало: ответ Джарвиса (`justday inbox reply`) виден только здесь. */
 function tasksCard() {
@@ -2183,6 +2221,7 @@ function viewJarvisOffline(pc) {
       и сам решит, что сделать сейчас, а что отложить. Распознавание всё равно на компьютере:
       запись подождёт его в телефоне.</div>
   </section>
+  ${dayCard()}
   ${outboxCard()}
   ${plansCard()}`;
 }
@@ -2278,6 +2317,8 @@ function viewJarvis() {
     ${heard ? `<div class="jarvis-answer heard">${esc(heard)}</div>` : ""}
     ${answer ? `<div class="jarvis-answer">${esc(answer)}</div>` : ""}
   </section>
+
+  ${dayCard()}
 
   ${justdayTerminalCard(pc)}
 
@@ -2783,6 +2824,8 @@ async function render(force = false) {
     }
     if (current === "jarvis" && pc && pc.state === "online") {
       state.plans = await api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/plans`).catch(() => state.plans);
+      state.day = await api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/day`,
+        { method: "POST", body: "{}" }).catch(() => state.day);
       state.work = await api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/work`).catch(() => null);
       state.inbox = await api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/inbox`).catch(() => null);
       await flushOutbox(pc.id);  // всё, что записали в дороге, уходит при первой встрече
@@ -3092,6 +3135,21 @@ document.addEventListener("click", async (event) => {
     return run(button,
       () => api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/plans`,
         { method: "POST", body: JSON.stringify({ text: d.planDone, done: true }) }),
+      () => render(true));
+  }
+  if (d.dayAct || d.dayAdd) {
+    const pc = activePc();
+    if (!pc || !state.online) return toast("нет связи с компьютером", "err");
+    buzz(8);
+    const body = d.dayAdd ? { action: "add", what: "дело вне плана", minutes: Number(d.dayAdd) }
+      : { action: d.dayAct };
+    return run(button,
+      async () => {
+        state.day = await api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/day`,
+          { method: "POST", body: JSON.stringify(body) });
+        if (state.day.level_up) toast(`Новый уровень: ${state.day.level_up}`, "ok");
+        else if (state.day.xp) toast(state.day.xp, "ok");
+      },
       () => render(true));
   }
   if (d.outboxDrop) {

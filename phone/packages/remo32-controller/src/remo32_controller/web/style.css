@@ -1733,3 +1733,12 @@ body[data-mode="deck"] #toasts { bottom: calc(16px + env(safe-area-inset-bottom)
 .card details { margin-top: 8px; }
 .card summary { cursor: pointer; color: var(--text-dim); padding: 6px 0; }
 .card summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Распорядок дня: цвет дела — полоска слева, как в плане на странице. */
+.day-now { border-left: 4px solid var(--k); padding: 6px 0 6px 12px; margin: 4px 0 12px; }
+.day-now b { display: block; font-size: 20px; font-weight: 600; }
+.day-at { font-variant-numeric: tabular-nums; color: var(--text-dim); font-size: 13px; }
+.day-card .row { gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.day-row { display: flex; align-items: center; gap: 10px; padding: 7px 2px; }
+.day-row b { font-weight: 500; font-size: 15px; }
+.day-dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
