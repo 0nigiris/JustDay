@@ -17,10 +17,12 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
@@ -98,6 +100,20 @@ public class MainActivity extends Activity {
         // Интерфейс сам задаёт масштаб через viewport; системное укрупнение
         // шрифта ломало бы сетку пульта.
         s.setTextZoom(100);
+        // Вибрация. navigator.vibrate в WebView молчит, и приложение было мёртвым под
+        // пальцем. Системный тактильный отклик, как у клавиатуры и переключателей:
+        // короткий щелчок, а не жужжание мотора, и разрешения не требует.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void tap(String kind) {
+                boolean r = Build.VERSION.SDK_INT >= 30;  // CONFIRM и REJECT — с Android 11
+                int k = r && "confirm".equals(kind) ? HapticFeedbackConstants.CONFIRM
+                        : r && "reject".equals(kind) ? HapticFeedbackConstants.REJECT
+                        : "tick".equals(kind) ? HapticFeedbackConstants.CLOCK_TICK
+                        : HapticFeedbackConstants.KEYBOARD_TAP;
+                web.post(() -> web.performHapticFeedback(k));
+            }
+        }, "Haptics");
         // Версия оболочки — в User-Agent. Страница по ней понимает, что она
         // внутри приложения, и может честно сказать «обнови приложение»
         // вместо «микрофон не разрешён», когда сборка старая и микрофон
