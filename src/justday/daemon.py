@@ -1056,6 +1056,10 @@ class Daemon(CommandsMixin, RemoteMixin, HearingMixin, SpeechMixin, Housekeeping
         from . import server, telegram
 
         events.emit("nudge", text=text)
+        # Наблюдатель спрашивает («В корзине 4,8 ГБ. Очистить её?»), а отвечает он мозгу — коротким
+        # «да». Без этой строки мозг не знал, о чём вопрос, и переспрашивал: вопрос говорил не он.
+        self.brain.note(f"[Ты сам, без его просьбы, сказал ему в {time.strftime('%H:%M')}: «{text}». "
+                        "Если он ответит коротко (да, нет, давай), речь об этом.]")
         self.notify(text, "appointment-soon")
         if (self.cfg.get("observer") or {}).get("telegram", True):
             try:
