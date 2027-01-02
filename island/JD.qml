@@ -524,6 +524,11 @@ Singleton {
     property var plans: []
     function plansRefresh() { send({ cmd: "plan_list", open: false }) }
 
+    // Распорядок дня целиком, с подсказками к каждому делу (вкладка «День», day.act full).
+    property var dayPlan: null
+    function dayRefresh() { send({ cmd: "day" }) }
+    function dayAct(action) { send({ cmd: "day", action: action }) }
+
     // ───────────── живые сессии Claude Code ─────────────
     //
     // «Клод работает ×3» — это не сведения, а обещание, что что-то происходит. Здесь видно, что
@@ -554,6 +559,7 @@ Singleton {
         else if (toolsPage === "clip") send({ cmd: "clip_list", query: toolsQuery, limit: 80 })
         else if (toolsPage === "history") send({ cmd: "history", query: toolsQuery, limit: 80 })
         else if (toolsPage === "load") send({ cmd: "load" })
+        else if (toolsPage === "day") dayRefresh()
     }
     // Сначала закрыть панель, потом просить вставить. Пока панель на экране, клавиатура принадлежит
     // ей: напечатанное уходит в никуда, и человек видит «скопировано» вместо вставленного символа.
@@ -2012,6 +2018,8 @@ Singleton {
                 showOsd("layout", 0, (layoutShort || cur).toUpperCase(), "keyboard", false)
         }
         if (m.items !== undefined && m.file !== undefined) plans = m.items
+        if (m.bed !== undefined && m.hero !== undefined) dayPlan = m
+        else if (m.ok === false && String(m.error || "").startsWith("распорядка нет")) dayPlan = m
         if (m.sessions !== undefined) sessions = m.sessions
         if (m.hasClaude !== undefined) hasClaude = m.hasClaude
         if (m.claudeLimits !== undefined) claudeLimits = m.claudeLimits || ""

@@ -142,6 +142,7 @@ TOOLS = (("chat", "Чат с ассистентом", "internet-chat", "чат c
          ("mixer", "Звук", "audio-volume-high", "звук микшер громкость mixer volume sound"),
          ("clip", "Буфер обмена", "edit-paste", "буфер история копирования clipboard"),
          ("emoji", "Эмодзи", "face-smile", "эмодзи смайлики символы emoji"),
+         ("day", "План на сегодня", "view-calendar-day", "план день распорядок сегодня расписание дела day schedule"),
          ("plans", "Планы", "view-calendar-tasks", "планы задачи дела plans"),
          ("load", "Нагрузка машины", "utilities-system-monitor", "нагрузка процессор память cpu load"),
          ("quit", "Закрыть JustDay полностью", "application-exit", "закрыть выйти выход завершить justday quit exit"))

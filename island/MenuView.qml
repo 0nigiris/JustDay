@@ -87,6 +87,8 @@ Item {
     // неё — левые кнопки, справа — правые. Спрятанные лежат в `island.menu_tools_off`. Правка —
     // правой кнопкой по любому кружку: он хотел убирать лишние значки и переставлять их (16 нояб.).
     readonly property var toolDefs: ({
+        // План на сегодня — первым: почти весь день он за компьютером, а план жил только в телефоне.
+        day: { icon: "sun", note: "План на сегодня", act: () => { JD.closeMenu(); JD.openTools("day") } },
         mixer: { icon: "volume-2", note: "Звук", act: () => { JD.closeMenu(); JD.openTools("mixer") } },
         emoji: { icon: "smile", note: "Эмодзи", act: () => { JD.closeMenu(); JD.openTools("emoji") } },
         clip: { icon: "clipboard", note: "Буфер обмена", act: () => { JD.closeMenu(); JD.openTools("clip") } },
@@ -101,7 +103,7 @@ Item {
         // Плазма под оболочкой осталась: за обоями, экранами и клавишами человек идёт туда.
         kde: { icon: "sliders-horizontal", note: Qt.platform.os === "windows" ? "Параметры Windows" : "Настройки системы (KDE)", act: () => { JD.closeMenu(); JD.systemSettings("") } }
     })
-    readonly property var toolDefault: ["mixer", "emoji", "clip", "load", "|", "server", "update", "settings", "kde"]
+    readonly property var toolDefault: ["day", "mixer", "emoji", "clip", "load", "|", "server", "update", "settings", "kde"]
         .concat(JD.sessionActions.map(a => "s:" + a.id))
     function toolKnown(id) { return id === "|" || !!toolDefs[id] || JD.sessionActions.some(a => "s:" + a.id === id) }
     property var toolsForced: null

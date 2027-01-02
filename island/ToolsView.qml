@@ -92,6 +92,7 @@ Item {
                 spacing: 8
                     Repeater {
                         model: [
+                            { id: "day", name: "День", icon: "sun" },
                             { id: "emoji", name: "Эмодзи", icon: "smile" },
                             { id: "clip", name: "Буфер", icon: "clipboard" },
                             { id: "mixer", name: "Звук", icon: "volume-2" },
@@ -561,6 +562,13 @@ Item {
         // ───────────── история разговоров ─────────────
         HistoryView {
             visible: tv.page === "history"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
+        // ───────────── распорядок дня ─────────────
+        DayView {
+            visible: tv.page === "day"
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
