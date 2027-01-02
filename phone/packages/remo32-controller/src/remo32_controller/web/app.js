@@ -2149,17 +2149,18 @@ function dayCard() {
   const d = state.day;
   if (!d || !d.ok || !d.now) return "";
   const off = !state.online ? "disabled" : "";
-  const row = (r) => `<div class="day-row"><span class="day-dot" style="background:${DAY_COLORS[r.kind] || "#6b6f7a"}"></span>
-      <span class="day-at">${esc(r.at)}</span><b>${esc(r.what)}</b></div>`;
+  // Строка — кнопка: по нажатию шторка с подсказкой (что делать, по шагам, ссылки).
+  const row = (r, i) => `<button class="day-row" data-day-guide="${i + 1}"><span class="day-dot" style="background:${DAY_COLORS[r.kind] || "#6b6f7a"}"></span>
+      <span class="day-at">${esc(r.at)}</span><b>${esc(r.what)}</b>${r.guide ? icon("chevron-right") : ""}</button>`;
   const hero = d.hero ? `<div class="meta">Уровень ${esc(String(d.hero.level))}${d.hero.streak_days
     ? ` · серия ${esc(String(d.hero.streak_days))} дн.` : ""} · ${d.hero.skills
     .filter((s) => s.hours > 0).map((s) => `${esc(s.skill)} ${esc(String(s.level))}`).join(", ") || "опыт пойдёт с первого дела"}</div>` : "";
   return `<section class="card day-card">
     <div class="card-head"><h2>Сейчас</h2><span class="meta">сон в ${esc(d.bed)}</span></div>
-    <div class="day-now" style="--k:${DAY_COLORS[d.now.kind] || "#6b6f7a"}">
+    <button class="day-now" data-day-guide="0" style="--k:${DAY_COLORS[d.now.kind] || "#6b6f7a"}">
       <span class="day-at">${esc(d.now.at)}–${esc(d.now.end)}${d.late ? " · затянулось" : ""}</span>
-      <b>${esc(d.now.what)}</b>${d.now.note ? `<span class="meta">${esc(d.now.note)}</span>` : ""}
-    </div>
+      <b>${esc(d.now.what)}</b><span class="meta">${esc(d.now.guide?.what || d.now.note || "")}${d.now.guide ? " · подробнее" : ""}</span>
+    </button>
     <div class="row">
       <button class="btn primary" data-day-act="done" ${off}>${icon("check")} Сделал</button>
       <button class="btn" data-day-act="skip" ${off}>Пропустить</button>
@@ -2167,7 +2168,7 @@ function dayCard() {
     <div class="row"><span class="meta">Влезло дело:</span>
       ${[15, 30, 60].map((m) => `<button class="btn tiny" data-day-add="${m}" ${off}>+${m} мин</button>`).join("")}
     </div>
-    <div class="list">${(d.next || []).slice(0, 4).map(row).join("")}</div>
+    <div class="list">${(d.next || []).map(row).join("")}</div>
     ${d.dropped?.length ? `<div class="meta">Не влезает сегодня: ${d.dropped.map(esc).join(", ")}</div>` : ""}
     ${hero}
   </section>`;
@@ -3136,6 +3137,18 @@ document.addEventListener("click", async (event) => {
       () => api(`/api/pcs/${encodeURIComponent(pc.id)}/justday/plans`,
         { method: "POST", body: JSON.stringify({ text: d.planDone, done: true }) }),
       () => render(true));
+  }
+  if (d.dayGuide !== undefined) {
+    const r = d.dayGuide === "0" ? state.day?.now : state.day?.next?.[Number(d.dayGuide) - 1];
+    if (!r) return;
+    const g = r.guide || {};
+    const text = [g.what || r.note || "",
+      g.steps?.length ? "По шагам:\n" + g.steps.map((x, i) => `${i + 1}. ${x}`).join("\n") : "",
+      g.tips?.length ? "Советы:\n" + g.tips.map((x) => `• ${x}`).join("\n") : ""].filter(Boolean).join("\n\n");
+    const links = (g.links || []).map((l, i) => ({ id: String(i), name: l.t, sub: l.u.replace(/^https:\/\//, ""), icon: "external-link" }));
+    const picked = await menuSheet({ title: `${r.at}  ${r.what}`, text: text || "Здесь всё и так понятно.", items: links.length ? links : null });
+    if (picked !== null && g.links?.[Number(picked)]) window.open(g.links[Number(picked)].u, "_blank", "noopener");
+    return;
   }
   if (d.dayAct || d.dayAdd) {
     const pc = activePc();

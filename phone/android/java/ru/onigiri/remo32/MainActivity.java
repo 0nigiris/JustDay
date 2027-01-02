@@ -151,10 +151,18 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Всё в пределах своего адреса открываем внутри; чужие ссылки
-                // тут появиться не должны, но если появятся — не уводим
-                // пользователя из приложения молча.
-                return false;
+                // Своё открываем внутри. Чужое (ссылки из подсказок к плану: YouTube,
+                // сайты) — в браузере или в приложении YouTube: внутри пульта у чужой
+                // страницы нет ни «назад», ни входа в аккаунт.
+                Uri to = request.getUrl();
+                Uri home = Uri.parse(view.getUrl() == null ? "" : view.getUrl());
+                if (to.getHost() == null || to.getHost().equals(home.getHost())) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, to));
+                } catch (ActivityNotFoundException e) {
+                    return false;
+                }
+                return true;
             }
 
             @Override
