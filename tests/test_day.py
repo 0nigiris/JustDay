@@ -1,0 +1,60 @@
+"""Распорядок дня: он предупредил, что непредсказуем, — план должен гнуться, а не рваться."""
+import datetime as dt
+
+from justday import day
+
+PLAN = """
+[сб]
+30|life|Подъём и завтрак
+60|jp|Японский
+60|draw|Рисование
+!12:00-13:00|sport|Кикбоксинг
+60|money|Ролики
+120|proj|Проекты
+=16:00|sleep|Сон
+"""
+
+
+def _ts(s: str) -> float:
+    return dt.datetime.fromisoformat(s).timestamp()
+
+
+def _setup(tmp_path, monkeypatch):
+    f = tmp_path / "распорядок.txt"
+    f.write_text(PLAN, encoding="utf-8")
+    monkeypatch.setattr(day, "FILE", f)
+    return tmp_path / "day.json"
+
+
+def test_mum_asked_for_an_errand_and_the_day_shifted_not_broke(tmp_path, monkeypatch):
+    """Мама попросила сходить в магазин: дела после вставки уехали, тренировка осталась на месте,
+    а то, что до отбоя уже не влезло, выпало по важности (проекты раньше японского) — и это видно."""
+    st = _setup(tmp_path, monkeypatch)
+    day.act("woke", now=_ts("2027-01-09 09:00"), path=st)
+    day.act("done", now=_ts("2027-01-09 09:30"), path=st)
+    got = day.act("add", "магазин", 60, now=_ts("2027-01-09 09:30"), path=st)
+    rows = [got["now"], *got["next"]]
+    assert [r["what"] for r in rows][:3] == ["Японский", "Кикбоксинг", "Рисование"]  # не влезло до тренировки — после неё
+    assert rows[0]["at"] == "10:30"                     # сдвинулось на час, а не сорвалось
+    kb = next(r for r in rows if r["what"] == "Кикбоксинг")
+    assert (kb["at"], kb["end"]) == ("12:00", "13:00")  # твёрдое время не двигается
+    assert "Проекты" in got["dropped"]
+    assert "Японский" not in got["dropped"]
+
+
+def test_done_gives_xp_to_the_skill(tmp_path, monkeypatch):
+    """Прокачка: сделанное дело идёт в опыт навыка, а общий уровень растёт от навыков."""
+    st = _setup(tmp_path, monkeypatch)
+    day.act("woke", now=_ts("2027-01-09 09:00"), path=st)
+    day.act("done", "японский", now=_ts("2027-01-09 10:00"), path=st)
+    jp = next(s for s in day.act("hero", path=st)["skills"] if s["skill"] == "Японский")
+    assert jp["hours"] == 1.0
+    assert day.level(5 * 60)[0] == 2
+
+
+def test_looking_at_the_plan_at_night_does_not_start_his_day(tmp_path, monkeypatch):
+    """Джарвис заглянул в план в 6 утра, пока он спал: день не должен начаться с 6 утра."""
+    st = _setup(tmp_path, monkeypatch)
+    day.act(now=_ts("2027-01-09 06:00"), path=st)
+    assert not day.load(st)["wake"]
+    assert day.tick(now=_ts("2027-01-09 06:01"), path=st) == []

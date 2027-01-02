@@ -615,6 +615,9 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("plan", help="планы в Obsidian: add | list | done | open")
     sp.add_argument("action", nargs="?", choices=["add", "list", "done", "open"], default="list")
     sp.add_argument("text", nargs="*")
+    sp = sub.add_parser("day", help="распорядок дня: что сейчас | woke | done [дело] | skip [дело] | add «что» минуты | hero")
+    sp.add_argument("action", nargs="?", choices=["now", "woke", "done", "skip", "add", "hero"], default="now")
+    sp.add_argument("text", nargs="*")
     sp = sub.add_parser("promise", help="что он кому обещал: add «текст» [--to кому] [--due срок] | list [кому] | find слова | done номер")
     sp.add_argument("action", nargs="?", choices=["add", "list", "find", "done"], default="list")
     sp.add_argument("text", nargs="*")
@@ -1102,6 +1105,12 @@ def main(argv: list[str] | None = None) -> None:
         else:
             _print({"scenes": [{"id": s["id"], "name": s["name"], "phrases": s["phrases"],
                                 "open": s["open"], "close": s["close"]} for s in scenes.all_scenes()]})
+    elif a.cmd == "day":
+        from . import day
+
+        words = list(a.text)
+        mins = int(words.pop()) if a.action == "add" and words and words[-1].isdigit() else 0
+        _print(day.act(a.action, " ".join(words), mins))
     elif a.cmd == "plan":
         from . import notes
 

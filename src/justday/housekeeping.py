@@ -9,6 +9,7 @@ import time
 
 from . import (
     calendar_lane,
+    day,
     desktop,
     events,
     filin,
@@ -78,6 +79,13 @@ class HousekeepingMixin:
                         await guardian.tick(self._windows or [], self._nudge, self.cfg, close=_close)
                     except Exception as e:
                         log.info("присмотр: %s", type(e).__name__)
+                    # Распорядок дня: «пора», «через 15 минут выходить», «просрочено». Нет файла
+                    # распорядка — молчит.
+                    try:
+                        for line in day.tick():
+                            await self._nudge(line)
+                    except Exception as e:
+                        log.info("распорядок: %s", type(e).__name__)
                     # Филин сработал, пока его не было: фото ушли в Telegram, но за компьютером он
                     # узнавал об этом, только открыв папку. Сказать сразу, как вернётся к экрану.
                     try:

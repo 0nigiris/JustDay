@@ -243,6 +243,8 @@ ABILITIES: list[tuple[str, str, str]] = [
      "Screenshot: `justday screenshot`; clicks and keys: `justday click`, `justday keys`."),
     ("notes.plans", "Планы: `justday plan` — они лежат в Obsidian, островок их только показывает и отмечает.",
      "Plans: `justday plan` — they live in Obsidian; the island only shows and ticks them."),
+    ("", "Распорядок: `justday day` (woke, done, add мама 30 — план сдвинется сам).",
+     "Daily routine: `justday day`; woke → `day woke`, done → `day done`, an errand → `day add errand 30`."),
     ("", "Живые сессии Claude Code: страница «Клод» на островке — что каждая делает прямо сейчас.",
      "Live Claude Code sessions: the «Claude» page on the island — what each one is doing now."),
     ("media.show_player", "Музыка и видео: `justday play`, `justday player`, `justday video`.",
@@ -259,9 +261,8 @@ ABILITIES: list[tuple[str, str, str]] = [
          "сохраняй его.",
      "USB stick: `justday portable init <folder on the stick> --keys openrouter,groq`. The "
      "passphrase is asked of the person — never invent or store it."),
-    ("", "Режим сервера: `justday server on` — экраны гаснут, звук глохнет, машина не засыпает, "
-         "а работа идёт дальше. `justday server off` возвращает всё. Включай, когда он ушёл, а "
-         "работа осталась, и обязательно выключай, закончив.",
+    ("", "Режим сервера: `justday server on|off` — экраны и звук гаснут, работа идёт. Включай, "
+         "когда он ушёл, а работа осталась; закончив, выключай.",
      "Server mode: `justday server on` — screens off, sound muted, no sleep, work continues. "
      "`justday server off` restores everything. Turn it on when he leaves work running, and off "
      "when it is done."),
