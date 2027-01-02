@@ -127,8 +127,11 @@ def layout(st: dict, now: float) -> dict:
     """Разложить оставшееся от «сейчас»: твёрдое стоит, гибкое течёт вокруг, лишнее выпадает."""
     day, tpl = st["day"], template(st["day"])
     bed = next(_at(day, b["bed"]) for b in tpl if "bed" in b)
-    fixed = [(i, _at(day, b["fixed"]), _at(day, b["until"])) for i, b in enumerate(tpl) if "fixed" in b]
     gone = set(st["done"]) | set(st["skip"])
+    # Пропущенная тренировка время больше не держит: в каникулы он на неё не пошёл, а японский
+    # всё равно ждал окончания зала.
+    fixed = [(i, _at(day, b["fixed"]), _at(day, b["until"])) for i, b in enumerate(tpl)
+             if "fixed" in b and i not in gone]
     flex = [i for i, b in enumerate(tpl) if "min" in b and i not in gone]
     start = max(st["anchor"] or now, st["wake"] or 0)
     dropped: list[int] = []

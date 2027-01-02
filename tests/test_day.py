@@ -58,3 +58,11 @@ def test_looking_at_the_plan_at_night_does_not_start_his_day(tmp_path, monkeypat
     day.act(now=_ts("2027-01-09 06:00"), path=st)
     assert not day.load(st)["wake"]
     assert day.tick(now=_ts("2027-01-09 06:01"), path=st) == []
+
+
+def test_skipped_training_frees_its_time(tmp_path, monkeypatch):
+    """Каникулы, в зал не пошёл: японский стоял в очереди до конца тренировки, которой нет."""
+    st = _setup(tmp_path, monkeypatch)
+    day.act("woke", now=_ts("2027-01-09 11:00"), path=st)
+    got = day.act("skip", "кикбоксинг", now=_ts("2027-01-09 11:00"), path=st)
+    assert [r["at"] for r in [got["now"], *got["next"]]][:3] == ["11:00", "11:30", "12:30"]
