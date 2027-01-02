@@ -14,6 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import time
+import tomllib
 from pathlib import Path
 
 from . import config
@@ -162,6 +163,27 @@ def layout(st: dict, now: float) -> dict:
     return {"rows": rows, "bed": bed, "dropped": sorted(dropped), "late": cur_late}
 
 
+GUIDES = Path(__file__).with_name("guides.toml")
+MY_GUIDES = config.CONFIG_DIR / "подсказки.toml"
+
+
+def guide(name: str, kind: str = "") -> dict | None:
+    """Что именно делать в этом деле: шаги, советы, ссылки. «Немецкий, 45 минут» — не ответ в
+    16:00: без первого шага дело не начинается. Его файл проверяется раньше нашего."""
+    items: list[dict] = []
+    for f in (MY_GUIDES, GUIDES):
+        try:
+            items += tomllib.loads(f.read_text(encoding="utf-8")).get("guide", [])
+        except (OSError, tomllib.TOMLDecodeError):
+            pass
+    low = name.lower()
+    hit = next((g for g in items if any(m.lower() in low for m in g.get("match", []))), None)
+    hit = hit or next((g for g in items if not g.get("match") and g.get("kind") == kind), None)
+    if not hit:
+        return None
+    return {k: hit[k] for k in ("what", "steps", "tips", "links") if hit.get(k)}
+
+
 def _row(tpl: list[dict], r: dict) -> dict:
     b = tpl[r["i"]]
     return {"at": _hm(r["at"]), "end": _hm(r["end"]), "what": b["name"], "note": b["note"],
@@ -197,8 +219,9 @@ def hero(st: dict) -> dict:
 
 
 def act(action: str = "", what: str = "", minutes: int = 0, now: float | None = None,
-        path: Path = STATE) -> dict:
-    """now | woke | done | skip | add | hero."""
+        path: Path = STATE, full: bool = False) -> dict:
+    """now | woke | done | skip | add | hero. full — весь остаток дня с подсказками, для экранов:
+    голосу и CLI хватает пяти дел, а подсказки раздули бы ответ Джарвиса в разы."""
     now = now or time.time()
     if not FILE.exists():
         return {"ok": False, "error": f"распорядка нет: напиши его в {FILE}"}
@@ -236,7 +259,11 @@ def act(action: str = "", what: str = "", minutes: int = 0, now: float | None = 
         return {"ok": True, **hero(st)}
     lay = layout(st, now)
     rows = [_row(tpl, r) for r in lay["rows"]]
-    out.update(day=st["day"], now=rows[0] if rows else None, late=lay["late"], next=rows[1:6],
+    if full:
+        for r in rows:
+            if g := guide(r["what"], r["kind"]):
+                r["guide"] = g
+    out.update(day=st["day"], now=rows[0] if rows else None, late=lay["late"], next=rows[1:] if full else rows[1:6],
                bed=_hm(lay["bed"]), dropped=[tpl[i]["name"] for i in lay["dropped"]],
                done=len(st["done"]), streak_days=st.get("streak", 0))
     return out

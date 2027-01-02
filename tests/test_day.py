@@ -66,3 +66,23 @@ def test_skipped_training_frees_its_time(tmp_path, monkeypatch):
     day.act("woke", now=_ts("2027-01-09 11:00"), path=st)
     got = day.act("skip", "кикбоксинг", now=_ts("2027-01-09 11:00"), path=st)
     assert [r["at"] for r in [got["now"], *got["next"]]][:3] == ["11:00", "11:30", "12:30"]
+
+
+def test_every_skill_in_plan_says_what_to_do():
+    """«Немецкий, 45 минут» ничего не говорил: что открыть и что делать, было непонятно. У каждого
+    навыка есть шаги, а ссылки в подсказках — настоящие адреса."""
+    for kind, name in [("jp", "Японский: азбука"), ("de", "Немецкий"), ("en", "Английский: говорить вслух"),
+                       ("draw", "Рисование"), ("sport", "Силовая: верх"), ("money", "Нейросетевые ролики"),
+                       ("read", "Чтение"), ("proj", "Дело дня")]:
+        g = day.guide(name, kind)
+        assert g and g["steps"], name
+        assert all(link["u"].startswith("https://") and link["t"] for link in g.get("links", [])), name
+    assert day.guide("Обед", "life") is None
+
+
+def test_his_own_guides_win(tmp_path, monkeypatch):
+    """Своя подсказка в ~/.config/justday/подсказки.toml должна перебивать нашу, иначе её не поправить."""
+    mine = tmp_path / "подсказки.toml"
+    mine.write_text('[[guide]]\nmatch = ["Немецкий"]\nwhat = "моё"\nsteps = ["шаг"]\n', encoding="utf-8")
+    monkeypatch.setattr(day, "MY_GUIDES", mine)
+    assert day.guide("Немецкий", "de")["what"] == "моё"
