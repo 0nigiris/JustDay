@@ -189,7 +189,7 @@ class HousekeepingMixin:
         events.emit("reboot_reminder", days=round(weeks, 1))
 
     async def _initiative_maybe(self) -> None:
-        """Шкала инициативы (initiative.py): сказать что-нибудь самому, если он давно молчит и сидит тут."""
+        """Шкала инициативы (initiative.py): поглядеть за компьютером и сказать, что можно улучшить."""
         import datetime as dt
 
         from . import initiative, server
@@ -197,16 +197,16 @@ class HousekeepingMixin:
         level = int((self.cfg.get("initiative") or {}).get("level") or 0)
         if not level or self.state != "idle" or server.here() is not True or desktop.running_game():
             return
-        # Молчание считаем от последнего, что было: его просьбы, нашей реплики, включённого микрофона.
-        last = max(getattr(self.brain, "_last_msg", 0), getattr(self, "_last_mic_use", 0),
-                   getattr(self, "_last_initiative", 0))
-        now = dt.datetime.now()
-        if not initiative.due(level, (time.monotonic() - last) / 60, now):
+        # Считаем от прошлого взгляда, а не от его последней просьбы: раньше любое слово Джарвису
+        # сбрасывало счёт, и за весь день за компьютером реплика так и не наставала.
+        if not initiative.due(level, (time.monotonic() - getattr(self, "_last_initiative", 0)) / 60,
+                              dt.datetime.now()):
             return
         self._last_initiative = time.monotonic()
-        text = await asyncio.get_running_loop().run_in_executor(None, initiative.remark, self.cfg, now)
+        text = await asyncio.get_running_loop().run_in_executor(None, initiative.remark)
         events.emit("initiative", text=text)
-        await self.say(text)
+        if text:   # всё в порядке — молчим; находку видно в островке и в Telegram, а не только слышно
+            await self._nudge(text)
 
     async def _memory_maybe(self) -> None:
         """Указатель памяти читается в каждом разговоре; когда он разросся, сказать об этом — раз в неделю."""

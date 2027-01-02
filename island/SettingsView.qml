@@ -1354,11 +1354,11 @@ Item {
                     Toggle { checked: !!win.get("persona.live_speech"); onToggled: v => win.set("persona.live_speech", v) }
                 }
                 Row {
-                    // П22: живость. Говорит местная модель, лимит подписки не тратится.
+                    // Присмотр за системой (initiative.py): без модели, лимит подписки не тратится.
                     title: JD.tr("Инициатива")
-                    subtitle: [JD.tr("Сам не заговаривает"), JD.tr("Скажет что-нибудь сам раз в три часа"),
-                               JD.tr("Скажет что-нибудь сам раз в час"), JD.tr("Скажет что-нибудь сам раз в 20 минут")][Math.max(0, Math.min(3, Number(win.get("initiative.level")) || 0))]
-                              + JD.tr(". Только когда вы за компьютером и не в игре, не ночью")
+                    subtitle: [JD.tr("Не смотрит за компьютером"), JD.tr("Смотрит за компьютером раз в три часа"),
+                               JD.tr("Смотрит за компьютером раз в час"), JD.tr("Смотрит за компьютером раз в 20 минут")][Math.max(0, Math.min(3, Number(win.get("initiative.level")) || 0))]
+                              + JD.tr(": диск, мусор, обновления, драйвер, службы. Найдёт — спросит")
                     SSlider { key: "initiative.level"; from: 0; to: 3; step: 1; decimals: 0 }
                 }
             }
